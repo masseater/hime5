@@ -1,8 +1,8 @@
 import { layer } from "@effect/vitest";
 import { Array as Arr, Effect, Order } from "effect";
-import { expect } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { RepositoryFiles } from "./repository-files.ts";
+import { RepositoryFiles, repositoryRelative } from "./repository-files.ts";
 import { FixtureFiles, fixtureLayer, gitRepositoryWith } from "./repository-fixtures.ts";
 
 /** @hime5 repo-kit.test.repository-files.skips-untracked-dependencies */
@@ -32,16 +32,27 @@ const listsOnlyTheIndex = Effect.gen(function* listsOnlyTheIndex() {
   expect(Arr.sort(tracked, Order.String)).toStrictEqual([".gitignore", "apps/site/.gitignore"]);
 });
 
-layer(fixtureLayer)("listed files", (it) => {
-  it.effect(
+layer(fixtureLayer)("listed files", (listed) => {
+  listed.effect(
     "leaves out untracked node_modules when no .gitignore covers them",
     () => skipsUntrackedDependencies,
   );
 });
 
-layer(fixtureLayer)("tracked files", (it) => {
-  it.effect(
+layer(fixtureLayer)("tracked files", (tracked) => {
+  tracked.effect(
     "lists the files of the index that match and leaves out a file the working tree alone holds",
     () => listsOnlyTheIndex,
   );
+});
+
+/** @hime5 repo-kit.test.repository-files.windows-path */
+const WINDOWS_PATH = { sep: "\\", relative: (): string => String.raw`libs\kit` };
+
+describe(repositoryRelative, () => {
+  it("separates the segments with a slash on Windows", () => {
+    expect(
+      repositoryRelative(WINDOWS_PATH)(String.raw`C:\repo`, String.raw`C:\repo\libs\kit`),
+    ).toBe("libs/kit");
+  });
 });

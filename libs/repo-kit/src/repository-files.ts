@@ -27,6 +27,15 @@ export const nodeServicesLayer = Layer.provideMerge(
   Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeStdio.layer),
 );
 
+/** @hime5 repo-kit.repository-files.repository-separator */
+const REPOSITORY_SEPARATOR = "/";
+
+/** @internal */
+export const repositoryRelative =
+  (path: Pick<Path.Path, "relative" | "sep">) =>
+  (from: string, to: string): string =>
+    Str.replaceAll(path.sep, REPOSITORY_SEPARATOR)(path.relative(from, to));
+
 /** @hime5 repo-kit.repository-files.missing-size */
 const MISSING_SIZE = 0;
 
@@ -315,7 +324,7 @@ export const nodeRepositoryFiles = Layer.effect(
         ),
       join: (...segments) => path.join(...segments),
       resolve: (...segments) => path.resolve(...segments),
-      relative: (from, to) => path.relative(from, to),
+      relative: repositoryRelative(path),
       dirname: (file) => path.dirname(file),
       basename: (file) => path.basename(file),
     });
