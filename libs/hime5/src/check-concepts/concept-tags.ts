@@ -21,7 +21,7 @@ import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import { CONCEPT_TAG } from "#/shared/lib/tool-name.ts";
+import { CONCEPT_TAG } from "#/tool-name.ts";
 
 export interface Annotated {
   readonly node: Node;

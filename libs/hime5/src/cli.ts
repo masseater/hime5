@@ -5,8 +5,8 @@ import { nodeRepositoryFiles, RepositoryFiles } from "@r_masseater/repo-kit/repo
 import { Array as Arr, Console, Effect, Path } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { checkRepository } from "#/features/check-concepts/index.ts";
-import { TOOL_NAME } from "#/shared/lib/tool-name.ts";
+import { checkRepository } from "#/check-concepts/index.ts";
+import { TOOL_NAME } from "#/tool-name.ts";
 
 const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
   if (Arr.isReadonlyArrayNonEmpty(problems)) {

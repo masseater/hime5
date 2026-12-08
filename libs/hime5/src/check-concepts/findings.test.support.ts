@@ -48,7 +48,7 @@ const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureReposi
   const defaults = yield* defaultFiles;
   const root = yield* directoryWith({ ...defaults, ...files });
   yield* fixtures.symlink(
-    repositoryFiles.resolve(import.meta.dirname, "..", "..", "..", "..", "node_modules", "effect"),
+    repositoryFiles.resolve(import.meta.dirname, "..", "..", "node_modules", "effect"),
     repositoryFiles.join(root, "node_modules", "effect"),
   );
   return root;

@@ -12,7 +12,7 @@ import {
   pipe,
 } from "effect";
 
-import { TOOL_CACHE } from "#/shared/lib/cache-directory.ts";
+import { TOOL_CACHE } from "#/check-concepts/cache-directory.ts";
 
 /** @hime5 hime5.cache.concepts-cache-directory */
 const CACHE_DIRECTORY = [...TOOL_CACHE, "concepts"] as const;
