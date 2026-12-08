@@ -5,10 +5,6 @@ import { untaggedConstantsIn } from "./concept-tags.ts";
 import { outsideNameProblemsIn } from "./outside-names.ts";
 import { shapeProblemsIn } from "./shapes.ts";
 
-/**
- * Per-file checks run on every source file: shapes, outside names, untagged constants and the extra
- * checks given.
- */
 export const fileChecksOf = (
   project: Project,
   sourceChecks: readonly SourceCheck[],

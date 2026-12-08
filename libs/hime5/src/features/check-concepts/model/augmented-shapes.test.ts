@@ -5,14 +5,9 @@ import { expect } from "vite-plus/test";
 
 import { findingsIn } from "./findings.test.support.ts";
 
-/** Encodes a value as JSON text to write fixture manifests. */
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/**
- * Checks that a local interface matching one a dependency merges into another package by module
- * augmentation is not reported as a duplicate shape.
- * @hime5 hime5.test.augmented-shapes.accepts-augmented-shapes
- */
+/** @hime5 hime5.test.augmented-shapes.accepts-augmented-shapes Checks that a local interface matching one a dependency merges into another package by module augmentation is not reported as a duplicate shape. */
 const acceptsShapesOtherPackagesAugmentInto = Effect.gen(
   function* acceptsShapesOtherPackagesAugmentInto() {
     const sorterManifest = yield* stringifyUnknown({ name: "sorter", types: "./index.d.ts" });

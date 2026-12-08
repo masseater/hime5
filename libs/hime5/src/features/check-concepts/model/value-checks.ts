@@ -39,7 +39,6 @@ import type { Owner } from "./owners.ts";
 import type { ValueSite } from "./sites.ts";
 import { contextSymbolsOf } from "./slots.ts";
 
-/** Owners, library vocabularies and flows a value site is judged against. */
 export interface ValueContext {
   readonly checker: Checker;
   readonly owners: readonly Owner[];
@@ -47,27 +46,17 @@ export interface ValueContext {
   readonly flows: readonly Flow[];
 }
 
-/** Outcome of judging a value site: problems to report and sites left without any owner. */
 export interface SiteVerdict {
   readonly problems: readonly Problem[];
   readonly unowned: readonly ValueSite[];
 }
 
-/**
- * How many aliases or variables deep the search follows references to find the owner of a value
- * set.
- * @hime5 hime5.value-checks.owner-search-depth
- */
+/** @hime5 hime5.value-checks.owner-search-depth How many aliases or variables deep the search follows references to find the owner of a value set. */
 const OWNER_SEARCH_DEPTH = 4;
 
-/**
- * Count of candidates left out below which the list of library candidates needs no "and more"
- * suffix.
- * @hime5 hime5.value-checks.nothing-hidden
- */
+/** @hime5 hime5.value-checks.nothing-hidden Count of candidates left out below which the list of library candidates needs no "and more" suffix. */
 const NOTHING_HIDDEN = 0;
 
-/** Finds the registered owners declared by a symbol itself. */
 const directOwners =
   (context: ValueContext) =>
   (symbol: TypeSymbol): readonly Owner[] => {
@@ -83,18 +72,10 @@ const directOwners =
     );
   };
 
-/**
- * Tells whether a declaration is a project type alias or variable whose references may lead to an
- * owner.
- */
 const isFollowable = (declaration: Declaration): boolean =>
   !declaration.getSourceFile().isDeclarationFile &&
   (isTypeAliasDeclaration(declaration) || isVariableDeclaration(declaration));
 
-/**
- * Finds the owners a symbol leads to, following project aliases and variables up to a fixed depth
- * without revisiting symbols.
- */
 const ownersBehind =
   (context: ValueContext) =>
   (symbol: TypeSymbol, ancestors: readonly TypeSymbol[]): readonly Owner[] => {
@@ -114,7 +95,6 @@ const ownersBehind =
     );
   };
 
-/** Renders owners as concept ids with their names for a problem message. */
 const describeOwners = (owners: readonly Owner[]): string =>
   pipe(
     owners,
@@ -122,13 +102,11 @@ const describeOwners = (owners: readonly Owner[]): string =>
     Arr.join(", "),
   );
 
-/** Packs problems and unowned sites into one result. */
 const verdict = (problems: readonly Problem[], unowned: readonly ValueSite[]): SiteVerdict => ({
   problems,
   unowned,
 });
 
-/** Reports a derived value set that adds values its owners do not hold. */
 const derivedVerdict =
   (context: ValueContext) =>
   (site: ValueSite): SiteVerdict => {
@@ -153,10 +131,6 @@ const derivedVerdict =
     return verdict([problemAt({ rule: "owner-extension", message })(site.node)], []);
   };
 
-/**
- * Names the dependency types an original value set restates, from its flows or from the
- * vocabularies of the modules its file imports.
- */
 const libraryCandidates =
   (context: ValueContext) =>
   (site: ValueSite): readonly string[] => {
@@ -189,7 +163,6 @@ const libraryCandidates =
     );
   };
 
-/** Lists library candidates up to the shown limit, counting the rest as more. */
 const listCandidates = (candidates: readonly string[]): string => {
   const shown = pipe(Arr.take(candidates, CANDIDATE_LIMIT), Arr.join(", "));
   const hidden = candidates.length - CANDIDATE_LIMIT;
@@ -199,10 +172,6 @@ const listCandidates = (candidates: readonly string[]): string => {
   return shown;
 };
 
-/**
- * Judges a value set written from scratch: reports it when an owner or a library already holds its
- * values, and otherwise leaves it unowned.
- */
 const originalVerdict =
   (context: ValueContext) =>
   (site: ValueSite): SiteVerdict => {
@@ -222,9 +191,6 @@ const originalVerdict =
     return verdict([], [site]);
   };
 
-/**
- * Judges one value site as derived when it refers to other value sets and as original otherwise.
- */
 export const siteVerdict =
   (context: ValueContext) =>
   (site: ValueSite): SiteVerdict => {
@@ -234,11 +200,7 @@ export const siteVerdict =
     return originalVerdict(context)(site);
   };
 
-/**
- * Syntax kinds whose child expressions are always used as values, where a literal may restate an
- * owned value.
- * @hime5 hime5.value-checks.value-parent-kinds
- */
+/** @hime5 hime5.value-checks.value-parent-kinds Syntax kinds whose child expressions are always used as values, where a literal may restate an owned value. */
 const VALUE_PARENT_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ReturnStatement,
   SyntaxKind.ArrayLiteralExpression,
@@ -248,29 +210,18 @@ const VALUE_PARENT_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.JsxExpression,
 ]);
 
-/** Tells whether a node is an argument of a call or construction rather than the callee. */
 const isCallArgument = (node: Node, parent: Node): boolean =>
   (isCallExpression(parent) || isNewExpression(parent)) && parent.expression !== node;
 
-/** Tells whether a node initializes a variable or a property. */
 const isInitializer = (node: Node, parent: Node): boolean =>
   (isPropertyAssignment(parent) || isVariableDeclaration(parent)) && parent.initializer === node;
 
-/**
- * Tells whether a node is the right side of a binary expression, such as a comparison or
- * assignment.
- */
 const isRightOperand = (node: Node, parent: Node): boolean =>
   isBinaryExpression(parent) && parent.right === node;
 
-/**
- * Tests for parent positions that hold a node as a value, used beside the parent kinds that always
- * do.
- * @hime5 hime5.value-checks.value-slots
- */
+/** @hime5 hime5.value-checks.value-slots Tests for parent positions that hold a node as a value, used beside the parent kinds that always do. */
 const VALUE_SLOTS = [isCallArgument, isInitializer, isRightOperand];
 
-/** Tells whether a literal is used as a value, the only place an owned literal is reported. */
 const isValuePosition = (node: Node): boolean => {
   const { parent } = node;
   return (
@@ -282,10 +233,6 @@ const isValuePosition = (node: Node): boolean => {
   );
 };
 
-/**
- * Reports a literal that a closed vocabulary expects when it is a value of an owner, so it should
- * be written through the owner's binding.
- */
 const ownedLiteralProblem =
   (context: ValueContext) =>
   (literal: StringLiteral | NumericLiteral): Option.Option<Problem> =>
@@ -312,10 +259,6 @@ const ownedLiteralProblem =
       ),
     );
 
-/**
- * Finds the literals of a file in value positions outside the excluded nodes that should go through
- * their owner.
- */
 export const ownedLiteralProblems =
   (context: ValueContext) =>
   (sourceFile: SourceFile, excluded: readonly Node[]): readonly Problem[] =>

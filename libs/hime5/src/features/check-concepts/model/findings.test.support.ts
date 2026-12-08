@@ -6,14 +6,11 @@ import { Effect, Order, Record as Rec, Schema, Array as Arr, pipe } from "effect
 import { checkRepository } from "./check.ts";
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";
 
-/** Encodes any value as JSON text inside an effect. */
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** Encodes a value as JSON text for fixture files. */
 export const jsonOf = (value: unknown): Effect.Effect<string, Schema.SchemaError> =>
   stringifyUnknown(value);
 
-/** Builds fixture package.json text that depends on the named packages. */
 export const dependingOn = (
   ...names: readonly string[]
 ): Effect.Effect<string, Schema.SchemaError> =>
@@ -26,10 +23,7 @@ export const dependingOn = (
     ),
   });
 
-/**
- * Default package.json and strict tsconfig.json every fixture repository starts from.
- * @hime5 hime5.test.findings.default-files
- */
+/** @hime5 hime5.test.findings.default-files Default package.json and strict tsconfig.json every fixture repository starts from. */
 const defaultFiles = Effect.gen(function* defaultFiles() {
   const packageJson = yield* stringifyUnknown({ name: "fixture" });
   const tsconfig = yield* stringifyUnknown({
@@ -46,10 +40,6 @@ const defaultFiles = Effect.gen(function* defaultFiles() {
   return { "package.json": packageJson, "tsconfig.json": tsconfig };
 });
 
-/**
- * Creates a fixture directory with the default files and the given ones, linking the installed
- * effect package into it.
- */
 const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureRepository(
   files: Readonly<Record<string, string>>,
 ) {
@@ -64,10 +54,6 @@ const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureReposi
   return root;
 });
 
-/**
- * Commits a fixture repository, runs the concept checks and lists the kept problems as file, line
- * and rule.
- */
 const findingsWhere = Effect.fn("findingsWhere")(function* findingsWhere(
   files: Readonly<Record<string, string>>,
   kept: (problem: Problem) => boolean,
@@ -87,23 +73,16 @@ const findingsWhere = Effect.fn("findingsWhere")(function* findingsWhere(
   );
 });
 
-/** Tells whether a problem reports a missing or wrong concept tag. */
 const isConceptTag = (problem: Problem): boolean => problem.rule === CONCEPT_TAG_RULE;
 
-/** Lists the problems of a fixture repository other than concept tag findings. */
 export const findingsIn = (
   files: Readonly<Record<string, string>>,
 ): ReturnType<typeof findingsWhere> => findingsWhere(files, (problem) => !isConceptTag(problem));
 
-/** Lists only the concept tag findings of a fixture repository. */
 export const conceptTagFindingsIn = (
   files: Readonly<Record<string, string>>,
 ): ReturnType<typeof findingsWhere> => findingsWhere(files, isConceptTag);
 
-/**
- * Lists the non-tag problems of a fixture repository before and after overwriting some of its
- * files.
- */
 export const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findingsAfterEdit(
   files: Readonly<Record<string, string>>,
   edits: Readonly<Record<string, string>>,
@@ -131,10 +110,8 @@ export const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findin
   return [describe(before), describe(after)] as const;
 });
 
-/** An edit applied to a fixture repository between two check runs. */
 export type Change = (root: string) => Effect.Effect<void, never, FixtureFiles | RepositoryFiles>;
 
-/** Runs the checks and lists the files hime5 left in its concept cache directory. */
 const cacheEntries = Effect.fn("cacheEntries")(function* cacheEntries(root: string) {
   const repositoryFiles = yield* RepositoryFiles;
   yield* checkRepository(root);
@@ -143,7 +120,6 @@ const cacheEntries = Effect.fn("cacheEntries")(function* cacheEntries(root: stri
   );
 });
 
-/** Lists the names and contents of the concept cache files after checking a fixture repository. */
 export const cacheContentsOf = Effect.fn("cacheContentsOf")(function* cacheContentsOf(
   files: Readonly<Record<string, string>>,
 ) {
@@ -163,7 +139,6 @@ export const cacheContentsOf = Effect.fn("cacheContentsOf")(function* cacheConte
   );
 });
 
-/** Lists the concept cache files before and after a change to a fixture repository. */
 export const cacheEntriesAfter = Effect.fn("cacheEntriesAfter")(function* cacheEntriesAfter(
   files: Readonly<Record<string, string>>,
   change: Change,

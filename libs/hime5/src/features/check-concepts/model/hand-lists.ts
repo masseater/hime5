@@ -9,10 +9,6 @@ import type { FileLiterals } from "./name-lists.ts";
 import type { RepositoryNames } from "./repository-names.ts";
 import { subsetListProblem } from "./subset-lists.ts";
 
-/**
- * Finds untagged literal lists that spell out paths, declared names or a subset of another list,
- * reporting the first check each list fails.
- */
 export const handWrittenNameProblems =
   ({
     repository,

@@ -5,9 +5,6 @@ import { Array as Arr, Effect, pipe } from "effect";
 import { OWNER_TAG } from "./concept-tags.ts";
 import { combineOwnerScans, ownersIn } from "./owners.ts";
 
-/**
- * Collects the concept owners declared across the projects whose sources mention the concept tag.
- */
 export const scanOwners = Effect.fn("scanOwners")(function* scanOwners(
   workspace: Workspace,
   configPaths: readonly string[],

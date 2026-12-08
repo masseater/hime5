@@ -8,7 +8,6 @@ import { Argument, Command } from "effect/cli";
 import { checkRepository } from "#/features/check-concepts/index.ts";
 import { TOOL_NAME } from "#/shared/lib/tool-name.ts";
 
-/** Fails with a count when the check found problems, so the command exits non-zero. */
 const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
   if (Arr.isReadonlyArrayNonEmpty(problems)) {
     return Effect.fail(`${problems.length} problem(s) found`);
@@ -16,10 +15,6 @@ const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> 
   return Effect.void;
 };
 
-/**
- * Checks the concept tags of a repository, prints each problem relative to its root and fails when
- * any were found.
- */
 const check = Effect.fn("check")(function* check(directory: string) {
   const path = yield* Path.Path;
   const files = yield* RepositoryFiles;
@@ -33,11 +28,7 @@ const check = Effect.fn("check")(function* check(directory: string) {
   return yield* failWhenAny(problems);
 });
 
-/**
- * Top-level command line that takes the repository directory to check, defaulting to the current
- * one.
- * @hime5 hime5.cli.command
- */
+/** @hime5 hime5.cli.command Top-level command line that takes the repository directory to check, defaulting to the current one. */
 const command = Command.make(
   TOOL_NAME,
   {
@@ -49,11 +40,7 @@ const command = Command.make(
   (input) => check(input.directory),
 );
 
-/**
- * Entry point of the executable that runs the command with the Node repository services and
- * tracing.
- * @internal
- */
+/** @internal */
 export const runCli = (): void => {
   command.pipe(
     Command.run({ version: manifest.version }),

@@ -2,43 +2,25 @@ import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { RepositoryFiles } from "./repository-files.ts";
 
-/**
- * Content of a record that marks a check as passed for some inputs.
- * @hime5 repo-kit.pass-records.passed
- */
+/** @hime5 repo-kit.pass-records.passed Content of a record that marks a check as passed for some inputs. */
 const PASSED = "";
 
-/**
- * Stands for a file that cannot be read when hashing inputs.
- * @hime5 repo-kit.pass-records.unreadable
- */
+/** @hime5 repo-kit.pass-records.unreadable Stands for a file that cannot be read when hashing inputs. */
 const UNREADABLE = "";
 
-/**
- * Separates a name from its content in the hashed inputs.
- * @hime5 repo-kit.pass-records.field-separator
- */
+/** @hime5 repo-kit.pass-records.field-separator Separates a name from its content in the hashed inputs. */
 const FIELD_SEPARATOR = "\0";
 
-/**
- * Separates entries in the hashed inputs.
- * @hime5 repo-kit.pass-records.line-separator
- */
+/** @hime5 repo-kit.pass-records.line-separator Separates entries in the hashed inputs. */
 const LINE_SEPARATOR = "\n";
 
-/** The directory of pass records and the keys it holds. */
 export interface Records {
   readonly directory: string;
   readonly passed: readonly string[];
 }
 
-/** A file hashed into a key, with the name that stands for it. */
 export type NamedFile = readonly [name: string, file: string];
 
-/**
- * Hashes the content of files and extra inputs into a key, so a pass can be reused when nothing
- * changed.
- */
 export const contentKey = Effect.fn("contentKey")(function* contentKey(
   salt: readonly string[],
   named: readonly NamedFile[],
@@ -59,14 +41,12 @@ export const contentKey = Effect.fn("contentKey")(function* contentKey(
   return yield* files.hash(Arr.join([...salt, ...entries], LINE_SEPARATOR));
 });
 
-/** Reads the pass records a directory holds. */
 export const recordsIn = Effect.fn("recordsIn")(function* recordsIn(directory: string) {
   const files = yield* RepositoryFiles;
   const present = yield* files.readDirectory(directory);
   return { directory, passed: present } satisfies Records;
 });
 
-/** Removes the pass records whose keys are no longer current. */
 export const keepOnly = Effect.fn("keepOnly")(function* keepOnly(
   records: Records,
   keys: readonly string[],

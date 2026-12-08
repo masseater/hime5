@@ -19,19 +19,11 @@ import { scanOwners } from "./owner-scan.ts";
 import type { Owner, OwnerScan } from "./owners.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
 
-/**
- * Identifies the package a project belongs to and the workspace packages it depends on, for judging
- * duplicates across packages.
- */
 const scopeOf = (project: Project, configPath: string): PackageScope => ({
   name: Option.getOrElse(project.packageName, () => configPath),
   dependencies: project.workspaceDependencies,
 });
 
-/**
- * Everything a project analysis needs: the workspace, known owners, extra source checks, the
- * analysis cache and the tracked files.
- */
 interface Context {
   readonly workspace: Workspace;
   readonly owners: readonly Owner[];
@@ -40,7 +32,6 @@ interface Context {
   readonly listed: readonly string[];
 }
 
-/** Analyzes a project from scratch and attaches its package scope to unowned sites and literals. */
 const freshAnalysis =
   ({ workspace, owners, sourceChecks }: Context) =>
   (configPath: string): Effect.Effect<Option.Option<Analysis>, never, RepositoryFiles> =>
@@ -59,7 +50,6 @@ const freshAnalysis =
       }).pipe(Effect.withSpan("analyzeProject")),
     );
 
-/** Returns the cached analysis for a key, or analyzes the project and caches the result. */
 const keyedAnalysis =
   (context: Context) =>
   (
@@ -79,10 +69,6 @@ const keyedAnalysis =
       return fresh;
     });
 
-/**
- * Analyzes the project of one tsconfig and pairs the result with its cache key, skipping projects
- * without inputs.
- */
 const analyzeConfig =
   (context: Context) =>
   (
@@ -101,10 +87,8 @@ const analyzeConfig =
       );
     });
 
-/** Serializes the owners to JSON so the cache is invalidated when they change. */
 const encodeOwners = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** Opens the analysis cache keyed by the repository and the current owners. */
 const cacheFor = Effect.fn("cacheFor")(function* cacheFor(root: string, owners: readonly Owner[]) {
   const plain = pipe(
     owners,
@@ -114,7 +98,6 @@ const cacheFor = Effect.fn("cacheFor")(function* cacheFor(root: string, owners: 
   return yield* analysisCache(root, encoded);
 });
 
-/** Analyzes every project in turn and removes cache entries that no project uses any more. */
 const analyzeProjects = Effect.fn("analyzeProjects")(function* analyzeProjects(
   workspace: Workspace,
   { owners, sourceChecks }: ProjectChecks,
@@ -143,7 +126,6 @@ const analyzeProjects = Effect.fn("analyzeProjects")(function* analyzeProjects(
   );
 });
 
-/** Runs the concept checks over a repository and returns its problems in order. */
 export const checkRepository = Effect.fn("checkRepository")(function* checkRepository(
   root: string,
   sourceChecks: readonly SourceCheck[] = [],

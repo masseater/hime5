@@ -4,10 +4,6 @@ import { declarationKey, locationOf } from "@r_masseater/repo-kit/project";
 import { declarationsOf, referencedSymbols } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, pipe } from "effect";
 
-/**
- * Finds the type annotation or satisfies clause that a value is checked against, since the types it
- * names also count as sources the value is built from.
- */
 const contractOf = (node: Node): readonly Node[] => {
   const { parent } = node;
   if (isSatisfiesExpression(parent) && parent.expression === node) {
@@ -19,10 +15,6 @@ const contractOf = (node: Node): readonly Node[] => {
   return [];
 };
 
-/**
- * Collects the keys of every declaration a value and its declared contract refer to, so a constant
- * built from a library's names can be recognized as derived from them.
- */
 export const derivedDeclarationsOf =
   (checker: Checker) =>
   (node: Node): ReadonlySet<string> => {

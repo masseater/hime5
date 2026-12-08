@@ -23,43 +23,41 @@ import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { CONCEPT_TAG } from "#/shared/lib/tool-name.ts";
 
-/** A declaration together with the concept id its JSDoc assigns to it. */
 export interface Annotated {
   readonly node: Node;
   readonly conceptId: string;
+  readonly description: string;
 }
 
-/**
- * JSDoc tag that marks a declaration as the owner of a concept id.
- * @hime5 hime5.concept-tags.owner-tag
- */
+/** @hime5 hime5.concept-tags.owner-tag JSDoc tag that marks a declaration as the owner of a concept id. */
 export const OWNER_TAG = CONCEPT_TAG;
 
-/**
- * Rule reported for a module-scope constant that holds a value but names no concept.
- * @hime5 hime5.concept-tags.rule
- */
+/** @hime5 hime5.concept-tags.rule Rule reported for a module-scope constant that holds a value but names no concept. */
 export const CONCEPT_TAG_RULE: RuleName = "concept-tag";
 
-/** Reads the concept ids written in a node's JSDoc. */
+/** @hime5 hime5.concept-tags.word-gap The whitespace between the concept id and the words of its description. */
+const WORD_GAP = /\s+/u;
+
+const annotationOf = (node: Node, text: string): Annotated => {
+  const [conceptId, ...words] = Str.split(Str.trim(text), WORD_GAP);
+  return { node, conceptId, description: Arr.join(words, " ") };
+};
+
 export const annotationsOf = (node: Node): readonly Annotated[] =>
   pipe(
     getJSDocTags(node),
     Arr.filter((tag) => tag.tagName.text === OWNER_TAG),
-    Arr.map((tag) => ({ node, conceptId: Str.trim(getTextOfJSDocComment(tag.comment) ?? "") })),
+    Arr.map((tag) => annotationOf(node, getTextOfJSDocComment(tag.comment) ?? "")),
   );
 
-/** Tells whether a declaration list was written with const. */
 const isConstList = (list: VariableDeclarationList): boolean =>
   Option.fromUndefinedOr(list.getFirstToken()).pipe(
     Option.exists((token) => token.kind === SyntaxKind.ConstKeyword),
   );
 
-/** Tells whether a declaration list is a statement at the top of a source file. */
 const isModuleStatementList = (list: VariableDeclarationList): boolean =>
   isVariableStatement(list.parent) && isSourceFile(list.parent.parent);
 
-/** Tells whether a declaration list is declared with declare, so it holds no runtime value. */
 const isAmbientStatement = ({ parent }: VariableDeclarationList): boolean =>
   isVariableStatement(parent) &&
   pipe(
@@ -67,43 +65,62 @@ const isAmbientStatement = ({ parent }: VariableDeclarationList): boolean =>
     Arr.some((modifier) => modifier.kind === SyntaxKind.DeclareKeyword),
   );
 
-/** Recognizes top-level const declarations that exist at runtime. */
 const isModuleConstList = (node: Node): node is VariableDeclarationList =>
   isVariableDeclarationList(node) &&
   isModuleStatementList(node) &&
   isConstList(node) &&
   !isAmbientStatement(node);
 
-/**
- * Recognizes a single named top-level constant, the kind of declaration that must carry a concept
- * tag.
- */
 export const isModuleConst = (node: Node): node is VariableDeclaration =>
   isVariableDeclaration(node) && isIdentifier(node.name) && isModuleConstList(node.parent);
 
-/**
- * Tells whether a type can be called or constructed, which marks functions and classes rather than
- * values.
- */
 const isCallable =
   (checker: Checker) =>
   (type: Type): boolean =>
     Arr.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, SignatureKind.Call)) ||
     Arr.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, SignatureKind.Construct));
 
-/** Tells whether a constant holds data rather than a function, since only data names a concept. */
 const holdsValue =
   (checker: Checker) =>
   (declaration: VariableDeclaration): boolean =>
     !isCallable(checker)(checker.getTypeAtLocation(declaration.name));
 
-/** Tells whether a declaration has no concept id in its JSDoc. */
-const isUntagged = (declaration: VariableDeclaration): boolean =>
-  Arr.isReadonlyArrayEmpty(annotationsOf(declaration));
+/** @hime5 hime5.concept-tags.one-line How a concept is written above the constant that holds its value. */
+const ONE_LINE = `/** @${OWNER_TAG} <concept-id> <description> */`;
 
-/**
- * Reports every top-level constant in a source file that holds a value but carries no concept tag.
- */
+const spansLines = (declaration: VariableDeclaration): boolean =>
+  pipe(
+    getJSDocTags(declaration),
+    Arr.filter((tag) => tag.tagName.text === OWNER_TAG),
+    Arr.some((tag) => Str.includes("\n")(tag.parent.getText())),
+  );
+
+const tagProblemOf = (declaration: VariableDeclaration): Option.Option<string> => {
+  const name = declaration.name.getText();
+  const annotations = annotationsOf(declaration);
+  if (Arr.isReadonlyArrayEmpty(annotations)) {
+    return Option.some(
+      `${name} holds a value, so it names a concept. Write ${ONE_LINE} on the line above it.`,
+    );
+  }
+  if (
+    pipe(
+      annotations,
+      Arr.some(({ description }) => Str.isEmpty(description)),
+    )
+  ) {
+    return Option.some(
+      `The concept tag of ${name} has no description. Write ${ONE_LINE} with what the value means after the id.`,
+    );
+  }
+  if (spansLines(declaration)) {
+    return Option.some(
+      `The concept tag of ${name} spans several lines. Write it as ${ONE_LINE} on one line with nothing else in the comment.`,
+    );
+  }
+  return Option.none();
+};
+
 export const untaggedConstantsIn =
   (checker: Checker) =>
   (sourceFile: SourceFile): readonly Problem[] =>
@@ -113,11 +130,11 @@ export const untaggedConstantsIn =
       Arr.filter((statement) => isVariableStatement(statement)),
       Arr.flatMap((statement) => Arr.fromIterable(statement.declarationList.declarations)),
       Arr.filter((declaration) => isModuleConst(declaration)),
-      Arr.filter((declaration) => isUntagged(declaration) && holdsValue(checker)(declaration)),
+      Arr.filter((declaration) => holdsValue(checker)(declaration)),
       Arr.map((declaration) =>
-        problemAt({
-          rule: CONCEPT_TAG_RULE,
-          message: `${declaration.name.getText()} holds a value, so it names a concept. Write the concept id above it as /** @${OWNER_TAG} <concept-id> */, and reuse the id of the concept it already belongs to when there is one.`,
-        })(declaration),
+        Option.map(tagProblemOf(declaration), (message) =>
+          problemAt({ rule: CONCEPT_TAG_RULE, message })(declaration),
+        ),
       ),
+      Arr.getSomes,
     );

@@ -14,47 +14,27 @@ import {
 
 import { TOOL_CACHE } from "#/shared/lib/cache-directory.ts";
 
-/**
- * Path under the repository where per-project concept analyses are cached.
- * @hime5 hime5.cache.concepts-cache-directory
- */
+/** @hime5 hime5.cache.concepts-cache-directory Path under the repository where per-project concept analyses are cached. */
 const CACHE_DIRECTORY = [...TOOL_CACHE, "concepts"] as const;
 
-/**
- * File extension of a cached analysis entry.
- * @hime5 hime5.cache.entry-suffix
- */
+/** @hime5 hime5.cache.entry-suffix File extension of a cached analysis entry. */
 const CACHE_SUFFIX = ".json";
 
-/**
- * Replacement that strips the repository root from paths, and the text hashed for a missing file.
- * @hime5 hime5.cache.empty-text
- */
+/** @hime5 hime5.cache.empty-text Replacement that strips the repository root from paths, and the text hashed for a missing file. */
 const EMPTY = "";
 
-/**
- * NUL character joining a file name to its digest and the parts of the salt, since it cannot occur
- * in either.
- * @hime5 hime5.cache.field-separator
- */
+/** @hime5 hime5.cache.field-separator NUL character joining a file name to its digest and the parts of the salt, since it cannot occur in either. */
 const FIELD_SEPARATOR = "\0";
 
-/**
- * Newline joining the inputs hashed into a cache key.
- * @hime5 hime5.cache.line-separator
- */
+/** @hime5 hime5.cache.line-separator Newline joining the inputs hashed into a cache key. */
 const LINE_SEPARATOR = "\n";
 
-/** Literal value of an unowned site, a string or a finite number. */
 const ValueSchema = Schema.Union([Schema.String, Schema.Finite]);
 
-/** List of strings in the cached analysis. */
 const Strings = Schema.Array(Schema.String);
 
-/** Package a cached site belongs to and the packages it depends on. */
 const ScopeSchema = Schema.Struct({ name: Schema.String, dependencies: Strings });
 
-/** Cached literals and imports of one file. */
 const FileLiteralsSchema = Schema.Struct({
   scope: ScopeSchema,
   file: Schema.String,
@@ -62,7 +42,6 @@ const FileLiteralsSchema = Schema.Struct({
   imports: Strings,
 });
 
-/** Cached literal site with no owner, with its position and values. */
 const UnownedSiteSchema = Schema.Struct({
   scope: ScopeSchema,
   file: Schema.String,
@@ -72,29 +51,18 @@ const UnownedSiteSchema = Schema.Struct({
   values: Schema.Array(ValueSchema),
 });
 
-/**
- * Shape of a cached project analysis, so a stale or corrupt entry fails to decode instead of being
- * trusted.
- */
 const AnalysisSchema = Schema.Struct({
   problems: ProblemList,
   unowned: Schema.Array(UnownedSiteSchema),
   literals: Schema.Array(FileLiteralsSchema),
 });
 
-/** A project analysis as stored in the cache. */
 export type Analysis = typeof AnalysisSchema.Type;
 
-/** Digests text into a cache key part. */
 export type Hasher = (text: string) => Effect.Effect<string>;
 
-/** Digests a file's contents for the cache key. */
 export type FileDigest = (file: string) => Effect.Effect<string, never, RepositoryFiles>;
 
-/**
- * Where analyses are cached and how their keys are computed, salted by the implementation and the
- * owners.
- */
 export interface AnalysisCache {
   readonly root: string;
   readonly directory: string;
@@ -103,20 +71,15 @@ export interface AnalysisCache {
   readonly hash: Hasher;
 }
 
-/**
- * Hash function of the repository file service, used for every cache digest.
- * @hime5 hime5.cache.hasher
- */
+/** @hime5 hime5.cache.hasher Hash function of the repository file service, used for every cache digest. */
 const hasher = Effect.gen(function* currentHasher() {
   const files = yield* RepositoryFiles;
   const hash: Hasher = files.hash;
   return hash;
 });
 
-/** Pairs a file name with its digest as one line of the key input. */
 const entryOf = (file: string, found: string): string => `${file}${FIELD_SEPARATOR}${found}`;
 
-/** Digests files, remembering each so a file shared by projects is read once. */
 const fileDigest = (hash: Hasher): FileDigest => {
   const digests = new Map<string, string>();
   return (file) =>
@@ -133,7 +96,6 @@ const fileDigest = (hash: Hasher): FileDigest => {
     });
 };
 
-/** Digests named files one at a time into key lines. */
 const digestEntries =
   (digestFile: FileDigest) =>
   (
@@ -145,10 +107,6 @@ const digestEntries =
       { concurrency: 1 },
     );
 
-/**
- * Prepares the analysis cache of a repository, salted by the checker's implementation and the
- * owners so a change to either invalidates it.
- */
 export const analysisCache = Effect.fn("analysisCache")(function* analysisCache(
   root: string,
   owners: string,
@@ -168,10 +126,6 @@ export const analysisCache = Effect.fn("analysisCache")(function* analysisCache(
   } satisfies AnalysisCache;
 });
 
-/**
- * Cache key of a project from its config, compiler options, dependencies and the digest of every
- * input file.
- */
 export const keyOf =
   (cache: AnalysisCache) =>
   (configPath: string, inputs: ProjectInputs): Effect.Effect<string, never, RepositoryFiles> =>
@@ -193,10 +147,6 @@ export const keyOf =
       );
     });
 
-/**
- * Rewrites every file path in an analysis, used to store paths relative to the root and restore
- * them.
- */
 const moved =
   (move: (file: string) => string) =>
   (analysis: Analysis): Analysis => ({
@@ -218,14 +168,9 @@ const moved =
     ),
   });
 
-/** Path of the cache file for a key. */
 const entryFile = (cache: AnalysisCache, key: string): string =>
   `${cache.directory}/${key}${CACHE_SUFFIX}`;
 
-/**
- * Transformation storing analysis paths relative to the repository root, so the cache survives a
- * moved checkout.
- */
 const portableOf = (
   cache: AnalysisCache,
   files: typeof RepositoryFiles.Service,
@@ -235,7 +180,6 @@ const portableOf = (
     encode: moved((file) => files.relative(cache.root, file)),
   });
 
-/** JSON codec of cached analyses with root-relative paths. */
 const codecOf = (
   cache: AnalysisCache,
 ): Effect.Effect<Schema.Codec<Analysis, string>, never, RepositoryFiles> =>
@@ -245,7 +189,6 @@ const codecOf = (
     return Schema.fromJsonString(portable);
   });
 
-/** Reads a cached analysis, treating a missing or undecodable entry as absent. */
 export const readAnalysis =
   (cache: AnalysisCache) =>
   (key: string): Effect.Effect<Option.Option<Analysis>, never, RepositoryFiles> =>
@@ -259,7 +202,6 @@ export const readAnalysis =
       });
     });
 
-/** Stores an analysis under its key, skipping it when it cannot be encoded. */
 export const writeAnalysis =
   (cache: AnalysisCache) =>
   (key: string, analysis: Analysis): Effect.Effect<void, never, RepositoryFiles> =>
@@ -273,7 +215,6 @@ export const writeAnalysis =
       });
     });
 
-/** Deletes cached analyses whose keys are no longer in use. */
 export const pruneAnalyses =
   (cache: AnalysisCache) =>
   (kept: readonly string[]): Effect.Effect<void, never, RepositoryFiles> =>

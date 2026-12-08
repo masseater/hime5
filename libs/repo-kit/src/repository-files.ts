@@ -21,81 +21,46 @@ import {
 import { Digest } from "effect/crypto";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/**
- * Node file system, path, standard IO and process services that repository reads run on.
- * @internal
- * @hime5 repo-kit.repository-files.node-services
- */
+/** @hime5 repo-kit.repository-files.node-services Node file system, path, standard IO and process services that repository reads run on. @internal */
 export const nodeServicesLayer = Layer.provideMerge(
   NodeChildProcessSpawner.layer,
   Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeStdio.layer),
 );
 
-/**
- * Size given to a file that cannot be read.
- * @hime5 repo-kit.repository-files.missing-size
- */
+/** @hime5 repo-kit.repository-files.missing-size Size given to a file that cannot be read. */
 const MISSING_SIZE = 0;
 
-/**
- * Milliseconds in a second, to turn git timestamps into times.
- * @hime5 repo-kit.repository-files.milliseconds
- */
+/** @hime5 repo-kit.repository-files.milliseconds Milliseconds in a second, to turn git timestamps into times. */
 const MILLISECONDS = 1000;
 
-/**
- * git pathspec of the files marked as generated.
- * @hime5 repo-kit.repository-files.generated-pathspec
- */
+/** @hime5 repo-kit.repository-files.generated-pathspec git pathspec of the files marked as generated. */
 const GENERATED_PATHSPEC = ":(attr:linguist-generated)";
 
-/**
- * git pathspecs that leave out vendored and generated files.
- * @hime5 repo-kit.repository-files.owned-pathspecs
- */
+/** @hime5 repo-kit.repository-files.owned-pathspecs git pathspecs that leave out vendored and generated files. */
 const OWNED_PATHSPECS = [":(exclude,attr:linguist-vendored)", ":(exclude,attr:linguist-generated)"];
 
-/**
- * Directory where installed packages sit.
- * @hime5 repo-kit.repository-files.node-modules
- */
+/** @hime5 repo-kit.repository-files.node-modules Directory where installed packages sit. */
 export const NODE_MODULES = "node_modules";
 
-/** Names the cache directory of a tool under node_modules. */
 export const cacheDirectoryOf = (tool: string): readonly string[] => [
   NODE_MODULES,
   CACHE_DIRECTORY_NAME,
   tool,
 ];
 
-/**
- * git ls-files arguments that list tracked and untracked files outside node_modules.
- * @hime5 repo-kit.repository-files.listed-args
- */
+/** @hime5 repo-kit.repository-files.listed-args git ls-files arguments that list tracked and untracked files outside node_modules. */
 const LISTED_ARGS = ["--cached", "--others", "--exclude-standard", `--exclude=${NODE_MODULES}/`];
 
-/**
- * git ls-files arguments that list ignored files.
- * @hime5 repo-kit.repository-files.ignored-args
- */
+/** @hime5 repo-kit.repository-files.ignored-args git ls-files arguments that list ignored files. */
 const IGNORED_ARGS = ["--others", "--ignored", "--exclude-standard"];
 
-/**
- * git ls-files arguments that list tracked files.
- * @hime5 repo-kit.repository-files.tracked-args
- */
+/** @hime5 repo-kit.repository-files.tracked-args git ls-files arguments that list tracked files. */
 const TRACKED_ARGS = ["--cached"];
 
-/**
- * git ls-files arguments that list staged entries with their modes.
- * @hime5 repo-kit.repository-files.staged-args
- */
+/** @hime5 repo-kit.repository-files.staged-args git ls-files arguments that list staged entries with their modes. */
 const STAGED_ARGS = ["--stage"];
 
-/**
- * git log arguments that list recent commits with the files each changed.
- * @hime5 repo-kit.repository-files.history-args
- */
+/** @hime5 repo-kit.repository-files.history-args git log arguments that list recent commits with the files each changed. */
 const HISTORY_ARGS = [
   "log",
   "--max-count=300",
@@ -104,10 +69,7 @@ const HISTORY_ARGS = [
   "--name-only",
 ];
 
-/**
- * Staged entry of a symbolic link, with its path.
- * @hime5 repo-kit.repository-files.link-entry
- */
+/** @hime5 repo-kit.repository-files.link-entry Staged entry of a symbolic link, with its path. */
 const LINK_ENTRY = /^120000 \S+ \d+\t(?<name>.+)$/u;
 
 export class RepositoryFiles extends Context.Service<
@@ -164,19 +126,12 @@ export class RepositoryFiles extends Context.Service<
   }
 >()("@r_masseater/repo-kit/repository-files/RepositoryFiles") {}
 
-/**
- * Exit code of a git command that worked.
- * @hime5 repo-kit.repository-files.success
- */
+/** @hime5 repo-kit.repository-files.success Exit code of a git command that worked. */
 const SUCCESS = 0;
 
-/** Runs git in a repository and returns its output, or none when it fails. */
 type GitText = (root: string, args: readonly string[]) => Effect.Effect<Option.Option<string>>;
 
-/**
- * Runs git commands and reads their whole output.
- * @hime5 repo-kit.repository-files.git-text
- */
+/** @hime5 repo-kit.repository-files.git-text Runs git commands and reads their whole output. */
 const gitTextService = Effect.gen(function* gitTextService() {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const gitText: GitText = (root, args) =>
@@ -193,17 +148,13 @@ const gitTextService = Effect.gen(function* gitTextService() {
   return gitText;
 });
 
-/** Runs git in a repository and splits its output into paths. */
 type GitPaths = (
   root: string,
   args: readonly string[],
   separator: string,
 ) => Effect.Effect<readonly string[]>;
 
-/**
- * Runs git commands and splits their output into paths.
- * @hime5 repo-kit.repository-files.git-paths
- */
+/** @hime5 repo-kit.repository-files.git-paths Runs git commands and splits their output into paths. */
 const gitPathsService = Effect.gen(function* gitPathsService() {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const gitPaths: GitPaths = (root, args, separator) =>
@@ -222,23 +173,17 @@ const gitPathsService = Effect.gen(function* gitPathsService() {
   return gitPaths;
 });
 
-/** Reads the path of a staged symbolic link. */
 const linkName = (entry: string): readonly string[] =>
   Option.toArray(groupOf("name")(LINK_ENTRY.exec(entry)));
 
-/** File operations that the check caches need. */
 type CacheOperations = Pick<
   typeof RepositoryFiles.Service,
   "walkDirectory" | "writeFile" | "removeFile" | "hash" | "hashFile"
 >;
 
-/**
- * Encodes text to bytes for hashing.
- * @hime5 repo-kit.repository-files.encoder
- */
+/** @hime5 repo-kit.repository-files.encoder Encodes text to bytes for hashing. */
 const encoder = new TextEncoder();
 
-/** Builds the file operations of the check caches on the platform services. */
 const cacheOperations = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
@@ -261,13 +206,11 @@ const cacheOperations = (
     ),
 });
 
-/** Lists files with git ls-files. */
 const gitFiles =
   (gitPaths: GitPaths) =>
   (root: string, args: readonly string[]): Effect.Effect<readonly string[]> =>
     gitPaths(root, ["ls-files", "-z", ...args], "\0");
 
-/** Builds the operations that read commit messages and commit times. */
 const gitHistory = (
   gitText: GitText,
 ): Pick<RepositoryFiles["Service"], "commitMessages" | "committedAt"> => ({
@@ -288,7 +231,6 @@ const gitHistory = (
     ),
 });
 
-/** Builds the operations that list files and changes with git. */
 const gitOperations = (
   gitPaths: GitPaths,
   gitText: GitText,
@@ -333,10 +275,7 @@ const gitOperations = (
   };
 };
 
-/**
- * Reads repositories through the Node file system and git.
- * @hime5 repo-kit.repository-files.node
- */
+/** @hime5 repo-kit.repository-files.node Reads repositories through the Node file system and git. */
 export const nodeRepositoryFiles = Layer.effect(
   RepositoryFiles,
   Effect.gen(function* nodeRepositoryFiles() {

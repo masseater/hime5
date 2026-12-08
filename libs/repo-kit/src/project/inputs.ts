@@ -7,38 +7,23 @@ import { NODE_MODULES, RepositoryFiles } from "#/repository-files.ts";
 import { packageDirectoryOf, parseConfig } from "./project.ts";
 import type { Workspace } from "./project.ts";
 
-/**
- * What a type check of one project depends on, so a cached result is reused only when none of it
- * changed.
- */
 export interface ProjectInputs {
   readonly options: string;
   readonly files: readonly string[];
   readonly dependencies: readonly string[];
 }
 
-/**
- * Separates the parts of a repository path.
- * @hime5 repo-kit.project-inputs.separator
- */
+/** @hime5 repo-kit.project-inputs.separator Separates the parts of a repository path. */
 const SEPARATOR = "/";
 
-/**
- * Starts the name of a scoped package, whose directory holds a level of packages.
- * @hime5 repo-kit.project-inputs.scope-prefix
- */
+/** @hime5 repo-kit.project-inputs.scope-prefix Starts the name of a scoped package, whose directory holds a level of packages. */
 const SCOPE_PREFIX = "@";
 
-/**
- * Starts the names of entries in node_modules that are not packages.
- * @hime5 repo-kit.project-inputs.hidden-prefix
- */
+/** @hime5 repo-kit.project-inputs.hidden-prefix Starts the names of entries in node_modules that are not packages. */
 const HIDDEN_PREFIX = ".";
 
-/** Writes compiler options as JSON so they can be compared. */
 const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** Walks up from a directory to the closest one with a package manifest. */
 export const nearestManifestDirectory = Effect.fn("nearestManifestDirectory")(
   function* nearestManifestDirectory(start: string) {
     const files = yield* RepositoryFiles;
@@ -55,7 +40,6 @@ export const nearestManifestDirectory = Effect.fn("nearestManifestDirectory")(
   },
 );
 
-/** Lists the directories of the workspace packages a package depends on. */
 const dependenciesOf = Effect.fn("dependenciesOf")(function* dependenciesOf(directory: string) {
   const files = yield* RepositoryFiles;
   const manifest = yield* readManifest(directory);
@@ -72,7 +56,6 @@ const dependenciesOf = Effect.fn("dependenciesOf")(function* dependenciesOf(dire
   );
 });
 
-/** Collects a package and every workspace package it depends on, directly or not. */
 export const workspaceClosure = Effect.fn("workspaceClosure")(function* workspaceClosure(
   start: string,
 ) {
@@ -90,7 +73,6 @@ export const workspaceClosure = Effect.fn("workspaceClosure")(function* workspac
   return [...seen];
 });
 
-/** Tells whether a path lies under any of the given directories. */
 const isUnder =
   (prefixes: readonly string[]) =>
   (file: string): boolean =>
@@ -99,7 +81,6 @@ const isUnder =
       Arr.some((prefix) => Str.startsWith(prefix)(file)),
     );
 
-/** Lists the directory prefixes of a project and the workspaces it depends on. */
 const closureOf = Effect.fn("closureOf")(function* closureOf(root: string, configPath: string) {
   const files = yield* RepositoryFiles;
   const directory = yield* packageDirectoryOf(root)(files.dirname(configPath));
@@ -111,7 +92,6 @@ const closureOf = Effect.fn("closureOf")(function* closureOf(root: string, confi
   return { directories, prefixes };
 });
 
-/** Lists the package names under one node_modules entry, opening scopes. */
 const scopedNames =
   (modules: string) =>
   (name: string): Effect.Effect<readonly string[], never, RepositoryFiles> =>
@@ -127,7 +107,6 @@ const scopedNames =
       );
     });
 
-/** Lists the packages installed in a node_modules directory. */
 const installedNames = Effect.fn("installedNames")(function* installedNames(modules: string) {
   const files = yield* RepositoryFiles;
   const listed = yield* files.readDirectory(modules);
@@ -139,7 +118,6 @@ const installedNames = Effect.fn("installedNames")(function* installedNames(modu
   return Arr.flatten(nested);
 });
 
-/** Lists the installed packages of a directory with their versions. */
 export const installedPackages = Effect.fn("installedPackages")(function* installedPackages(
   root: string,
   directory: string,
@@ -157,7 +135,6 @@ export const installedPackages = Effect.fn("installedPackages")(function* instal
   );
 });
 
-/** Lists the installed packages and versions of the root and the given workspaces. */
 const dependencyVersions = Effect.fn("dependencyVersions")(function* dependencyVersions(
   root: string,
   directories: readonly string[],
@@ -170,13 +147,11 @@ const dependencyVersions = Effect.fn("dependencyVersions")(function* dependencyV
   return Arr.sort(Arr.dedupe(Arr.flatten(installed)), Order.String);
 });
 
-/** The workspace and tracked files a project's inputs are drawn from. */
 export interface InputScope {
   readonly workspace: Workspace;
   readonly listed: readonly string[];
 }
 
-/** Collects the options, files and installed packages a project's type check depends on. */
 export const projectInputs =
   ({ workspace: { compiler, root }, listed }: InputScope) =>
   (configPath: string): Effect.Effect<Option.Option<ProjectInputs>, never, RepositoryFiles> =>

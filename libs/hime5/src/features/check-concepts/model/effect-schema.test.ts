@@ -5,20 +5,13 @@ import { expect } from "vite-plus/test";
 
 import { findingsIn } from "./findings.test.support.ts";
 
-/**
- * Fixture package.json that depends on effect, so Schema values are analyzed.
- * @hime5 hime5.test.effect-schema.with-effect
- */
+/** @hime5 hime5.test.effect-schema.with-effect Fixture package.json that depends on effect, so Schema values are analyzed. */
 const withEffect = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
   name: "fixture",
   dependencies: { effect: "4.0.0" },
 });
 
-/**
- * Checks that sets of literals built with Schema.Literals or a union of Schema.Literal are compared
- * with the owner and reported when restated.
- * @hime5 hime5.test.effect-schema.reads-literal-sets
- */
+/** @hime5 hime5.test.effect-schema.reads-literal-sets Checks that sets of literals built with Schema.Literals or a union of Schema.Literal are compared with the owner and reported when restated. */
 const readsLiteralSetsFromSchemaLiteralsAndUni = Effect.gen(
   function* readsLiteralSetsFromSchemaLiteralsAndUni() {
     const packageJson = yield* withEffect;
@@ -46,11 +39,7 @@ const readsLiteralSetsFromSchemaLiteralsAndUni = Effect.gen(
   },
 );
 
-/**
- * Checks that schemas spreading, annotating or embedding the owning schema are not reported as
- * duplicates.
- * @hime5 hime5.test.effect-schema.accepts-owner-derived
- */
+/** @hime5 hime5.test.effect-schema.accepts-owner-derived Checks that schemas spreading, annotating or embedding the owning schema are not reported as duplicates. */
 const acceptsSchemasBuiltFromTheOwner = Effect.gen(function* acceptsSchemasBuiltFromTheOwner() {
   const packageJson = yield* withEffect;
   const findings = yield* findingsIn({

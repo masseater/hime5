@@ -6,54 +6,35 @@ import type { PackageScope } from "./duplicates.ts";
 import { MINIMUM_NAMES, TEST_FILE, mostNamesOf, problemOf } from "./name-lists.ts";
 import type { FileLiterals, NameList } from "./name-lists.ts";
 
-/**
- * Most modules a name may be written in to still count as declared there rather than as a common
- * word.
- * @hime5 hime5.declared-names.most-defining-files
- */
+/** @hime5 hime5.declared-names.most-defining-files Most modules a name may be written in to still count as declared there rather than as a common word. */
 const MOST_DEFINING_FILES = 2;
 
-/**
- * A module that writes exactly one of the names is taken to own that name.
- * @hime5 hime5.declared-names.single-name
- */
+/** @hime5 hime5.declared-names.single-name A module that writes exactly one of the names is taken to own that name. */
 const SINGLE_NAME = 1;
 
-/**
- * How many defining modules a problem message names.
- * @hime5 hime5.declared-names.shown-files
- */
+/** @hime5 hime5.declared-names.shown-files How many defining modules a problem message names. */
 const SHOWN_FILES = 3;
 
-/** A module that writes a name, with the package it belongs to. */
 interface Defined {
   readonly scope: PackageScope;
   readonly file: string;
 }
 
-/** Modules writing each name, keyed by the name. */
 type DefinedIndex = Readonly<Record<string, readonly Defined[]>>;
 
-/** A name paired with the modules that declare it. */
 type NameFiles = readonly [string, readonly string[]];
 
-/**
- * Tells whether one package may take values from the other, being the same package or a dependency
- * either way.
- */
 const canDerive = (left: PackageScope, right: PackageScope): boolean =>
   left.name === right.name ||
   left.dependencies.includes(right.name) ||
   right.dependencies.includes(left.name);
 
-/** Pairs each literal of a file with where it is written. */
 const definitionsOf = (entry: FileLiterals): readonly (readonly [string, Defined])[] =>
   pipe(
     entry.values,
     Arr.map((value) => [value, { scope: entry.scope, file: entry.file }] as const),
   );
 
-/** Keeps one entry per module from the places a name is written. */
 const uniqueFiles = (pairs: readonly (readonly [string, Defined])[]): readonly Defined[] =>
   pipe(
     pairs,
@@ -61,7 +42,6 @@ const uniqueFiles = (pairs: readonly (readonly [string, Defined])[]): readonly D
     Arr.dedupeWith((left, right) => left.file === right.file),
   );
 
-/** Indexes the modules that write each literal, leaving tests out. */
 const definedIndexOf = (files: readonly FileLiterals[]): DefinedIndex =>
   pipe(
     files,
@@ -71,10 +51,6 @@ const definedIndexOf = (files: readonly FileLiterals[]): DefinedIndex =>
     Rec.map(uniqueFiles),
   );
 
-/**
- * Keeps only modules that write a single one of the names, so each name points at the module that
- * owns it.
- */
 const ownedOneByOne = (defined: readonly NameFiles[]): readonly NameFiles[] => {
   const hosted = pipe(
     defined,
@@ -90,7 +66,6 @@ const ownedOneByOne = (defined: readonly NameFiles[]): readonly NameFiles[] => {
   );
 };
 
-/** Finds the other reachable modules that write a name of the list. */
 const filesDefining =
   (index: DefinedIndex, list: NameList) =>
   (name: string): NameFiles => {
@@ -105,7 +80,6 @@ const filesDefining =
     return [name, files];
   };
 
-/** Finds the names of a list that one or two other modules own. */
 const definingFiles =
   (index: DefinedIndex) =>
   (list: NameList): readonly NameFiles[] =>
@@ -118,10 +92,6 @@ const definingFiles =
       ),
     );
 
-/**
- * Reports a list whose names are each declared in other modules, so the list should be typed by or
- * built from them.
- */
 export const declaredNameProblem = ({
   literals,
   relative,

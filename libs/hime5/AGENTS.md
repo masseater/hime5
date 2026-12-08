@@ -1,6 +1,6 @@
 # @r_masseater/hime5
 
-This workspace is hime5, the concept checker. It reads the TypeScript project of every `tsconfig.json` in a repository and keeps each concept in one place: every module-scope constant that holds a value names its concept with `/** @hime5 <concept-id> */`, one concept id is defined once, and a finite value set or an object shape is written only by the constant that owns it, so every other place derives from that owner.
+This workspace is hime5, the concept checker. It reads the TypeScript project of every `tsconfig.json` in a repository and keeps each concept in one place: every module-scope constant that holds a value names its concept with `/** @hime5 <concept-id> <description> */` on one line, one concept id is defined once, and a finite value set or an object shape is written only by the constant that owns it, so every other place derives from that owner.
 
 - Judge duplicates by concept id, never by value. Two concepts may hold the same values.
 - A concept may hold one value or no value set. Only a concept whose constant holds a finite value set of two or more values is an owner that the value-set checks compare against.
