@@ -21,7 +21,7 @@ export interface UnownedSite {
   readonly values: readonly Value[];
 }
 
-/** @hime5 hime5.duplicates.duplicate-threshold Group size a set of identical values must exceed before its sites are reported as duplicates. */
+/** @hime5 hime5.duplicates.duplicate-threshold */
 const DUPLICATE_THRESHOLD = 1;
 
 export const unownedSiteOf =

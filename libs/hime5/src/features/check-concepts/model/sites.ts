@@ -117,7 +117,7 @@ const selectsKeys =
     );
   };
 
-/** @hime5 hime5.sites.filtered-type Position of the type argument that a conditional alias filters, so only the later arguments count as the filter. */
+/** @hime5 hime5.sites.filtered-type */
 const FILTERED_TYPE = 0;
 
 const isConditionalAlias = (declaration: Node): boolean =>

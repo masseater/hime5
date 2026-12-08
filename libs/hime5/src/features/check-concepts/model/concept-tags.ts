@@ -29,13 +29,13 @@ export interface Annotated {
   readonly description: string;
 }
 
-/** @hime5 hime5.concept-tags.owner-tag JSDoc tag that marks a declaration as the owner of a concept id. */
+/** @hime5 hime5.concept-tags.owner-tag */
 export const OWNER_TAG = CONCEPT_TAG;
 
-/** @hime5 hime5.concept-tags.rule Rule reported for a module-scope constant that holds a value but names no concept. */
+/** @hime5 hime5.concept-tags.rule */
 export const CONCEPT_TAG_RULE: RuleName = "concept-tag";
 
-/** @hime5 hime5.concept-tags.word-gap The whitespace between the concept id and the words of its description. */
+/** @hime5 hime5.concept-tags.word-gap */
 const WORD_GAP = /\s+/u;
 
 const annotationOf = (node: Node, text: string): Annotated => {
@@ -85,8 +85,8 @@ const holdsValue =
   (declaration: VariableDeclaration): boolean =>
     !isCallable(checker)(checker.getTypeAtLocation(declaration.name));
 
-/** @hime5 hime5.concept-tags.one-line How a concept is written above the constant that holds its value. */
-const ONE_LINE = `/** @${OWNER_TAG} <concept-id> <description> */`;
+/** @hime5 hime5.concept-tags.one-line */
+const ONE_LINE = `/** @${OWNER_TAG} <concept-id> */`;
 
 const spansLines = (declaration: VariableDeclaration): boolean =>
   pipe(
@@ -106,11 +106,11 @@ const tagProblemOf = (declaration: VariableDeclaration): Option.Option<string> =
   if (
     pipe(
       annotations,
-      Arr.some(({ description }) => Str.isEmpty(description)),
+      Arr.some(({ description }) => Str.isNonEmpty(description)),
     )
   ) {
     return Option.some(
-      `The concept tag of ${name} has no description. Write ${ONE_LINE} with what the value means after the id.`,
+      `The concept tag of ${name} has a description. Write ${ONE_LINE} with nothing after the id, and let the id name what the value means.`,
     );
   }
   if (spansLines(declaration)) {

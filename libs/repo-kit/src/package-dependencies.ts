@@ -27,34 +27,34 @@ export interface DependencyEntry {
   readonly declarationsPath: string;
 }
 
-/** @hime5 repo-kit.package-dependencies.workspace-protocol Prefix of a version range that links a workspace package. */
+/** @hime5 repo-kit.package-dependencies.workspace-protocol */
 const WORKSPACE_PROTOCOL = "workspace:";
 
-/** @hime5 repo-kit.package-dependencies.wildcard Marks a subpath export pattern, which has no single entry to read. */
+/** @hime5 repo-kit.package-dependencies.wildcard */
 const WILDCARD = "*";
 
-/** @hime5 repo-kit.package-dependencies.types-condition Export condition that points at declaration files. */
+/** @hime5 repo-kit.package-dependencies.types-condition */
 const TYPES_CONDITION = "types";
 
-/** @hime5 repo-kit.package-dependencies.types-scope Scope of DefinitelyTyped packages, which type another package. */
+/** @hime5 repo-kit.package-dependencies.types-scope */
 const TYPES_SCOPE = "@types/";
 
-/** @hime5 repo-kit.package-dependencies.types-scope-separator Stands for the slash of a scoped package in a DefinitelyTyped package name. */
+/** @hime5 repo-kit.package-dependencies.types-scope-separator */
 const TYPES_SCOPE_SEPARATOR = "__";
 
-/** @hime5 repo-kit.package-dependencies.condition-depth-limit Deepest nesting of export conditions followed, to stop on malformed manifests. */
+/** @hime5 repo-kit.package-dependencies.condition-depth-limit */
 const CONDITION_DEPTH_LIMIT = 8;
 
-/** @hime5 repo-kit.package-dependencies.root-depth Nesting level of the top of an export entry. */
+/** @hime5 repo-kit.package-dependencies.root-depth */
 const ROOT_DEPTH = 0;
 
-/** @hime5 repo-kit.package-dependencies.depth-step Nesting added by each level of export conditions. */
+/** @hime5 repo-kit.package-dependencies.depth-step */
 const DEPTH_STEP = 1;
 
-/** @hime5 repo-kit.package-dependencies.declarations-suffix Recognizes files that carry types: declarations or TypeScript sources. */
+/** @hime5 repo-kit.package-dependencies.declarations-suffix */
 const DECLARATIONS_SUFFIX = /\.d\.[cm]?ts$|\.[cm]?tsx?$/u;
 
-/** @hime5 repo-kit.package-dependencies.script-suffix Recognizes a built script, whose declaration file sits beside it. */
+/** @hime5 repo-kit.package-dependencies.script-suffix */
 const SCRIPT_SUFFIX = /\.(?<module>[cm]?)js$/u;
 
 export const readManifest = Effect.fn("readManifest")(function* readManifest(directory: string) {

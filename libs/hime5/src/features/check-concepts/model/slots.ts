@@ -27,7 +27,7 @@ type AnnotatedDeclaration =
   | PropertySignatureDeclaration
   | PropertyDeclaration;
 
-/** @hime5 hime5.slots.annotated-kinds Syntax kinds of the declarations that can carry a type annotation, used to narrow an arbitrary declaration before reading its annotation. */
+/** @hime5 hime5.slots.annotated-kinds */
 const ANNOTATED_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.Parameter,
   SyntaxKind.VariableDeclaration,

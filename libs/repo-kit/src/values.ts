@@ -10,13 +10,13 @@ export interface Vocabulary {
   readonly admitsUnnamedValues: boolean;
 }
 
-/** @hime5 repo-kit.values.schema-type-properties Properties through which a schema exposes the type it decodes to. */
+/** @hime5 repo-kit.values.schema-type-properties */
 const SCHEMA_TYPE_PROPERTIES = ["Type", "_output"] as const;
 
-/** @hime5 repo-kit.values.minimum-set-size Fewest values that make a set of choices rather than a single constant. */
+/** @hime5 repo-kit.values.minimum-set-size */
 const MINIMUM_SET_SIZE = 2;
 
-/** @hime5 repo-kit.values.data-first-arity Argument count that marks a call of a dual function as data first. */
+/** @hime5 repo-kit.values.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export const valueKey = (value: Value): string => `${typeof value}:${String(value)}`;

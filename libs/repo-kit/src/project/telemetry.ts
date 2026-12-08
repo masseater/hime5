@@ -3,13 +3,13 @@ import { Array as Arr, Effect, Number as Num, Option, String as Str, pipe } from
 import type { API } from "#/compiler.ts";
 import { RepositoryFiles } from "#/repository-files.ts";
 
-/** @hime5 repo-kit.telemetry.rss-line Reads the resident memory from a Linux process status file. */
+/** @hime5 repo-kit.telemetry.rss-line */
 const RSS_LINE = /^VmRSS:\s+(?<kib>\d+) kB$/mu;
 
-/** @hime5 repo-kit.telemetry.bytes-per-kib Bytes in a kibibyte. */
+/** @hime5 repo-kit.telemetry.bytes-per-kib */
 const BYTES_PER_KIB = 1024;
 
-/** @hime5 repo-kit.telemetry.unknown-rss Memory reported when a process status cannot be read. */
+/** @hime5 repo-kit.telemetry.unknown-rss */
 const UNKNOWN_RSS = 0;
 
 const kibibytesIn = (status: string): Option.Option<string> =>
@@ -31,7 +31,7 @@ const residentBytesOf = (pid: string): Effect.Effect<number, never, RepositoryFi
     );
   });
 
-/** @hime5 repo-kit.telemetry.child-pids Lists the processes this process started, such as the compiler service. */
+/** @hime5 repo-kit.telemetry.child-pids */
 const childPids = Effect.gen(function* childPids() {
   const files = yield* RepositoryFiles;
   const pid = String(process.pid);
@@ -43,7 +43,7 @@ const childPids = Effect.gen(function* childPids() {
   );
 });
 
-/** @hime5 repo-kit.telemetry.annotate-memory Records the memory of this process and its children on the current span. */
+/** @hime5 repo-kit.telemetry.annotate-memory */
 const annotateMemory = Effect.gen(function* annotateMemory() {
   const own = yield* residentBytesOf(String(process.pid));
   const pids = yield* childPids;

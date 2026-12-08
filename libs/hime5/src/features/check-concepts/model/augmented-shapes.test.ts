@@ -7,7 +7,7 @@ import { findingsIn } from "./findings.test.support.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** @hime5 hime5.test.augmented-shapes.accepts-augmented-shapes Checks that a local interface matching one a dependency merges into another package by module augmentation is not reported as a duplicate shape. */
+/** @hime5 hime5.test.augmented-shapes.accepts-augmented-shapes */
 const acceptsShapesOtherPackagesAugmentInto = Effect.gen(
   function* acceptsShapesOtherPackagesAugmentInto() {
     const sorterManifest = yield* stringifyUnknown({ name: "sorter", types: "./index.d.ts" });

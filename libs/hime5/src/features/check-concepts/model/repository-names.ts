@@ -14,10 +14,10 @@ export interface RepositoryNames {
   readonly dirname: (file: string) => string;
 }
 
-/** @hime5 hime5.repository-names.path-separator Character splitting a repository-relative path into its segments. */
+/** @hime5 hime5.repository-names.path-separator */
 const SEPARATOR = "/";
 
-/** @hime5 hime5.repository-names.first-segment Count of leading segments the shortest path prefix keeps, and the one segment dropped to turn a file's prefixes into its directories. */
+/** @hime5 hime5.repository-names.first-segment */
 const FIRST_SEGMENT = 1;
 
 const prefixesOf = (file: string): readonly string[] => {

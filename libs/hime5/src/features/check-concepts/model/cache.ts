@@ -14,19 +14,19 @@ import {
 
 import { TOOL_CACHE } from "#/shared/lib/cache-directory.ts";
 
-/** @hime5 hime5.cache.concepts-cache-directory Path under the repository where per-project concept analyses are cached. */
+/** @hime5 hime5.cache.concepts-cache-directory */
 const CACHE_DIRECTORY = [...TOOL_CACHE, "concepts"] as const;
 
-/** @hime5 hime5.cache.entry-suffix File extension of a cached analysis entry. */
+/** @hime5 hime5.cache.entry-suffix */
 const CACHE_SUFFIX = ".json";
 
-/** @hime5 hime5.cache.empty-text Replacement that strips the repository root from paths, and the text hashed for a missing file. */
+/** @hime5 hime5.cache.empty-text */
 const EMPTY = "";
 
-/** @hime5 hime5.cache.field-separator NUL character joining a file name to its digest and the parts of the salt, since it cannot occur in either. */
+/** @hime5 hime5.cache.field-separator */
 const FIELD_SEPARATOR = "\0";
 
-/** @hime5 hime5.cache.line-separator Newline joining the inputs hashed into a cache key. */
+/** @hime5 hime5.cache.line-separator */
 const LINE_SEPARATOR = "\n";
 
 const ValueSchema = Schema.Union([Schema.String, Schema.Finite]);
@@ -71,7 +71,7 @@ export interface AnalysisCache {
   readonly hash: Hasher;
 }
 
-/** @hime5 hime5.cache.hasher Hash function of the repository file service, used for every cache digest. */
+/** @hime5 hime5.cache.hasher */
 const hasher = Effect.gen(function* currentHasher() {
   const files = yield* RepositoryFiles;
   const hash: Hasher = files.hash;

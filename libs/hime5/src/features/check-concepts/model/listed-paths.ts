@@ -6,19 +6,19 @@ import { MINIMUM_NAMES, MISSING_ALLOWANCE, problemOf } from "./name-lists.ts";
 import type { NameList } from "./name-lists.ts";
 import type { RepositoryNames } from "./repository-names.ts";
 
-/** @hime5 hime5.listed-paths.path-prefix Leading negation marks and relative prefixes stripped before an entry is looked up as a path. */
+/** @hime5 hime5.listed-paths.path-prefix */
 const PATH_PREFIX = /^(?:!|\.\/)+/u;
 
-/** @hime5 hime5.listed-paths.glob Glob characters that mark an entry as a pattern rather than one path. */
+/** @hime5 hime5.listed-paths.glob */
 const GLOB = /[*?{[]/u;
 
-/** @hime5 hime5.listed-paths.extension File extension at the end of a path, which groups files of one kind. */
+/** @hime5 hime5.listed-paths.extension */
 const EXTENSION = /\.[^./]+$/u;
 
-/** @hime5 hime5.listed-paths.separator Path separator, also standing for the kind of directory entries. */
+/** @hime5 hime5.listed-paths.separator */
 const SEPARATOR = "/";
 
-/** @hime5 hime5.listed-paths.root Directory name of the repository root, shown in words in a message. */
+/** @hime5 hime5.listed-paths.root */
 const ROOT = ".";
 
 const namedPath =

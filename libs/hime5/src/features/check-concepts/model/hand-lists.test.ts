@@ -7,7 +7,7 @@ import { dependingOn, findingsIn, jsonOf } from "./findings.test.support.ts";
 
 const lines = (...text: readonly string[]): string => pipe([...text, ""], Arr.join("\n"));
 
-/** @hime5 hime5.test.hand-lists.reports-names-that-modules-declare-one-by-one Checks that a union restating string values declared separately in several modules is reported. */
+/** @hime5 hime5.test.hand-lists.reports-names-that-modules-declare-one-by-one */
 const reportsNamesThatModulesDeclareOneByOne = Effect.gen(
   function* reportsNamesThatModulesDeclareOneByOne() {
     const findings = yield* findingsIn({
@@ -20,7 +20,7 @@ const reportsNamesThatModulesDeclareOneByOne = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.accepts-names-typed-with-the-list Checks that values annotated with the union type are accepted as deriving from it. */
+/** @hime5 hime5.test.hand-lists.accepts-names-typed-with-the-list */
 const acceptsNamesTypedWithTheList = Effect.gen(function* acceptsNamesTypedWithTheList() {
   const findings = yield* findingsIn({
     "src/checks/alpha.ts": lines(
@@ -37,7 +37,7 @@ const acceptsNamesTypedWithTheList = Effect.gen(function* acceptsNamesTypedWithT
   expect(findings).toStrictEqual([]);
 });
 
-/** @hime5 hime5.test.hand-lists.ignores-names-used-inside-functions Checks that strings returned from functions do not count as hand-written copies of a union. */
+/** @hime5 hime5.test.hand-lists.ignores-names-used-inside-functions */
 const ignoresNamesUsedInsideFunctions = Effect.gen(function* ignoresNamesUsedInsideFunctions() {
   const findings = yield* findingsIn({
     "src/alpha.ts": lines('export const pick = () => ({ effort: "low" });'),
@@ -48,7 +48,7 @@ const ignoresNamesUsedInsideFunctions = Effect.gen(function* ignoresNamesUsedIns
   expect(findings).toStrictEqual([]);
 });
 
-/** @hime5 hime5.test.hand-lists.ignores-names-inside-data-records Checks that field values inside record arrays do not count as a restated list. */
+/** @hime5 hime5.test.hand-lists.ignores-names-inside-data-records */
 const ignoresNamesInsideDataRecords = Effect.gen(function* ignoresNamesInsideDataRecords() {
   const findings = yield* findingsIn({
     "src/alpha.ts": lines('export const ITEMS = [{ effort: "low" }, { effort: "mid" }];'),
@@ -59,7 +59,7 @@ const ignoresNamesInsideDataRecords = Effect.gen(function* ignoresNamesInsideDat
   expect(findings).toStrictEqual([]);
 });
 
-/** @hime5 hime5.test.hand-lists.reports-a-part-of-another-list Checks that a union repeating a subset of another union in the same file is reported. */
+/** @hime5 hime5.test.hand-lists.reports-a-part-of-another-list */
 const reportsAPartOfAnotherList = Effect.gen(function* reportsAPartOfAnotherList() {
   const findings = yield* findingsIn({
     "src/sort.ts": lines(
@@ -71,7 +71,7 @@ const reportsAPartOfAnotherList = Effect.gen(function* reportsAPartOfAnotherList
   expect(findings).toStrictEqual(["src/sort.ts:2 hand-written-names"]);
 });
 
-/** @hime5 hime5.test.hand-lists.accepts-a-selection-from-another-list Checks that a subset derived with Exclude or Extract is accepted. */
+/** @hime5 hime5.test.hand-lists.accepts-a-selection-from-another-list */
 const acceptsASelectionFromAnotherList = Effect.gen(function* acceptsASelectionFromAnotherList() {
   const findings = yield* findingsIn({
     "src/sort.ts": lines(
@@ -84,7 +84,7 @@ const acceptsASelectionFromAnotherList = Effect.gen(function* acceptsASelectionF
   expect(findings).toStrictEqual([]);
 });
 
-/** @hime5 hime5.test.hand-lists.reports-lists-that-enumerate-a-directory Checks that an array spelling out the subdirectories of a folder is reported. */
+/** @hime5 hime5.test.hand-lists.reports-lists-that-enumerate-a-directory */
 const reportsListsThatEnumerateADirectory = Effect.gen(
   function* reportsListsThatEnumerateADirectory() {
     const findings = yield* findingsIn({
@@ -97,7 +97,7 @@ const reportsListsThatEnumerateADirectory = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.accepts-named-files-among-other-entries Checks that naming only some of the files in a directory is accepted. */
+/** @hime5 hime5.test.hand-lists.accepts-named-files-among-other-entries */
 const acceptsNamedFilesAmongOtherEntries = Effect.gen(
   function* acceptsNamedFilesAmongOtherEntries() {
     const findings = yield* findingsIn({
@@ -112,7 +112,7 @@ const acceptsNamedFilesAmongOtherEntries = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.ignores-lists-in-modules-that-do-not-import-each-other Checks that overlapping unions in unrelated modules are not reported. */
+/** @hime5 hime5.test.hand-lists.ignores-lists-in-modules-that-do-not-import-each-other */
 const ignoresListsInModulesThatDoNotImportEachOther = Effect.gen(
   function* ignoresListsInModulesThatDoNotImportEachOther() {
     const findings = yield* findingsIn({
@@ -124,7 +124,7 @@ const ignoresListsInModulesThatDoNotImportEachOther = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.reports-types-the-language-declares Checks that an array of built-in DOM and runtime type names is reported. */
+/** @hime5 hime5.test.hand-lists.reports-types-the-language-declares */
 const reportsTypesTheLanguageDeclares = Effect.gen(function* reportsTypesTheLanguageDeclares() {
   const findings = yield* findingsIn({
     "src/handles.ts": lines(
@@ -135,7 +135,7 @@ const reportsTypesTheLanguageDeclares = Effect.gen(function* reportsTypesTheLang
   expect(findings).toStrictEqual(["src/handles.ts:1 hand-written-names"]);
 });
 
-/** @hime5 hime5.test.hand-lists.reports-types-a-package-declares Checks that an array of interface names from a dependency's declarations is reported. */
+/** @hime5 hime5.test.hand-lists.reports-types-a-package-declares */
 const reportsTypesAPackageDeclares = Effect.gen(function* reportsTypesAPackageDeclares() {
   const manifest = yield* jsonOf({ name: "markup", types: "./index.d.ts" });
   const packageJson = yield* dependingOn("markup");
@@ -155,7 +155,7 @@ const reportsTypesAPackageDeclares = Effect.gen(function* reportsTypesAPackageDe
   expect(findings).toStrictEqual(["src/skipped.ts:1 hand-written-names"]);
 });
 
-/** @hime5 hime5.test.hand-lists.accepts-tags-of-the-types-a-package-declares Checks that discriminant tag strings of a dependency's types are accepted. */
+/** @hime5 hime5.test.hand-lists.accepts-tags-of-the-types-a-package-declares */
 const acceptsTagsOfTheTypesAPackageDeclares = Effect.gen(
   function* acceptsTagsOfTheTypesAPackageDeclares() {
     const manifest = yield* jsonOf({ name: "tree", types: "./index.d.ts" });
@@ -180,7 +180,7 @@ const acceptsTagsOfTheTypesAPackageDeclares = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.reports-a-list-that-is-half-outside-types Checks that an array where half the entries are built-in type names is still reported. */
+/** @hime5 hime5.test.hand-lists.reports-a-list-that-is-half-outside-types */
 const reportsAListThatIsHalfOutsideTypes = Effect.gen(
   function* reportsAListThatIsHalfOutsideTypes() {
     const findings = yield* findingsIn({
@@ -193,7 +193,7 @@ const reportsAListThatIsHalfOutsideTypes = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.hand-lists.accepts-names-that-no-type-declares Checks that arrays mostly of names no declaration defines are accepted. */
+/** @hime5 hime5.test.hand-lists.accepts-names-that-no-type-declares */
 const acceptsNamesThatNoTypeDeclares = Effect.gen(function* acceptsNamesThatNoTypeDeclares() {
   const findings = yield* findingsIn({
     "src/levels.ts": lines(
@@ -205,7 +205,7 @@ const acceptsNamesThatNoTypeDeclares = Effect.gen(function* acceptsNamesThatNoTy
   expect(findings).toStrictEqual([]);
 });
 
-/** @hime5 hime5.test.hand-lists.accepts-a-list-that-names-one-type Checks that a union mentioning only a single type name is accepted. */
+/** @hime5 hime5.test.hand-lists.accepts-a-list-that-names-one-type */
 const acceptsAListThatNamesOneType = Effect.gen(function* acceptsAListThatNamesOneType() {
   const findings = yield* findingsIn({
     "src/mark.ts": lines('export type Mark = "Text" | "heading" | "quote";'),

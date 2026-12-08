@@ -6,13 +6,13 @@ import type { PackageScope } from "./duplicates.ts";
 import { MINIMUM_NAMES, TEST_FILE, mostNamesOf, problemOf } from "./name-lists.ts";
 import type { FileLiterals, NameList } from "./name-lists.ts";
 
-/** @hime5 hime5.declared-names.most-defining-files Most modules a name may be written in to still count as declared there rather than as a common word. */
+/** @hime5 hime5.declared-names.most-defining-files */
 const MOST_DEFINING_FILES = 2;
 
-/** @hime5 hime5.declared-names.single-name A module that writes exactly one of the names is taken to own that name. */
+/** @hime5 hime5.declared-names.single-name */
 const SINGLE_NAME = 1;
 
-/** @hime5 hime5.declared-names.shown-files How many defining modules a problem message names. */
+/** @hime5 hime5.declared-names.shown-files */
 const SHOWN_FILES = 3;
 
 interface Defined {

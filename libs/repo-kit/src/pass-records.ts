@@ -2,16 +2,16 @@ import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { RepositoryFiles } from "./repository-files.ts";
 
-/** @hime5 repo-kit.pass-records.passed Content of a record that marks a check as passed for some inputs. */
+/** @hime5 repo-kit.pass-records.passed */
 const PASSED = "";
 
-/** @hime5 repo-kit.pass-records.unreadable Stands for a file that cannot be read when hashing inputs. */
+/** @hime5 repo-kit.pass-records.unreadable */
 const UNREADABLE = "";
 
-/** @hime5 repo-kit.pass-records.field-separator Separates a name from its content in the hashed inputs. */
+/** @hime5 repo-kit.pass-records.field-separator */
 const FIELD_SEPARATOR = "\0";
 
-/** @hime5 repo-kit.pass-records.line-separator Separates entries in the hashed inputs. */
+/** @hime5 repo-kit.pass-records.line-separator */
 const LINE_SEPARATOR = "\n";
 
 export interface Records {

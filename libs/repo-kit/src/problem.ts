@@ -19,10 +19,10 @@ export type Problem = typeof ProblemSchema.Type;
 
 export const ProblemList = Schema.Array(ProblemSchema);
 
-/** @hime5 repo-kit.problem.candidate-limit Most alternatives a finding names when it suggests what was meant. */
+/** @hime5 repo-kit.problem.candidate-limit */
 export const CANDIDATE_LIMIT = 3;
 
-/** @hime5 repo-kit.problem.first-position Line and column of a finding that concerns a whole file. */
+/** @hime5 repo-kit.problem.first-position */
 const FIRST = 1;
 
 export interface Position {

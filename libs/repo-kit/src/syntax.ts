@@ -33,10 +33,10 @@ import type {
 } from "./compiler.ts";
 import { NODE_MODULES } from "./repository-files.ts";
 
-/** @hime5 repo-kit.syntax.node-modules-segment Path segment that marks a file inside an installed package. */
+/** @hime5 repo-kit.syntax.node-modules-segment */
 const NODE_MODULES_SEGMENT = `/${NODE_MODULES}/`;
 
-/** @hime5 repo-kit.syntax.position-base Number that the first line and column count from in a reported position. */
+/** @hime5 repo-kit.syntax.position-base */
 export const POSITION_BASE = 1;
 
 export const uniqueByReference = <Item>(items: readonly Item[]): readonly Item[] =>
@@ -50,13 +50,13 @@ export const childrenOf = (node: Node): readonly Node[] => {
   return children;
 };
 
-/** @hime5 repo-kit.syntax.scope-prefix First character of a scoped package name. */
+/** @hime5 repo-kit.syntax.scope-prefix */
 const SCOPE_PREFIX = "@";
 
-/** @hime5 repo-kit.syntax.scoped-segments Path segments a scoped package name takes. */
+/** @hime5 repo-kit.syntax.scoped-segments */
 const SCOPED_SEGMENTS = 2;
 
-/** @hime5 repo-kit.syntax.unscoped-segments Path segments an unscoped package name takes. */
+/** @hime5 repo-kit.syntax.unscoped-segments */
 const UNSCOPED_SEGMENTS = 1;
 
 export const packageOf = (fileName: string): string => {
@@ -99,7 +99,7 @@ export const isOutsideDeclaration =
     program.isSourceFileDefaultLibrary(declaration.getSourceFile()) ||
     isExternalDeclaration(program)(declaration);
 
-/** @hime5 repo-kit.syntax.alias-kinds Syntax kinds that only give another name to something declared elsewhere. */
+/** @hime5 repo-kit.syntax.alias-kinds */
 const ALIAS_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ImportSpecifier,
   SyntaxKind.ImportClause,

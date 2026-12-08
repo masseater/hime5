@@ -28,7 +28,7 @@ const check = Effect.fn("check")(function* check(directory: string) {
   return yield* failWhenAny(problems);
 });
 
-/** @hime5 hime5.cli.command Top-level command line that takes the repository directory to check, defaulting to the current one. */
+/** @hime5 hime5.cli.command */
 const command = Command.make(
   TOOL_NAME,
   {

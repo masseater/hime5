@@ -23,7 +23,7 @@ export const dependingOn = (
     ),
   });
 
-/** @hime5 hime5.test.findings.default-files Default package.json and strict tsconfig.json every fixture repository starts from. */
+/** @hime5 hime5.test.findings.default-files */
 const defaultFiles = Effect.gen(function* defaultFiles() {
   const packageJson = yield* stringifyUnknown({ name: "fixture" });
   const tsconfig = yield* stringifyUnknown({

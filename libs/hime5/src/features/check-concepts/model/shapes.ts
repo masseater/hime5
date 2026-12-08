@@ -54,10 +54,10 @@ interface ShapeMatch {
   readonly extra: number;
 }
 
-/** @hime5 hime5.shapes.minimum-properties Fewest properties a local shape must have before it is reported as a copy, so tiny shapes are left alone. */
+/** @hime5 hime5.shapes.minimum-properties */
 const MINIMUM_SHAPE_PROPERTIES = 3;
 
-/** @hime5 hime5.shapes.exact-match Count of extra library properties meaning the local shape copies the library type in full. */
+/** @hime5 hime5.shapes.exact-match */
 const EXACT = 0;
 
 const augmentsAModule = (node: Node): boolean => {

@@ -21,10 +21,10 @@ import {
 import { finiteValuesOf } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
 
-/** @hime5 hime5.free-literals.name-pattern Shape of a string literal that looks like a name worth tracking, at least two identifier-like characters. */
+/** @hime5 hime5.free-literals.name-pattern */
 const NAME = /^[\w@.#/:$-]{2,}$/u;
 
-/** @hime5 hime5.free-literals.require-call Function name of a CommonJS module load, whose argument is a module path and not a value. */
+/** @hime5 hime5.free-literals.require-call */
 const REQUIRE = "require";
 
 const isModuleSpecifier = (node: StringLiteral): boolean => {

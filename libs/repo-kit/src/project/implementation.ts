@@ -5,19 +5,19 @@ import { RepositoryFiles } from "#/repository-files.ts";
 
 import { installedPackages, nearestManifestDirectory } from "./inputs.ts";
 
-/** @hime5 repo-kit.implementation.manifest-entry Manifest whose version identifies a bundled check implementation. */
+/** @hime5 repo-kit.implementation.manifest-entry */
 const MANIFEST_ENTRY = "package.json";
 
-/** @hime5 repo-kit.implementation.source-entry Directory that holds the source of a check implementation run from its workspace. */
+/** @hime5 repo-kit.implementation.source-entry */
 const SOURCE_ENTRY = "src";
 
-/** @hime5 repo-kit.implementation.lower-layers Layers every slice may import from, so their files belong to every check implementation. */
+/** @hime5 repo-kit.implementation.lower-layers */
 const LOWER_LAYERS = ["entities", "shared"] as const;
 
-/** @hime5 repo-kit.implementation.path-separator Separates the parts of a path. */
+/** @hime5 repo-kit.implementation.path-separator */
 const PATH_SEPARATOR = "/";
 
-/** @hime5 repo-kit.implementation.not-installed A bundled implementation carries its dependencies, so no installed package affects it. */
+/** @hime5 repo-kit.implementation.not-installed */
 const NOT_INSTALLED: readonly string[] = [];
 
 const walked = (directory: string): Effect.Effect<readonly string[], never, RepositoryFiles> =>

@@ -5,7 +5,7 @@ import { expect } from "vite-plus/test";
 
 import { dependingOn, findingsIn } from "./findings.test.support.ts";
 
-/** @hime5 hime5.test.library-types.ignores-lib-utilities Checks that a union reached through NonNullable or other standard library helpers is not reported. */
+/** @hime5 hime5.test.library-types.ignores-lib-utilities */
 const ignoresUtilityTypesOfTheTypeScriptLib = Effect.gen(
   function* ignoresUtilityTypesOfTheTypeScriptLib() {
     const packageJson = yield* dependingOn();

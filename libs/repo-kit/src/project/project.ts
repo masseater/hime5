@@ -28,16 +28,16 @@ interface PackageInfo {
   readonly workspaceDependencies: readonly string[];
 }
 
-/** @hime5 repo-kit.project.config-file Config file that marks a TypeScript project. */
+/** @hime5 repo-kit.project.config-file */
 const CONFIG_FILE = "tsconfig.json";
 
-/** @hime5 repo-kit.project.config-pathspec Selects every TypeScript project config in the repository. */
+/** @hime5 repo-kit.project.config-pathspec */
 const CONFIG_PATHSPEC = `:(glob)**/${CONFIG_FILE}`;
 
-/** @hime5 repo-kit.project.hidden-prefix Starts the names of hidden directories, whose projects are not checked. */
+/** @hime5 repo-kit.project.hidden-prefix */
 const HIDDEN_PREFIX = ".";
 
-/** @hime5 repo-kit.project.skipped-directories Directories that hold installed or generated code, whose projects are not checked. */
+/** @hime5 repo-kit.project.skipped-directories */
 const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([NODE_MODULES, "dist", "coverage"]);
 
 const isVisible = (file: string): boolean =>
@@ -105,10 +105,10 @@ const packageInfoOf = Effect.fn("packageInfoOf")(function* packageInfoOf(
   } satisfies PackageInfo;
 });
 
-/** @hime5 repo-kit.project.no-check-pragma Recognizes a comment that turns off type checking for a file. */
+/** @hime5 repo-kit.project.no-check-pragma */
 const NO_CHECK_PRAGMA = /^\/\/\s*@ts-nocheck/u;
 
-/** @hime5 repo-kit.project.file-start Offset where a file's leading comments are read from. */
+/** @hime5 repo-kit.project.file-start */
 const FILE_START = 0;
 
 const skipsTypeChecking = (sourceFile: SourceFile): boolean =>
@@ -171,7 +171,7 @@ export interface Workspace {
   readonly generated: readonly string[];
 }
 
-/** @hime5 repo-kit.project.typescript-compiler Starts the TypeScript service for a run and stops it when the run ends. */
+/** @hime5 repo-kit.project.typescript-compiler */
 export const typeScriptCompiler = Effect.acquireRelease(
   Effect.sync((): Compiler => ({
     api: new API({ collectTiming: true }),

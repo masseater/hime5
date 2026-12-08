@@ -59,10 +59,10 @@ interface Exported {
   readonly typeName: string;
 }
 
-/** @hime5 repo-kit.library.namespace-depth-limit Deepest namespace nesting followed in a dependency, to stop on self-referencing namespaces. */
+/** @hime5 repo-kit.library.namespace-depth-limit */
 const NAMESPACE_DEPTH_LIMIT = 8;
 
-/** @hime5 repo-kit.library.empty-index Index of a dependency that defines nothing the checks care about. */
+/** @hime5 repo-kit.library.empty-index */
 const EMPTY_INDEX: LibraryIndex = { vocabularies: [], shapes: [], typeNames: [], tagNames: [] };
 
 export const isObjectType =

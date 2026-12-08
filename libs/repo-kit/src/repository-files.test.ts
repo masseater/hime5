@@ -5,7 +5,7 @@ import { expect } from "vite-plus/test";
 import { RepositoryFiles } from "./repository-files.ts";
 import { FixtureFiles, fixtureLayer, gitRepositoryWith } from "./repository-fixtures.ts";
 
-/** @hime5 repo-kit.test.repository-files.skips-untracked-dependencies Checks that listing repository files leaves out untracked node_modules directories even without a .gitignore covering them. */
+/** @hime5 repo-kit.test.repository-files.skips-untracked-dependencies */
 const skipsUntrackedDependencies = Effect.gen(function* skipsUntrackedDependencies() {
   const fixtures = yield* FixtureFiles;
   const files = yield* RepositoryFiles;
@@ -21,7 +21,7 @@ const skipsUntrackedDependencies = Effect.gen(function* skipsUntrackedDependenci
   expect(Arr.sort(listed, Order.String)).toStrictEqual(["package.json", "src/main.ts"]);
 });
 
-/** @hime5 repo-kit.test.repository-files.lists-only-the-index Checks that tracked files come from the git index, so a matching file only in the working tree is left out. */
+/** @hime5 repo-kit.test.repository-files.lists-only-the-index */
 const listsOnlyTheIndex = Effect.gen(function* listsOnlyTheIndex() {
   const fixtures = yield* FixtureFiles;
   const files = yield* RepositoryFiles;

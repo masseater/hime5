@@ -13,13 +13,13 @@ export interface ProjectInputs {
   readonly dependencies: readonly string[];
 }
 
-/** @hime5 repo-kit.project-inputs.separator Separates the parts of a repository path. */
+/** @hime5 repo-kit.project-inputs.separator */
 const SEPARATOR = "/";
 
-/** @hime5 repo-kit.project-inputs.scope-prefix Starts the name of a scoped package, whose directory holds a level of packages. */
+/** @hime5 repo-kit.project-inputs.scope-prefix */
 const SCOPE_PREFIX = "@";
 
-/** @hime5 repo-kit.project-inputs.hidden-prefix Starts the names of entries in node_modules that are not packages. */
+/** @hime5 repo-kit.project-inputs.hidden-prefix */
 const HIDDEN_PREFIX = ".";
 
 const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));

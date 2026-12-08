@@ -20,10 +20,10 @@ import { Array as Arr, HashSet, Option, pipe } from "effect";
 
 import { MINIMUM_NAMES, TEST_FILE, listedProblem } from "./name-lists.ts";
 
-/** @hime5 hime5.outside-names.identifier Shape of a bare JavaScript identifier, so list entries such as paths or phrases are never taken for type names. */
+/** @hime5 hime5.outside-names.identifier */
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 
-/** @hime5 hime5.outside-names.half Divisor that makes a list count as naming outside types only when at least half of its entries are such types. */
+/** @hime5 hime5.outside-names.half */
 const HALF = 2;
 
 const outsideTypeIn = (project: Project): ((name: string) => boolean) => {

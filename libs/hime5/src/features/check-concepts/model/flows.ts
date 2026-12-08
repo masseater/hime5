@@ -47,7 +47,7 @@ export interface FlowContext {
   readonly sites: readonly ValueSite[];
 }
 
-/** @hime5 hime5.flows.module-prefix Quoted module path the checker puts in front of a fully qualified name, stripped so the label shows only the type's own name. */
+/** @hime5 hime5.flows.module-prefix */
 const MODULE_PREFIX = /^".*?"\./u;
 
 const externalDeclarationOf =

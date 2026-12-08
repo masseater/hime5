@@ -5,7 +5,7 @@ import { expect } from "vite-plus/test";
 
 import { dependingOn, findingsIn, jsonOf } from "./findings.test.support.ts";
 
-/** @hime5 hime5.test.library-owners.sorter-manifest Package manifest of a fixture library whose declarations export the sort order and page types. */
+/** @hime5 hime5.test.library-owners.sorter-manifest */
 const SORTER_MANIFEST = jsonOf({ name: "sorter", types: "./index.d.ts" });
 
 const sorterWith = (manifest: string): Readonly<Record<string, string>> => ({
@@ -26,7 +26,7 @@ const sorterWith = (manifest: string): Readonly<Record<string, string>> => ({
   ),
 });
 
-/** @hime5 hime5.test.library-owners.billing-manifest Package manifest of a fixture library that exports its types through a namespace. */
+/** @hime5 hime5.test.library-owners.billing-manifest */
 const BILLING_MANIFEST = jsonOf({ name: "billing", types: "./index.d.ts" });
 
 const billingWith = (manifest: string): Readonly<Record<string, string>> => ({
@@ -46,7 +46,7 @@ const billingWith = (manifest: string): Readonly<Record<string, string>> => ({
   ),
 });
 
-/** @hime5 hime5.test.library-owners.reports-restated-sets Checks that literal unions restating a library's exported set, even a namespaced one, are reported in the importing file. */
+/** @hime5 hime5.test.library-owners.reports-restated-sets */
 const reportsSetsThatRestateAnExportedLibraryT = Effect.gen(
   function* reportsSetsThatRestateAnExportedLibraryT() {
     const sorterManifest = yield* SORTER_MANIFEST;
@@ -77,7 +77,7 @@ const reportsSetsThatRestateAnExportedLibraryT = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.library-owners.reports-set-flowing-into-slot Checks that a local union passed into a library function's inline parameter type is reported. */
+/** @hime5 hime5.test.library-owners.reports-set-flowing-into-slot */
 const namesTheLibrarySlotASetFlowsIntoEvenAnIn = Effect.gen(
   function* namesTheLibrarySlotASetFlowsIntoEvenAnIn() {
     const sorterManifest = yield* SORTER_MANIFEST;
@@ -100,7 +100,7 @@ const namesTheLibrarySlotASetFlowsIntoEvenAnIn = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.library-owners.accepts-derived-sets Checks that a type extracted from the library's own type and literals passed straight to it are accepted. */
+/** @hime5 hime5.test.library-owners.accepts-derived-sets */
 const acceptsSetsDerivedFromTheLibraryTypeAndL = Effect.gen(
   function* acceptsSetsDerivedFromTheLibraryTypeAndL() {
     const sorterManifest = yield* SORTER_MANIFEST;
@@ -123,7 +123,7 @@ const acceptsSetsDerivedFromTheLibraryTypeAndL = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.library-owners.reports-copied-shapes Checks that interfaces and type literals copying a library interface's fields are reported, while picks, own shapes and module augmentations are not. */
+/** @hime5 hime5.test.library-owners.reports-copied-shapes */
 const reportsObjectShapesCopiedFromALibraryTyp = Effect.gen(
   function* reportsObjectShapesCopiedFromALibraryTyp() {
     const sorterManifest = yield* SORTER_MANIFEST;
@@ -152,7 +152,7 @@ const reportsObjectShapesCopiedFromALibraryTyp = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.library-owners.accepts-tied-schemas Checks that only a schema copying a library shape without a satisfies clause or annotation is reported. */
+/** @hime5 hime5.test.library-owners.accepts-tied-schemas */
 const acceptsSchemasTiedToALibraryType = Effect.gen(function* acceptsSchemasTiedToALibraryType() {
   const sorterManifest = yield* SORTER_MANIFEST;
   const packageJson = yield* dependingOn("sorter");
@@ -186,7 +186,7 @@ const acceptsSchemasTiedToALibraryType = Effect.gen(function* acceptsSchemasTied
   expect(findings).toStrictEqual(["src/a.ts:7 library-shape"]);
 });
 
-/** @hime5 hime5.test.library-owners.accepts-key-selections Checks that key picks and implementations of loosely typed library contracts are accepted. */
+/** @hime5 hime5.test.library-owners.accepts-key-selections */
 const acceptsKeySelectionsAndLooseLibraryContr = Effect.gen(
   function* acceptsKeySelectionsAndLooseLibraryContr() {
     const sorterManifest = yield* SORTER_MANIFEST;
@@ -220,7 +220,7 @@ const acceptsKeySelectionsAndLooseLibraryContr = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.library-owners.ignores-coincidences Checks that generic slots, numeric tuples matching a library union and files without type checking produce no findings. */
+/** @hime5 hime5.test.library-owners.ignores-coincidences */
 const ignoresGenericSlotsNumericCoincidencesA = Effect.gen(
   function* ignoresGenericSlotsNumericCoincidencesA() {
     const sorterManifest = yield* SORTER_MANIFEST;

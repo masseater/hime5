@@ -5,16 +5,16 @@ import { Array as Arr, Option, Predicate, pipe } from "effect";
 import type { PackageScope, UnownedSite } from "./duplicates.ts";
 import type { FileFacts } from "./free-literals.ts";
 
-/** @hime5 hime5.name-lists.rule Rule every finding about a list of names written by hand is reported under. */
+/** @hime5 hime5.name-lists.rule */
 const RULE: RuleName = "hand-written-names";
 
-/** @hime5 hime5.name-lists.minimum-names Fewest entries a list needs before it counts as an enumeration worth reporting. */
+/** @hime5 hime5.name-lists.minimum-names */
 export const MINIMUM_NAMES = 2;
 
-/** @hime5 hime5.name-lists.missing-allowance How many expected entries a list may leave out and still count as enumerating the whole set. */
+/** @hime5 hime5.name-lists.missing-allowance */
 export const MISSING_ALLOWANCE = 1;
 
-/** @hime5 hime5.name-lists.test-file Path pattern of test files, which spell the values they pin, so their hand-written lists and owned literals are never reported. */
+/** @hime5 hime5.name-lists.test-file */
 export const TEST_FILE = /\.test(?:\.[\w-]+)?\.[cm]?tsx?$/u;
 
 export interface FileLiterals extends FileFacts {

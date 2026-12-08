@@ -6,7 +6,7 @@ import type { PackageScope } from "./duplicates.ts";
 import { problemOf } from "./name-lists.ts";
 import type { FileLiterals, NameList } from "./name-lists.ts";
 
-/** @hime5 hime5.subset-lists.subset-share Factor by which a list must cover at least half of a larger list to count as a part of it. */
+/** @hime5 hime5.subset-lists.subset-share */
 const SUBSET_SHARE = 2;
 
 type ImportIndex = Readonly<Record<string, readonly string[]>>;

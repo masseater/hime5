@@ -39,7 +39,7 @@ export interface OwnerScan {
   readonly problems: readonly Problem[];
 }
 
-/** @hime5 hime5.owners.first-owner-count Number of earlier definitions considered when reporting a duplicated concept id, so each duplicate is reported once. */
+/** @hime5 hime5.owners.first-owner-count */
 const FIRST_OWNER_COUNT = 1;
 
 export const ownerKeyOf = (declaration: Declaration): Option.Option<string> => {
@@ -49,7 +49,7 @@ export const ownerKeyOf = (declaration: Declaration): Option.Option<string> => {
   return Option.some(`${declaration.getSourceFile().fileName}#${declaration.name.text}`);
 };
 
-/** @hime5 hime5.owners.annotatable-kinds Syntax kinds whose JSDoc is read for concept tags, so a tag in the wrong place can be reported. */
+/** @hime5 hime5.owners.annotatable-kinds */
 const ANNOTATABLE_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.VariableDeclaration,
   SyntaxKind.FunctionDeclaration,
@@ -87,7 +87,7 @@ const ownerValuesOf =
 const annotationProblem = (message: string): ((node: Node) => Problem) =>
   problemAt({ rule: "owner-annotation", message });
 
-/** @hime5 hime5.owners.nothing-scanned Scan result with no concepts, owners or problems, the base other results extend. */
+/** @hime5 hime5.owners.nothing-scanned */
 const NOTHING_SCANNED: OwnerScan = { concepts: [], owners: [], problems: [] };
 
 const failed = (problem: Problem): OwnerScan => ({ ...NOTHING_SCANNED, problems: [problem] });

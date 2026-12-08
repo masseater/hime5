@@ -17,7 +17,7 @@ export class FixtureFiles extends Context.Service<
   }
 >()("@r_masseater/repo-kit/repository-fixtures/FixtureFiles") {}
 
-/** @hime5 repo-kit.repository-fixtures.fixture-files Fixture operations backed by temporary directories and real git commands. */
+/** @hime5 repo-kit.repository-fixtures.fixture-files */
 const fixtureFiles = Layer.effect(
   FixtureFiles,
   Effect.gen(function* fixtureFiles() {
@@ -61,7 +61,7 @@ const fixtureFiles = Layer.effect(
   }),
 );
 
-/** @hime5 repo-kit.repository-fixtures.layer Services that tests need to build repositories and read them through RepositoryFiles. */
+/** @hime5 repo-kit.repository-fixtures.layer */
 export const fixtureLayer = fixtureFiles.pipe(
   Layer.provideMerge(nodeRepositoryFiles),
   Layer.provide(nodeServicesLayer),

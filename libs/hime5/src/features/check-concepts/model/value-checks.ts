@@ -51,10 +51,10 @@ export interface SiteVerdict {
   readonly unowned: readonly ValueSite[];
 }
 
-/** @hime5 hime5.value-checks.owner-search-depth How many aliases or variables deep the search follows references to find the owner of a value set. */
+/** @hime5 hime5.value-checks.owner-search-depth */
 const OWNER_SEARCH_DEPTH = 4;
 
-/** @hime5 hime5.value-checks.nothing-hidden Count of candidates left out below which the list of library candidates needs no "and more" suffix. */
+/** @hime5 hime5.value-checks.nothing-hidden */
 const NOTHING_HIDDEN = 0;
 
 const directOwners =
@@ -200,7 +200,7 @@ export const siteVerdict =
     return originalVerdict(context)(site);
   };
 
-/** @hime5 hime5.value-checks.value-parent-kinds Syntax kinds whose child expressions are always used as values, where a literal may restate an owned value. */
+/** @hime5 hime5.value-checks.value-parent-kinds */
 const VALUE_PARENT_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ReturnStatement,
   SyntaxKind.ArrayLiteralExpression,
@@ -219,7 +219,7 @@ const isInitializer = (node: Node, parent: Node): boolean =>
 const isRightOperand = (node: Node, parent: Node): boolean =>
   isBinaryExpression(parent) && parent.right === node;
 
-/** @hime5 hime5.value-checks.value-slots Tests for parent positions that hold a node as a value, used beside the parent kinds that always do. */
+/** @hime5 hime5.value-checks.value-slots */
 const VALUE_SLOTS = [isCallArgument, isInitializer, isRightOperand];
 
 const isValuePosition = (node: Node): boolean => {
