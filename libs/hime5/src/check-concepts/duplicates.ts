@@ -7,11 +7,13 @@ import { Array as Arr, Order, Record as Rec, pipe } from "effect";
 import { OWNER_TAG } from "./concept-tags.ts";
 import type { ValueSite } from "./sites.ts";
 
+/** @hime5 hime5.duplicates.package-scope */
 export interface PackageScope {
   readonly name: string;
   readonly dependencies: readonly string[];
 }
 
+/** @hime5 hime5.duplicates.unowned-site */
 export interface UnownedSite {
   readonly scope: PackageScope;
   readonly file: string;

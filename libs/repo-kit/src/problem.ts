@@ -25,6 +25,7 @@ export const CANDIDATE_LIMIT = 3;
 /** @hime5 repo-kit.problem.first-position */
 const FIRST = 1;
 
+/** @hime5 repo-kit.problem.position */
 export interface Position {
   readonly line: number;
   readonly column: number;
@@ -45,6 +46,7 @@ export const problemInFile =
   (file: string, message: string): Problem =>
     problemAtPosition(rule)(file, { line: FIRST, column: FIRST }, message);
 
+/** @hime5 repo-kit.problem.finding */
 export interface Finding {
   readonly rule: RuleName;
   readonly message: string;

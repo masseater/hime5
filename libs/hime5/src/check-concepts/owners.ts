@@ -15,10 +15,17 @@ import { finiteValuesOf, literalValuesOf } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
 
-import { annotationsOf, isModuleConst, OWNER_TAG } from "./concept-tags.ts";
-import type { Annotated } from "./concept-tags.ts";
+import {
+  annotationsOf,
+  isDerivedType,
+  isModuleConst,
+  isModuleType,
+  OWNER_TAG,
+} from "./concept-tags.ts";
+import type { Annotated, ModuleType } from "./concept-tags.ts";
 import { TEST_FILE } from "./name-lists.ts";
 
+/** @hime5 hime5.owners.concept */
 export interface Concept {
   readonly conceptId: string;
   readonly key: string;
@@ -29,10 +36,12 @@ export interface Concept {
   readonly packageName: Option.Option<string>;
 }
 
+/** @hime5 hime5.owners.owner */
 export interface Owner extends Concept {
   readonly values: readonly Value[];
 }
 
+/** @hime5 hime5.owners.owner-scan */
 export interface OwnerScan {
   readonly concepts: readonly Concept[];
   readonly owners: readonly Owner[];
@@ -94,7 +103,7 @@ const failed = (problem: Problem): OwnerScan => ({ ...NOTHING_SCANNED, problems:
 
 const conceptOf =
   (project: Project) =>
-  (node: VariableDeclaration, conceptId: string, key: string): Concept => ({
+  (node: VariableDeclaration | ModuleType, conceptId: string, key: string): Concept => ({
     conceptId,
     key,
     name: node.name.getText(),
@@ -104,13 +113,31 @@ const conceptOf =
     packageName: project.packageName,
   });
 
+const typeConceptOf =
+  (project: Project) =>
+  (node: ModuleType, conceptId: string): OwnerScan => {
+    if (isDerivedType(node)) {
+      return NOTHING_SCANNED;
+    }
+    if (conceptId === "") {
+      return failed(annotationProblem(`@${OWNER_TAG} needs a concept id.`)(node));
+    }
+    const key = `${node.getSourceFile().fileName}#${node.name.text}`;
+    return { ...NOTHING_SCANNED, concepts: [conceptOf(project)(node, conceptId, key)] };
+  };
+
 const ownerOf =
   (project: Project) =>
   (annotated: Annotated): OwnerScan => {
     const { node, conceptId } = annotated;
+    if (isModuleType(node)) {
+      return typeConceptOf(project)(node, conceptId);
+    }
     if (!isModuleConst(node)) {
       return failed(
-        annotationProblem(`@${OWNER_TAG} registers a concept only on a module-scope const.`)(node),
+        annotationProblem(
+          `@${OWNER_TAG} registers a concept only on a module-scope const or a module-scope type that no value derives.`,
+        )(node),
       );
     }
     if (conceptId === "") {

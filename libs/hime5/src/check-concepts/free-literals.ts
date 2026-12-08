@@ -105,6 +105,7 @@ const freeLiteralsIn =
       Arr.dedupe,
     );
 
+/** @hime5 hime5.free-literals.file-facts */
 export interface FileFacts {
   readonly file: string;
   readonly values: readonly string[];

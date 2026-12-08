@@ -7,6 +7,7 @@ import { directoryWith } from "#/repository-fixtures.ts";
 import { manifestText } from "./manifest.test.support.ts";
 import { dependencyEntries } from "./package-dependencies.ts";
 
+/** @hime5 repo-kit.test.package-dependencies-cases.relative-entry */
 interface RelativeEntry {
   readonly specifier: string;
   readonly declarationsPath: string;

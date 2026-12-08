@@ -3,6 +3,7 @@ import type { LibraryShape } from "@r_masseater/repo-kit/project";
 import { declarationsOf, packageOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, pipe } from "effect";
 
+/** @hime5 hime5.property-match.open-type-ids */
 export interface OpenTypeIds {
   readonly any: number;
   readonly unknown: number;
@@ -13,6 +14,7 @@ export const openTypeIdsOf = (checker: Checker): OpenTypeIds => ({
   unknown: checker.getUnknownType().id,
 });
 
+/** @hime5 hime5.property-match.property-context */
 export interface PropertyContext {
   readonly checker: Checker;
   readonly open: OpenTypeIds;

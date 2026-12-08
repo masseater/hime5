@@ -1,7 +1,7 @@
 import type { Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
 
-import { untaggedConstantsIn } from "./concept-tags.ts";
+import { untaggedConstantsIn, untaggedTypesIn } from "./concept-tags.ts";
 import { outsideNameProblemsIn } from "./outside-names.ts";
 import { shapeProblemsIn } from "./shapes.ts";
 
@@ -16,6 +16,7 @@ export const fileChecksOf = (
   }),
   outsideNameProblemsIn(project),
   untaggedConstantsIn(project.checker),
+  untaggedTypesIn,
   ...pipe(
     sourceChecks,
     Arr.map((check) => check(project.checker)),

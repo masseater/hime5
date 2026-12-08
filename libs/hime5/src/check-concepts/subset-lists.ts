@@ -9,6 +9,7 @@ import type { FileLiterals, NameList } from "./name-lists.ts";
 /** @hime5 hime5.subset-lists.subset-share */
 const SUBSET_SHARE = 2;
 
+/** @hime5 hime5.subset-lists.import-index */
 type ImportIndex = Readonly<Record<string, readonly string[]>>;
 
 const canImport = (importer: PackageScope, imported: PackageScope): boolean =>

@@ -24,6 +24,7 @@ const scopeOf = (project: Project, configPath: string): PackageScope => ({
   dependencies: project.workspaceDependencies,
 });
 
+/** @hime5 hime5.check.context */
 interface Context {
   readonly workspace: Workspace;
   readonly owners: readonly Owner[];

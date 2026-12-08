@@ -11,6 +11,7 @@ import { libraryCache, libraryIndex } from "./library.ts";
 import type { LibraryCache, LibraryIndex } from "./library.ts";
 import { annotateResources } from "./telemetry.ts";
 
+/** @hime5 repo-kit.project.project */
 export interface Project {
   readonly packageName: Option.Option<string>;
   readonly workspaceDependencies: readonly string[];
@@ -20,8 +21,10 @@ export interface Project {
   readonly library: LibraryIndex;
 }
 
+/** @hime5 repo-kit.project.source-check */
 export type SourceCheck = (checker: Checker) => (sourceFile: SourceFile) => readonly Problem[];
 
+/** @hime5 repo-kit.project.package-info */
 interface PackageInfo {
   readonly directory: string;
   readonly name: Option.Option<string>;
@@ -160,11 +163,13 @@ const buildProject = Effect.fn("buildProject")(function* buildProject(
   } satisfies Project;
 });
 
+/** @hime5 repo-kit.project.compiler */
 export interface Compiler {
   readonly api: API;
   readonly libraries: LibraryCache;
 }
 
+/** @hime5 repo-kit.project.workspace */
 export interface Workspace {
   readonly compiler: Compiler;
   readonly root: string;

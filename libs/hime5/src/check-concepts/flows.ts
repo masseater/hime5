@@ -36,11 +36,13 @@ import { Array as Arr, Option, String as Str, pipe } from "effect";
 import type { ValueSite } from "./sites.ts";
 import { annotationOf, slotOf } from "./slots.ts";
 
+/** @hime5 hime5.flows.flow */
 export interface Flow {
   readonly site: ValueSite;
   readonly target: string;
 }
 
+/** @hime5 hime5.flows.flow-context */
 export interface FlowContext {
   readonly checker: Checker;
   readonly program: Program;

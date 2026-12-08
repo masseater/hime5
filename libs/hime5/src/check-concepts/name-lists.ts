@@ -17,10 +17,12 @@ export const MISSING_ALLOWANCE = 1;
 /** @hime5 hime5.name-lists.test-file */
 export const TEST_FILE = /\.test(?:\.[\w-]+)?\.[cm]?tsx?$/u;
 
+/** @hime5 hime5.name-lists.file-literals */
 export interface FileLiterals extends FileFacts {
   readonly scope: PackageScope;
 }
 
+/** @hime5 hime5.name-lists.name-list */
 export interface NameList {
   readonly site: UnownedSite;
   readonly names: readonly string[];
@@ -37,6 +39,7 @@ export const nameListOf = (site: UnownedSite): Option.Option<NameList> => {
 export const mostNamesOf = (list: NameList): number =>
   Math.max(MINIMUM_NAMES, list.names.length - MISSING_ALLOWANCE);
 
+/** @hime5 hime5.name-lists.listed */
 export interface Listed {
   readonly file: string;
   readonly line: number;

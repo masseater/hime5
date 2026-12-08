@@ -2,7 +2,9 @@ import {
   getJSDocTags,
   getTextOfJSDocComment,
   isIdentifier,
+  isInterfaceDeclaration,
   isSourceFile,
+  isTypeAliasDeclaration,
   isVariableDeclaration,
   isVariableDeclarationList,
   isVariableStatement,
@@ -11,18 +13,22 @@ import {
 } from "@r_masseater/repo-kit/compiler";
 import type {
   Checker,
+  InterfaceDeclaration,
   Node,
   SourceFile,
   Type,
+  TypeAliasDeclaration,
   VariableDeclaration,
   VariableDeclarationList,
 } from "@r_masseater/repo-kit/compiler";
 import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
+import { descendantsOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { CONCEPT_TAG } from "#/tool-name.ts";
 
+/** @hime5 hime5.concept-tags.annotated */
 export interface Annotated {
   readonly node: Node;
   readonly conceptId: string;
@@ -88,20 +94,41 @@ const holdsValue =
 /** @hime5 hime5.concept-tags.one-line */
 const ONE_LINE = `/** @${OWNER_TAG} <concept-id> */`;
 
-const spansLines = (declaration: VariableDeclaration): boolean =>
+/** @hime5 hime5.concept-tags.module-type */
+export type ModuleType = InterfaceDeclaration | TypeAliasDeclaration;
+
+const hasTypeParameters = (node: ModuleType): boolean =>
+  Arr.isReadonlyArrayNonEmpty(Arr.fromIterable(node.typeParameters ?? []));
+
+export const isModuleType = (node: Node): node is ModuleType =>
+  (isInterfaceDeclaration(node) || isTypeAliasDeclaration(node)) &&
+  isSourceFile(node.parent) &&
+  !hasTypeParameters(node);
+
+const queriesAValue = (node: Node): boolean =>
+  pipe(
+    Arr.prepend(descendantsOf(node), node),
+    Arr.some((part) => part.kind === SyntaxKind.TypeQuery),
+  );
+
+export const isDerivedType = (node: ModuleType): boolean =>
+  isTypeAliasDeclaration(node) && queriesAValue(node.type);
+
+const spansLines = (declaration: Node): boolean =>
   pipe(
     getJSDocTags(declaration),
     Arr.filter((tag) => tag.tagName.text === OWNER_TAG),
     Arr.some((tag) => Str.includes("\n")(tag.parent.getText())),
   );
 
-const tagProblemOf = (declaration: VariableDeclaration): Option.Option<string> => {
+const tagProblemOf = (
+  declaration: VariableDeclaration | ModuleType,
+  missing: string,
+): Option.Option<string> => {
   const name = declaration.name.getText();
   const annotations = annotationsOf(declaration);
   if (Arr.isReadonlyArrayEmpty(annotations)) {
-    return Option.some(
-      `${name} holds a value, so it names a concept. Write ${ONE_LINE} on the line above it.`,
-    );
+    return Option.some(`${name} ${missing} Write ${ONE_LINE} on the line above it.`);
   }
   if (
     pipe(
@@ -132,9 +159,37 @@ export const untaggedConstantsIn =
       Arr.filter((declaration) => isModuleConst(declaration)),
       Arr.filter((declaration) => holdsValue(checker)(declaration)),
       Arr.map((declaration) =>
-        Option.map(tagProblemOf(declaration), (message) =>
+        Option.map(tagProblemOf(declaration, "holds a value, so it names a concept."), (message) =>
           problemAt({ rule: CONCEPT_TAG_RULE, message })(declaration),
         ),
       ),
       Arr.getSomes,
     );
+
+const typeProblemOf = (declaration: ModuleType): Option.Option<string> => {
+  if (!isDerivedType(declaration)) {
+    return tagProblemOf(
+      declaration,
+      "is a type that no value derives, so it names a concept of its own.",
+    );
+  }
+  if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
+    return Option.none();
+  }
+  return Option.some(
+    `${declaration.name.getText()} is derived from a value with typeof, so its concept belongs to that value's constant. Remove the @${OWNER_TAG} tag from the type.`,
+  );
+};
+
+export const untaggedTypesIn = (sourceFile: SourceFile): readonly Problem[] =>
+  pipe(
+    sourceFile.statements,
+    Arr.fromIterable,
+    Arr.filter((statement) => isModuleType(statement)),
+    Arr.map((declaration) =>
+      Option.map(typeProblemOf(declaration), (message) =>
+        problemAt({ rule: CONCEPT_TAG_RULE, message })(declaration),
+      ),
+    ),
+    Arr.getSomes,
+  );

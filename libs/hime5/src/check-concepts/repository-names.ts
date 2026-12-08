@@ -3,6 +3,7 @@ import { decodePackageJson } from "@r_masseater/node-repo/kestrion/npm";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Effect, HashSet, Option, String as Str, pipe } from "effect";
 
+/** @hime5 hime5.repository-names.repository-names */
 export interface RepositoryNames {
   readonly root: string;
   readonly paths: HashSet.HashSet<string>;

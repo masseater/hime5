@@ -38,17 +38,20 @@ import { derivedDeclarationsOf } from "./derivation.ts";
 import { declaredBy, openTypeIdsOf, sameProperty } from "./property-match.ts";
 import type { OpenTypeIds } from "./property-match.ts";
 
+/** @hime5 hime5.shapes.shape-context */
 export interface ShapeContext {
   readonly checker: Checker;
   readonly program: Program;
   readonly shapes: readonly LibraryShape[];
 }
 
+/** @hime5 hime5.shapes.shape-site */
 interface ShapeSite {
   readonly node: Node;
   readonly type: Type;
 }
 
+/** @hime5 hime5.shapes.shape-match */
 interface ShapeMatch {
   readonly shape: LibraryShape;
   readonly extra: number;
@@ -118,11 +121,13 @@ const shapeSitesIn =
       ),
     );
 
+/** @hime5 hime5.shapes.local-property */
 interface LocalProperty {
   readonly name: string;
   readonly type: Type;
 }
 
+/** @hime5 hime5.shapes.indexed-declaration */
 type IndexedDeclaration =
   | TypeAliasDeclaration
   | InterfaceDeclaration

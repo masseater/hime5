@@ -7,6 +7,7 @@ import { NODE_MODULES, RepositoryFiles } from "#/repository-files.ts";
 import { packageDirectoryOf, parseConfig } from "./project.ts";
 import type { Workspace } from "./project.ts";
 
+/** @hime5 repo-kit.project-inputs.project-inputs */
 export interface ProjectInputs {
   readonly options: string;
   readonly files: readonly string[];
@@ -147,6 +148,7 @@ const dependencyVersions = Effect.fn("dependencyVersions")(function* dependencyV
   return Arr.sort(Arr.dedupe(Arr.flatten(installed)), Order.String);
 });
 
+/** @hime5 repo-kit.project-inputs.input-scope */
 export interface InputScope {
   readonly workspace: Workspace;
   readonly listed: readonly string[];

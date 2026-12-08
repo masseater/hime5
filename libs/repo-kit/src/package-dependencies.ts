@@ -21,6 +21,7 @@ import {
 
 import { RepositoryFiles, NODE_MODULES } from "#/repository-files.ts";
 
+/** @hime5 repo-kit.package-dependencies.dependency-entry */
 export interface DependencyEntry {
   readonly packageName: string;
   readonly specifier: string;

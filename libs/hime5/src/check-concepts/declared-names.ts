@@ -15,13 +15,16 @@ const SINGLE_NAME = 1;
 /** @hime5 hime5.declared-names.shown-files */
 const SHOWN_FILES = 3;
 
+/** @hime5 hime5.declared-names.defined */
 interface Defined {
   readonly scope: PackageScope;
   readonly file: string;
 }
 
+/** @hime5 hime5.declared-names.defined-index */
 type DefinedIndex = Readonly<Record<string, readonly Defined[]>>;
 
+/** @hime5 hime5.declared-names.name-files */
 type NameFiles = readonly [string, readonly string[]];
 
 const canDerive = (left: PackageScope, right: PackageScope): boolean =>

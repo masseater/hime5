@@ -5,7 +5,7 @@ import { nodeRepositoryFiles, RepositoryFiles } from "@r_masseater/repo-kit/repo
 import { Array as Arr, Console, Effect, Path } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { checkRepository } from "#/check-concepts/index.ts";
+import { checkRepository, similarShapes } from "#/check-concepts/index.ts";
 import { TOOL_NAME } from "#/tool-name.ts";
 
 const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
@@ -28,16 +28,30 @@ const check = Effect.fn("check")(function* check(directory: string) {
   return yield* failWhenAny(problems);
 });
 
+const listSimilar = Effect.fn("listSimilar")(function* listSimilar(directory: string) {
+  const path = yield* Path.Path;
+  const lines = yield* similarShapes(path.resolve(directory));
+  yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true });
+});
+
+/** @hime5 hime5.cli.directory */
+const directory = Argument.String("directory").pipe(
+  Argument.withDescription("Repository to read (default: .)"),
+  Argument.withDefault("."),
+);
+
+/** @hime5 hime5.cli.similar */
+const similar = Command.make("similar", { directory }, (input) =>
+  listSimilar(input.directory),
+).pipe(
+  Command.withDescription(
+    "List pairs of types whose own properties are nearly the same, as candidates for one concept.",
+  ),
+);
+
 /** @hime5 hime5.cli.command */
-const command = Command.make(
-  TOOL_NAME,
-  {
-    directory: Argument.String("directory").pipe(
-      Argument.withDescription("Repository to check (default: .)"),
-      Argument.withDefault("."),
-    ),
-  },
-  (input) => check(input.directory),
+const command = Command.make(TOOL_NAME, { directory }, (input) => check(input.directory)).pipe(
+  Command.withSubcommands([similar]),
 );
 
 /** @internal */

@@ -39,6 +39,7 @@ import type { Owner } from "./owners.ts";
 import type { ValueSite } from "./sites.ts";
 import { contextSymbolsOf } from "./slots.ts";
 
+/** @hime5 hime5.value-checks.value-context */
 export interface ValueContext {
   readonly checker: Checker;
   readonly owners: readonly Owner[];
@@ -46,6 +47,7 @@ export interface ValueContext {
   readonly flows: readonly Flow[];
 }
 
+/** @hime5 hime5.value-checks.site-verdict */
 export interface SiteVerdict {
   readonly problems: readonly Problem[];
   readonly unowned: readonly ValueSite[];

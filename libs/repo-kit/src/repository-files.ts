@@ -134,6 +134,7 @@ export class RepositoryFiles extends Context.Service<
 /** @hime5 repo-kit.repository-files.success */
 const SUCCESS = 0;
 
+/** @hime5 repo-kit.repository-files.git-text-type */
 type GitText = (root: string, args: readonly string[]) => Effect.Effect<Option.Option<string>>;
 
 /** @hime5 repo-kit.repository-files.git-text */
@@ -153,6 +154,7 @@ const gitTextService = Effect.gen(function* gitTextService() {
   return gitText;
 });
 
+/** @hime5 repo-kit.repository-files.git-paths-type */
 type GitPaths = (
   root: string,
   args: readonly string[],

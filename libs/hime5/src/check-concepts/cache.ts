@@ -59,10 +59,13 @@ const AnalysisSchema = Schema.Struct({
 
 export type Analysis = typeof AnalysisSchema.Type;
 
+/** @hime5 hime5.cache.hasher-type */
 export type Hasher = (text: string) => Effect.Effect<string>;
 
+/** @hime5 hime5.cache.file-digest */
 export type FileDigest = (file: string) => Effect.Effect<string, never, RepositoryFiles>;
 
+/** @hime5 hime5.cache.analysis-cache */
 export interface AnalysisCache {
   readonly root: string;
   readonly directory: string;

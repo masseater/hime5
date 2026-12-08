@@ -40,6 +40,7 @@ import {
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
 
+/** @hime5 hime5.sites.value-site */
 export interface ValueSite {
   readonly node: Node;
   readonly values: readonly Value[];

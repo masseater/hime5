@@ -15,27 +15,32 @@ import {
 import { schemaTypeOf, vocabularyOf } from "#/values.ts";
 import type { Vocabulary } from "#/values.ts";
 
+/** @hime5 repo-kit.library.library-type */
 export interface LibraryType {
   readonly specifier: string;
   readonly typeName: string;
 }
 
+/** @hime5 repo-kit.library.library-vocabulary */
 export interface LibraryVocabulary extends LibraryType {
   readonly vocabulary: Vocabulary;
 }
 
+/** @hime5 repo-kit.library.declaration-location */
 export interface DeclarationLocation {
   readonly file: string;
   readonly pos: number;
   readonly kind: SyntaxKind;
 }
 
+/** @hime5 repo-kit.library.library-shape */
 export interface LibraryShape extends LibraryType {
   readonly form: "declared" | "schema";
   readonly declaration: DeclarationLocation;
   readonly propertyNames: readonly string[];
 }
 
+/** @hime5 repo-kit.library.library-index */
 export interface LibraryIndex {
   readonly vocabularies: readonly LibraryVocabulary[];
   readonly shapes: readonly LibraryShape[];
@@ -43,17 +48,20 @@ export interface LibraryIndex {
   readonly tagNames: readonly string[];
 }
 
+/** @hime5 repo-kit.library.walk */
 interface Walk {
   readonly checker: Checker;
   readonly entry: DependencyEntry;
 }
 
+/** @hime5 repo-kit.library.visit */
 interface Visit {
   readonly exported: TypeSymbol;
   readonly qualifier: string;
   readonly ancestors: readonly TypeSymbol[];
 }
 
+/** @hime5 repo-kit.library.exported */
 interface Exported {
   readonly symbol: TypeSymbol;
   readonly typeName: string;
@@ -85,6 +93,7 @@ export const locationOf = (declaration: Node): DeclarationLocation => ({
 export const declarationKey = (location: DeclarationLocation): string =>
   `${location.file}#${String(location.pos)}#${String(location.kind)}`;
 
+/** @hime5 repo-kit.library.shape-source */
 type ShapeSource = LibraryType & Pick<LibraryShape, "form">;
 
 const shapeOf =
@@ -231,11 +240,13 @@ const indexOfEntry =
     );
   };
 
+/** @hime5 repo-kit.library.cached-index */
 export interface CachedIndex {
   readonly index: LibraryIndex;
   readonly cached: boolean;
 }
 
+/** @hime5 repo-kit.library.library-cache */
 export interface LibraryCache {
   readonly indexOf: (entry: DependencyEntry, compute: () => LibraryIndex) => CachedIndex;
 }

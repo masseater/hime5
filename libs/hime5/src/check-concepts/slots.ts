@@ -21,6 +21,7 @@ import type {
 import { declarationsOf, referencedSymbols } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option } from "effect";
 
+/** @hime5 hime5.slots.annotated-declaration */
 type AnnotatedDeclaration =
   | ParameterDeclaration
   | VariableDeclaration

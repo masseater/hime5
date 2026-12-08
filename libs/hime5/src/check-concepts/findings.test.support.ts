@@ -1,10 +1,11 @@
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { FixtureFiles, directoryWith } from "@r_masseater/repo-kit/repository-fixtures";
-import { Effect, Order, Record as Rec, Schema, Array as Arr, pipe } from "effect";
+import { Effect, Order, Record as Rec, Schema, String as Str, Array as Arr, pipe } from "effect";
 
 import { checkRepository } from "./check.ts";
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";
+import { similarShapes } from "./similar-shapes.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -83,6 +84,19 @@ export const conceptTagFindingsIn = (
   files: Readonly<Record<string, string>>,
 ): ReturnType<typeof findingsWhere> => findingsWhere(files, isConceptTag);
 
+/** @hime5 hime5.test.findings.pair-detail */
+const PAIR_DETAIL = / \([^)]*\)|: .*$/gu;
+
+export const similarPairsIn = Effect.fn("similarPairsIn")(function* similarPairsIn(
+  files: Readonly<Record<string, string>>,
+) {
+  const fixtures = yield* FixtureFiles;
+  const root = yield* fixtureRepository(files);
+  yield* fixtures.commitAll(root);
+  const lines = yield* similarShapes(root);
+  return pipe(lines, Arr.map(Str.replaceAll(PAIR_DETAIL, "")));
+});
+
 export const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findingsAfterEdit(
   files: Readonly<Record<string, string>>,
   edits: Readonly<Record<string, string>>,
@@ -110,6 +124,7 @@ export const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findin
   return [describe(before), describe(after)] as const;
 });
 
+/** @hime5 hime5.test.findings.change */
 export type Change = (root: string) => Effect.Effect<void, never, FixtureFiles | RepositoryFiles>;
 
 const cacheEntries = Effect.fn("cacheEntries")(function* cacheEntries(root: string) {

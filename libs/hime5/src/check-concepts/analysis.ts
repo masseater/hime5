@@ -13,6 +13,7 @@ import { sitesOutside } from "./sites.ts";
 import type { ValueSite } from "./sites.ts";
 import { ownedLiteralProblems, siteVerdict } from "./value-checks.ts";
 
+/** @hime5 hime5.analysis.project-analysis */
 export interface ProjectAnalysis {
   readonly problems: readonly Problem[];
   readonly unowned: readonly ValueSite[];
@@ -52,6 +53,7 @@ const runChecks =
       Arr.flatMap((check) => check(sourceFile)),
     );
 
+/** @hime5 hime5.analysis.project-checks */
 export interface ProjectChecks {
   readonly owners: readonly Owner[];
   readonly sourceChecks: readonly SourceCheck[];
