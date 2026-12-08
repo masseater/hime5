@@ -1,0 +1,75 @@
+{
+  "name": "@r_masseater/hime5",
+  "version": "0.1.0",
+  "description": "A concept checker for TypeScript repositories: every module-scope constant names its concept with a JSDoc tag, one concept is defined in one place, and every finite value set and object shape points at its one owner.",
+  "keywords": [
+    "jsdoc",
+    "lint",
+    "tanstack-intent",
+    "typescript",
+    "vocabulary"
+  ],
+  "homepage": "https://github.com/masseater/ecosystems/tree/main/libs/hime5#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/ecosystems/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/ecosystems.git",
+    "directory": "libs/hime5"
+  },
+  "bin": {
+    "hime5": "./bin/hime5.ts"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills/fix-concept-findings"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/app/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "bin": {
+      "hime5": "./dist/hime5.mjs"
+    },
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@npmcli/package-json": "catalog:",
+    "@r_masseater/node-repo": "workspace:>=0.1.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/repo-kit": "workspace:*",
+    "@r_masseater/workers-otel": "workspace:>=0.1.0",
+    "@types/node": "catalog:",
+    "effect": "catalog:stack",
+    "tsrs": "catalog:stack",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node": "^4.1.0",
+    "@effect/platform-node-shared": "^4.1.0",
+    "effect": "^4.1.0",
+    "tsrs": ">=7.1.0-beta.tsrs7"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}

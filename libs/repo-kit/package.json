@@ -1,0 +1,50 @@
+{
+  "name": "@r_masseater/repo-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads a repository for the checks that msch and the concept checker run: the files git lists, problems at a position, and the TypeScript projects of each tsconfig.json with the vocabularies of their dependencies.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/ecosystems.git",
+    "directory": "libs/repo-kit"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    "./compiler": "./src/compiler.ts",
+    "./package-dependencies": "./src/package-dependencies.ts",
+    "./pass-records": "./src/pass-records.ts",
+    "./problem": "./src/problem.ts",
+    "./project": "./src/project/index.ts",
+    "./repository-files": "./src/repository-files.ts",
+    "./repository-fixtures": "./src/repository-fixtures.ts",
+    "./syntax": "./src/syntax.ts",
+    "./values": "./src/values.ts",
+    "./package.json": "./package.json"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/node-repo": "workspace:>=0.1.0",
+    "@r_masseater/workers-otel": "workspace:>=0.1.0",
+    "@types/node": "catalog:",
+    "effect": "catalog:stack",
+    "tsrs": "catalog:stack",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node": "^4.1.0",
+    "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/node-repo": ">=0.1.0",
+    "effect": "^4.1.0",
+    "tsrs": ">=7.1.0-beta.tsrs7"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}

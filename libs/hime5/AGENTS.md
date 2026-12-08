@@ -1,0 +1,9 @@
+# @r_masseater/hime5
+
+This workspace is hime5, the concept checker. It reads the TypeScript project of every `tsconfig.json` in a repository and keeps each concept in one place: every module-scope constant that holds a value names its concept with `/** @hime5 <concept-id> */`, one concept id is defined once, and a finite value set or an object shape is written only by the constant that owns it, so every other place derives from that owner.
+
+- Judge duplicates by concept id, never by value. Two concepts may hold the same values.
+- A concept may hold one value or no value set. Only a concept whose constant holds a finite value set of two or more values is an owner that the value-set checks compare against.
+- A constant in a test file is a concept but never an owner, because other code cannot derive from it. A literal in a test file is never an owned literal, because a test pins the value it expects.
+- Functions and classes are not concepts, so a constant whose value can be called or constructed needs no tag.
+- msch runs this check through `checkRepository` and passes its own per-file source checks into the same pass, so each project is loaded once. Keep those checks in msch.
