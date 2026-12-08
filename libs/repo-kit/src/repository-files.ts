@@ -20,21 +20,13 @@ import {
 } from "effect";
 import { Digest } from "effect/crypto";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { relative } from "pathe";
 
 /** @hime5 repo-kit.repository-files.node-services @internal */
 export const nodeServicesLayer = Layer.provideMerge(
   NodeChildProcessSpawner.layer,
   Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeStdio.layer),
 );
-
-/** @hime5 repo-kit.repository-files.repository-separator */
-const REPOSITORY_SEPARATOR = "/";
-
-/** @internal */
-export const repositoryRelative =
-  (path: Pick<Path.Path, "relative" | "sep">) =>
-  (from: string, to: string): string =>
-    Str.replaceAll(path.sep, REPOSITORY_SEPARATOR)(path.relative(from, to));
 
 /** @hime5 repo-kit.repository-files.missing-size */
 const MISSING_SIZE = 0;
@@ -324,7 +316,7 @@ export const nodeRepositoryFiles = Layer.effect(
         ),
       join: (...segments) => path.join(...segments),
       resolve: (...segments) => path.resolve(...segments),
-      relative: repositoryRelative(path),
+      relative,
       dirname: (file) => path.dirname(file),
       basename: (file) => path.basename(file),
     });

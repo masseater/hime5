@@ -33,6 +33,7 @@
     "@r_masseater/workers-otel": "workspace:>=0.1.0",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
+    "pathe": "catalog:",
     "tsrs": "catalog:stack",
     "vite": "catalog:",
     "vite-plus": "catalog:stack"
@@ -42,6 +43,7 @@
     "@effect/platform-node-shared": "^4.1.0",
     "@r_masseater/node-repo": ">=0.1.0",
     "effect": "^4.1.0",
+    "pathe": "^2.0.3",
     "tsrs": ">=7.1.0-beta.tsrs7"
   },
   "engines": {

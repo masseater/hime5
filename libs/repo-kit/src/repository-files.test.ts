@@ -1,8 +1,8 @@
 import { layer } from "@effect/vitest";
 import { Array as Arr, Effect, Order } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 
-import { RepositoryFiles, repositoryRelative } from "./repository-files.ts";
+import { RepositoryFiles } from "./repository-files.ts";
 import { FixtureFiles, fixtureLayer, gitRepositoryWith } from "./repository-fixtures.ts";
 
 /** @hime5 repo-kit.test.repository-files.skips-untracked-dependencies */
@@ -46,13 +46,16 @@ layer(fixtureLayer)("tracked files", (tracked) => {
   );
 });
 
-/** @hime5 repo-kit.test.repository-files.windows-path */
-const WINDOWS_PATH = { sep: "\\", relative: (): string => String.raw`libs\kit` };
+/** @hime5 repo-kit.test.repository-files.separates-with-slash-on-windows */
+const separatesWithSlashOnWindows = Effect.gen(function* separatesWithSlashOnWindows() {
+  const files = yield* RepositoryFiles;
 
-describe(repositoryRelative, () => {
-  it("separates the segments with a slash on Windows", () => {
-    expect(
-      repositoryRelative(WINDOWS_PATH)(String.raw`C:\repo`, String.raw`C:\repo\libs\kit`),
-    ).toBe("libs/kit");
-  });
+  expect(files.relative(String.raw`C:\repo`, String.raw`C:\repo\libs\kit`)).toBe("libs/kit");
+});
+
+layer(fixtureLayer)("relative paths", (relative) => {
+  relative.effect(
+    "separates the segments with a slash on Windows",
+    () => separatesWithSlashOnWindows,
+  );
 });

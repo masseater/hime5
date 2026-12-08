@@ -49,7 +49,8 @@
   },
   "dependencies": {
     "@npmcli/package-json": "catalog:",
-    "@r_masseater/node-repo": "workspace:>=0.1.0"
+    "@r_masseater/node-repo": "workspace:>=0.1.0",
+    "pathe": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
