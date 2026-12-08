@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/hime5",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A concept checker for TypeScript repositories: every module-scope constant names its concept with a JSDoc tag, one concept is defined in one place, and every finite value set and object shape points at its one owner.",
   "keywords": [
     "jsdoc",
