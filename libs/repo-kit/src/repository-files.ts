@@ -100,6 +100,10 @@ export class RepositoryFiles extends Context.Service<
       name: string,
     ) => Effect.Effect<Option.Option<string>>;
     readonly committedAt: (root: string, name: string) => Effect.Effect<Option.Option<number>>;
+    readonly gitOutput: (
+      root: string,
+      args: readonly string[],
+    ) => Effect.Effect<Option.Option<string>>;
     readonly matchingFiles: (
       root: string,
       pathspecs: readonly string[],
@@ -291,6 +295,7 @@ export const nodeRepositoryFiles = Layer.effect(
         ),
       ...gitOperations(gitPaths, gitText),
       ...gitHistory(gitText),
+      gitOutput: gitText,
       readLink: (file) => fs.readLink(file).pipe(Effect.option),
       readFile: (file) => fs.readFileString(file).pipe(Effect.option),
       exists: (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)),
