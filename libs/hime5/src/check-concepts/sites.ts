@@ -32,6 +32,7 @@ import {
   symbolAtLocation,
 } from "@r_masseater/repo-kit/syntax";
 import {
+  finiteOrObjectValuesOf,
   finiteValuesOf,
   isSubsetOf,
   literalUnionOf,
@@ -58,7 +59,7 @@ const namedValuesOf =
     ) {
       return finiteValuesOf(checker)(checker.getDeclaredTypeOfSymbol(symbol));
     }
-    return finiteValuesOf(checker)(checker.getTypeOfSymbol(symbol));
+    return finiteOrObjectValuesOf(checker)(checker.getTypeOfSymbol(symbol));
   };
 
 const hasFiniteContext =

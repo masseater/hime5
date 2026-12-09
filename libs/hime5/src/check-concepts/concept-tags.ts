@@ -13,20 +13,22 @@ import {
 } from "@r_masseater/repo-kit/compiler";
 import type {
   Checker,
-  InterfaceDeclaration,
   Node,
+  Program,
   SourceFile,
   Type,
-  TypeAliasDeclaration,
   VariableDeclaration,
   VariableDeclarationList,
 } from "@r_masseater/repo-kit/compiler";
 import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
-import { descendantsOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
+import type { Signature } from "tsrs/sync";
 
 import { CONCEPT_TAG } from "#/tool-name.ts";
+
+import { isContractedConst, isDerivedType } from "./type-derivation.ts";
+import type { ModuleType } from "./type-derivation.ts";
 
 /** @hime5 hime5.concept-tags.annotated */
 export interface Annotated {
@@ -41,12 +43,45 @@ export const OWNER_TAG = CONCEPT_TAG;
 /** @hime5 hime5.concept-tags.rule */
 export const CONCEPT_TAG_RULE: RuleName = "concept-tag";
 
-/** @hime5 hime5.concept-tags.word-gap */
-const WORD_GAP = /\s+/u;
+/** @hime5 hime5.concept-tags.start-index */
+const START_INDEX = 0;
+
+/** @hime5 hime5.concept-tags.first-parameter */
+const FIRST_PARAMETER = 0;
+
+/** @hime5 hime5.concept-tags.single-block */
+const SINGLE_BLOCK = 1;
+
+/** @hime5 hime5.concept-tags.tag-form */
+const TAG_FORM = `/** @${OWNER_TAG} <concept-id> */`;
+
+const isWhitespace = (character: string): boolean =>
+  character === " " ||
+  character === "\t" ||
+  character === "\n" ||
+  character === "\r" ||
+  character === "\f" ||
+  character === "\v";
+
+const splitConceptText = (text: string): readonly [conceptId: string, description: string] => {
+  const trimmed = Str.trim(text);
+  if (Str.isEmpty(trimmed)) {
+    return ["", ""];
+  }
+  const gap = pipe(
+    Arr.makeBy(trimmed.length, (index) => index),
+    Arr.findFirst((index) => Option.exists(Str.charAt(index)(trimmed), isWhitespace)),
+  );
+  return Option.match(gap, {
+    onNone: () => [trimmed, ""] as const,
+    onSome: (index) =>
+      [Str.slice(START_INDEX, index)(trimmed), Str.trim(Str.slice(index)(trimmed))] as const,
+  });
+};
 
 const annotationOf = (node: Node, text: string): Annotated => {
-  const [conceptId, ...words] = Str.split(Str.trim(text), WORD_GAP);
-  return { node, conceptId, description: Arr.join(words, " ") };
+  const [conceptId, description] = splitConceptText(text);
+  return { node, conceptId, description };
 };
 
 export const annotationsOf = (node: Node): readonly Annotated[] =>
@@ -80,22 +115,38 @@ const isModuleConstList = (node: Node): node is VariableDeclarationList =>
 export const isModuleConst = (node: Node): node is VariableDeclaration =>
   isVariableDeclaration(node) && isIdentifier(node.name) && isModuleConstList(node.parent);
 
+export const isDeclarationModuleConst = (node: Node): node is VariableDeclaration =>
+  node.getSourceFile().isDeclarationFile &&
+  isVariableDeclaration(node) &&
+  isIdentifier(node.name) &&
+  isVariableDeclarationList(node.parent) &&
+  isModuleStatementList(node.parent) &&
+  isConstList(node.parent);
+
+const isNeverType =
+  (checker: Checker) =>
+  (type: Type): boolean =>
+    type.id === checker.getNeverType().id;
+
+const isDummyConstructSignature =
+  (checker: Checker) =>
+  (signature: Signature): boolean =>
+    Arr.isReadonlyArrayNonEmpty(signature.parameters) &&
+    isNeverType(checker)(checker.getParameterType(signature, FIRST_PARAMETER));
+
 const isCallable =
   (checker: Checker) =>
   (type: Type): boolean =>
     Arr.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, SignatureKind.Call)) ||
-    Arr.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, SignatureKind.Construct));
+    pipe(
+      checker.getSignaturesOfType(type, SignatureKind.Construct),
+      Arr.some((signature) => !isDummyConstructSignature(checker)(signature)),
+    );
 
-const holdsValue =
+export const holdsValue =
   (checker: Checker) =>
   (declaration: VariableDeclaration): boolean =>
     !isCallable(checker)(checker.getTypeAtLocation(declaration.name));
-
-/** @hime5 hime5.concept-tags.one-line */
-const ONE_LINE = `/** @${OWNER_TAG} <concept-id> */`;
-
-/** @hime5 hime5.concept-tags.module-type */
-export type ModuleType = InterfaceDeclaration | TypeAliasDeclaration;
 
 const hasTypeParameters = (node: ModuleType): boolean =>
   Arr.isReadonlyArrayNonEmpty(Arr.fromIterable(node.typeParameters ?? []));
@@ -105,30 +156,25 @@ export const isModuleType = (node: Node): node is ModuleType =>
   isSourceFile(node.parent) &&
   !hasTypeParameters(node);
 
-const queriesAValue = (node: Node): boolean =>
-  pipe(
-    Arr.prepend(descendantsOf(node), node),
-    Arr.some((part) => part.kind === SyntaxKind.TypeQuery),
-  );
+const jsDocHostOf = (declaration: VariableDeclaration | ModuleType): Node => {
+  if (isVariableDeclaration(declaration)) {
+    return declaration.parent.parent;
+  }
+  return declaration;
+};
 
-export const isDerivedType = (node: ModuleType): boolean =>
-  isTypeAliasDeclaration(node) && queriesAValue(node.type);
+const hasSplitJsDocBlocks = (declaration: VariableDeclaration | ModuleType): boolean =>
+  Arr.fromIterable(jsDocHostOf(declaration).jsDoc ?? []).length > SINGLE_BLOCK;
 
-const spansLines = (declaration: Node): boolean =>
-  pipe(
-    getJSDocTags(declaration),
-    Arr.filter((tag) => tag.tagName.text === OWNER_TAG),
-    Arr.some((tag) => Str.includes("\n")(tag.parent.getText())),
-  );
-
-const tagProblemOf = (
+const tagFormatProblemOf = (
   declaration: VariableDeclaration | ModuleType,
-  missing: string,
+  annotations: readonly Annotated[],
 ): Option.Option<string> => {
   const name = declaration.name.getText();
-  const annotations = annotationsOf(declaration);
-  if (Arr.isReadonlyArrayEmpty(annotations)) {
-    return Option.some(`${name} ${missing} Write ${ONE_LINE} on the line above it.`);
+  if (hasSplitJsDocBlocks(declaration)) {
+    return Option.some(
+      `The JSDoc tags of ${name} are split across multiple blocks. Put all tags in a single JSDoc block, one tag per line.`,
+    );
   }
   if (
     pipe(
@@ -137,19 +183,40 @@ const tagProblemOf = (
     )
   ) {
     return Option.some(
-      `The concept tag of ${name} has a description. Write ${ONE_LINE} with nothing after the id, and let the id name what the value means.`,
-    );
-  }
-  if (spansLines(declaration)) {
-    return Option.some(
-      `The concept tag of ${name} spans several lines. Write it as ${ONE_LINE} on one line with nothing else in the comment.`,
+      `The concept tag of ${name} has a description. Write ${TAG_FORM} with nothing after the id, and let the id name what the value means.`,
     );
   }
   return Option.none();
 };
 
+const tagProblemOf = (
+  declaration: VariableDeclaration | ModuleType,
+  missing: string,
+): Option.Option<string> => {
+  const name = declaration.name.getText();
+  const annotations = annotationsOf(declaration);
+  if (Arr.isReadonlyArrayEmpty(annotations)) {
+    return Option.some(`${name} ${missing} Write ${TAG_FORM} on the line above it.`);
+  }
+  return tagFormatProblemOf(declaration, annotations);
+};
+
+const constantProblemOf =
+  (checker: Checker, program: Program) =>
+  (declaration: VariableDeclaration): Option.Option<string> => {
+    if (isContractedConst(checker, program)(declaration)) {
+      return tagFormatProblemOf(declaration, annotationsOf(declaration));
+    }
+    return tagProblemOf(declaration, "holds a value, so it names a concept.");
+  };
+
+const conceptTagProblem =
+  (node: Node) =>
+  (message: string): Problem =>
+    problemAt({ rule: CONCEPT_TAG_RULE, message })(node);
+
 export const untaggedConstantsIn =
-  (checker: Checker) =>
+  (checker: Checker, program: Program) =>
   (sourceFile: SourceFile): readonly Problem[] =>
     pipe(
       sourceFile.statements,
@@ -159,37 +226,40 @@ export const untaggedConstantsIn =
       Arr.filter((declaration) => isModuleConst(declaration)),
       Arr.filter((declaration) => holdsValue(checker)(declaration)),
       Arr.map((declaration) =>
-        Option.map(tagProblemOf(declaration, "holds a value, so it names a concept."), (message) =>
-          problemAt({ rule: CONCEPT_TAG_RULE, message })(declaration),
+        Option.map(
+          constantProblemOf(checker, program)(declaration),
+          conceptTagProblem(declaration),
         ),
       ),
       Arr.getSomes,
     );
 
-const typeProblemOf = (declaration: ModuleType): Option.Option<string> => {
-  if (!isDerivedType(declaration)) {
-    return tagProblemOf(
-      declaration,
-      "is a type that no value derives, so it names a concept of its own.",
+const typeProblemOf =
+  (checker: Checker, program: Program) =>
+  (declaration: ModuleType): Option.Option<string> => {
+    if (!isDerivedType(checker, program)(declaration)) {
+      return tagProblemOf(
+        declaration,
+        "is a type that no value derives, so it names a concept of its own.",
+      );
+    }
+    if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
+      return Option.none();
+    }
+    return Option.some(
+      `${declaration.name.getText()} is derived from an existing concept or library type, so it does not define a new concept. Remove the @${OWNER_TAG} tag from the type.`,
     );
-  }
-  if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
-    return Option.none();
-  }
-  return Option.some(
-    `${declaration.name.getText()} is derived from a value with typeof, so its concept belongs to that value's constant. Remove the @${OWNER_TAG} tag from the type.`,
-  );
-};
+  };
 
-export const untaggedTypesIn = (sourceFile: SourceFile): readonly Problem[] =>
-  pipe(
-    sourceFile.statements,
-    Arr.fromIterable,
-    Arr.filter((statement) => isModuleType(statement)),
-    Arr.map((declaration) =>
-      Option.map(typeProblemOf(declaration), (message) =>
-        problemAt({ rule: CONCEPT_TAG_RULE, message })(declaration),
+export const untaggedTypesIn =
+  (checker: Checker, program: Program) =>
+  (sourceFile: SourceFile): readonly Problem[] =>
+    pipe(
+      sourceFile.statements,
+      Arr.fromIterable,
+      Arr.filter((statement) => isModuleType(statement)),
+      Arr.map((declaration) =>
+        Option.map(typeProblemOf(checker, program)(declaration), conceptTagProblem(declaration)),
       ),
-    ),
-    Arr.getSomes,
-  );
+      Arr.getSomes,
+    );

@@ -3,27 +3,24 @@ import type {
   Checker,
   Declaration,
   Node,
+  Program,
   SourceFile,
-  Type,
   VariableDeclaration,
 } from "@r_masseater/repo-kit/compiler";
 import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import type { Project } from "@r_masseater/repo-kit/project";
 import { columnOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf, literalValuesOf } from "@r_masseater/repo-kit/values";
+import { finiteOrObjectValuesOf } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import {
-  annotationsOf,
-  isDerivedType,
-  isModuleConst,
-  isModuleType,
-  OWNER_TAG,
-} from "./concept-tags.ts";
-import type { Annotated, ModuleType } from "./concept-tags.ts";
+import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
+import type { Annotated } from "./concept-tags.ts";
 import { TEST_FILE } from "./name-lists.ts";
+import { isContractedConst, isDerivedType } from "./type-derivation.ts";
+import type { ModuleType } from "./type-derivation.ts";
+import { upstreamOwnersIn } from "./upstream-owners.ts";
 
 /** @hime5 hime5.owners.concept */
 export interface Concept {
@@ -34,6 +31,7 @@ export interface Concept {
   readonly line: number;
   readonly column: number;
   readonly packageName: Option.Option<string>;
+  readonly upstream?: boolean;
 }
 
 /** @hime5 hime5.owners.owner */
@@ -50,6 +48,8 @@ export interface OwnerScan {
 
 /** @hime5 hime5.owners.first-owner-count */
 const FIRST_OWNER_COUNT = 1;
+
+export const hasOwnerTag = (text: string): boolean => Str.includes(`@${OWNER_TAG}`)(text);
 
 export const ownerKeyOf = (declaration: Declaration): Option.Option<string> => {
   if (!isVariableDeclaration(declaration) || !isIdentifier(declaration.name)) {
@@ -73,24 +73,16 @@ const ANNOTATABLE_KINDS: ReadonlySet<SyntaxKind> = new Set([
 
 const isAnnotatable = (node: Node): boolean => ANNOTATABLE_KINDS.has(node.kind);
 
-const objectValuesOf =
-  (checker: Checker) =>
-  (type: Type): Option.Option<readonly Value[]> =>
-    literalValuesOf(
-      pipe(
-        checker.getPropertiesOfType(type),
-        Arr.map((property) => checker.getTypeOfSymbol(property)),
-      ),
-    );
-
 const ownerValuesOf =
-  (checker: Checker) =>
+  (checker: Checker, program: Program) =>
   (declaration: VariableDeclaration): Option.Option<readonly Value[]> => {
-    if (TEST_FILE.test(declaration.getSourceFile().fileName)) {
+    if (
+      TEST_FILE.test(declaration.getSourceFile().fileName) ||
+      isContractedConst(checker, program)(declaration)
+    ) {
       return Option.none();
     }
-    const type = checker.getTypeAtLocation(declaration.name);
-    return finiteValuesOf(checker)(type).pipe(Option.orElse(() => objectValuesOf(checker)(type)));
+    return finiteOrObjectValuesOf(checker)(checker.getTypeAtLocation(declaration.name));
   };
 
 const annotationProblem = (message: string): ((node: Node) => Problem) =>
@@ -116,7 +108,7 @@ const conceptOf =
 const typeConceptOf =
   (project: Project) =>
   (node: ModuleType, conceptId: string): OwnerScan => {
-    if (isDerivedType(node)) {
+    if (isDerivedType(project.checker, project.program)(node)) {
       return NOTHING_SCANNED;
     }
     if (conceptId === "") {
@@ -150,7 +142,7 @@ const ownerOf =
         return {
           concepts: [concept],
           owners: pipe(
-            ownerValuesOf(project.checker)(node),
+            ownerValuesOf(project.checker, project.program)(node),
             Option.match({ onNone: () => [], onSome: (values) => [{ ...concept, values }] }),
           ),
           problems: [],
@@ -179,20 +171,39 @@ const conceptProblem =
 const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] =>
   pipe(
     concepts,
-    Arr.flatMap((concept, index) =>
-      pipe(
+    Arr.flatMap((concept, index) => {
+      if (concept.upstream === true) {
+        return [];
+      }
+      return pipe(
         Arr.take(concepts, index),
         Arr.filter((other) => other.conceptId === concept.conceptId),
         Arr.take(FIRST_OWNER_COUNT),
         Arr.map(() =>
           conceptProblem(`The concept ${concept.conceptId} is already defined.`)(concept),
         ),
-      ),
-    ),
+      );
+    }),
   );
 
-export const ownersIn = (project: Project): OwnerScan => {
-  const results = pipe(
+const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
+  concepts: pipe(
+    results,
+    Arr.flatMap((result) => result.concepts),
+  ),
+  owners: pipe(
+    results,
+    Arr.flatMap((result) => result.owners),
+  ),
+  problems: pipe(
+    results,
+    Arr.flatMap((result) => result.problems),
+  ),
+});
+
+export const ownersIn = (project: Project, taggedFiles?: ReadonlySet<string>): OwnerScan => {
+  const upstream = upstreamOwnersIn(project, taggedFiles);
+  const local = pipe(
     project.sourceFiles,
     Arr.flatMap((sourceFile) =>
       pipe(
@@ -201,32 +212,29 @@ export const ownersIn = (project: Project): OwnerScan => {
       ),
     ),
   );
-  return {
-    concepts: pipe(
-      results,
-      Arr.flatMap((result) => result.concepts),
-    ),
-    owners: pipe(
-      results,
-      Arr.flatMap((result) => result.owners),
-    ),
-    problems: pipe(
-      results,
-      Arr.flatMap((result) => result.problems),
-    ),
-  };
+  return mergeScans([{ ...upstream, problems: [] }, ...local]);
 };
 
 const sameKey = (left: Concept, right: Concept): boolean => left.key === right.key;
 
 export const combineOwnerScans = (scans: readonly OwnerScan[]): OwnerScan => {
-  const concepts = Arr.dedupeWith(
+  const allConcepts = Arr.dedupeWith(
     pipe(
       scans,
       Arr.flatMap((scan) => scan.concepts),
     ),
     sameKey,
   );
+  const concepts = [
+    ...pipe(
+      allConcepts,
+      Arr.filter((concept) => concept.upstream === true),
+    ),
+    ...pipe(
+      allConcepts,
+      Arr.filter((concept) => concept.upstream !== true),
+    ),
+  ];
   const owners = Arr.dedupeWith(
     pipe(
       scans,

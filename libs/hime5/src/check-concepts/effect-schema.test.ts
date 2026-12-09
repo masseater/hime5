@@ -61,6 +61,33 @@ const acceptsSchemasBuiltFromTheOwner = Effect.gen(function* acceptsSchemasBuilt
   expect(findings).toStrictEqual([]);
 });
 
+/** @hime5 hime5.test.effect-schema.accepts-object-and-enum-owners */
+const acceptsSchemasDerivedFromObjectAndEnumOwners = Effect.gen(
+  function* acceptsSchemasDerivedFromObjectAndEnumOwners() {
+    const packageJson = yield* withEffect;
+    const findings = yield* findingsIn({
+      "package.json": packageJson,
+      "src/a.ts": pipe(
+        [
+          'import { Schema } from "effect";',
+          "/** @hime5 order.status-map */",
+          'export const OWNER = { draft: "draft", published: "published" } as const;',
+          "export const FromObject = Schema.Literals([OWNER.draft, OWNER.published]);",
+          "export const ArrayFromObject = [OWNER.draft, OWNER.published] as const;",
+          'export const Extended = Schema.Literals([OWNER.draft, OWNER.published, "archived"]);',
+          "/** @hime5 order.phase */",
+          'export const Phase = Schema.Enum({ init: "init", done: "done" } as const);',
+          "export const FromEnum = Schema.Literals([Phase.enums.init, Phase.enums.done]);",
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+    });
+
+    expect(findings).toStrictEqual(["src/a.ts:6 owner-extension"]);
+  },
+);
+
 layer(fixtureLayer)("Effect Schema", (it) => {
   it.effect(
     "reads literal sets from Schema.Literals and unions of Schema.Literal",
@@ -68,4 +95,9 @@ layer(fixtureLayer)("Effect Schema", (it) => {
   );
 
   it.effect("accepts schemas built from the owner", () => acceptsSchemasBuiltFromTheOwner);
+
+  it.effect(
+    "accepts Schema.Literals derived from object and Schema.Enum owners",
+    () => acceptsSchemasDerivedFromObjectAndEnumOwners,
+  );
 });

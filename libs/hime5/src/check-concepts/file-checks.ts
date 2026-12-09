@@ -15,8 +15,8 @@ export const fileChecksOf = (
     shapes: project.library.shapes,
   }),
   outsideNameProblemsIn(project),
-  untaggedConstantsIn(project.checker),
-  untaggedTypesIn,
+  untaggedConstantsIn(project.checker, project.program),
+  untaggedTypesIn(project.checker, project.program),
   ...pipe(
     sourceChecks,
     Arr.map((check) => check(project.checker)),

@@ -78,6 +78,19 @@ const isNamedContainer = (
 ): node is SignatureDeclaration | InterfaceDeclaration | ClassDeclaration =>
   isSignatureDeclaration(node) || isInterfaceDeclaration(node) || isClassDeclaration(node);
 
+export const describeSlot = (slot: Declaration): string => {
+  const owner = Option.liftPredicate(slot.parent, isNamedContainer).pipe(
+    Option.flatMap((container) => Option.fromUndefinedOr(getNameOfDeclaration(container))),
+    Option.map((name) => ` of ${name.getText()}`),
+    Option.getOrElse(() => ""),
+  );
+  const name = Option.fromUndefinedOr(getNameOfDeclaration(slot)).pipe(
+    Option.map((found) => found.getText()),
+    Option.getOrElse(() => "value"),
+  );
+  return `${name}${owner} from ${packageOf(slot.getSourceFile().fileName)}`;
+};
+
 const slotTarget =
   (context: FlowContext) =>
   (expression: Expression): Option.Option<string> =>
@@ -86,18 +99,7 @@ const slotTarget =
       Option.filter((slot) =>
         Option.isSome(vocabularyOf(context.checker)(context.checker.getTypeAtLocation(slot))),
       ),
-      Option.map((slot) => {
-        const owner = Option.liftPredicate(slot.parent, isNamedContainer).pipe(
-          Option.flatMap((container) => Option.fromUndefinedOr(getNameOfDeclaration(container))),
-          Option.map((name) => ` of ${name.getText()}`),
-          Option.getOrElse(() => ""),
-        );
-        const name = Option.fromUndefinedOr(getNameOfDeclaration(slot)).pipe(
-          Option.map((found) => found.getText()),
-          Option.getOrElse(() => "value"),
-        );
-        return `${name}${owner} from ${packageOf(slot.getSourceFile().fileName)}`;
-      }),
+      Option.map(describeSlot),
     );
 
 const libraryTargetOf =
@@ -168,13 +170,13 @@ const flowOf =
       ),
     );
 
+export const flowSourcesIn = (sourceFile: SourceFile): readonly Expression[] =>
+  pipe(descendantsOf(sourceFile), Arr.filter(isFlowSource));
+
 export const flowsIn =
   (context: FlowContext) =>
-  (sourceFile: SourceFile): readonly Flow[] =>
-    Arr.getSomes(
-      pipe(
-        descendantsOf(sourceFile),
-        Arr.filter((node) => isFlowSource(node)),
-        Arr.map((node) => flowOf(context)(node)),
-      ),
-    );
+  (sourceFile: SourceFile): readonly Flow[] => {
+    const sources = flowSourcesIn(sourceFile);
+    const flow = flowOf(context);
+    return Arr.getSomes(pipe(sources, Arr.map(flow)));
+  };

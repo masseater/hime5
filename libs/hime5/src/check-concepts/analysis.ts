@@ -27,6 +27,7 @@ const isVisibleTo =
       project.sourceFiles,
       Arr.some((sourceFile) => sourceFile.fileName === owner.file),
     ) ||
+    Option.isSome(Option.fromUndefinedOr(project.program.getSourceFile(owner.file))) ||
     Option.exists(
       owner.packageName,
       (name) =>

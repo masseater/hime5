@@ -3,10 +3,12 @@ import { Array as Arr, Order, Schema, pipe } from "effect";
 import type { Node } from "./compiler.ts";
 import { columnOf, lineOf } from "./syntax.ts";
 
+/** @hime5 repo-kit.problem.rule-name-schema */
 const RuleNameSchema = Schema.String.check(Schema.isPattern(/^[a-z]+(?:-[a-z]+)*$/u));
 
 export type RuleName = typeof RuleNameSchema.Type;
 
+/** @hime5 repo-kit.problem.problem-schema */
 const ProblemSchema = Schema.Struct({
   file: Schema.String,
   line: Schema.Int,
@@ -17,6 +19,7 @@ const ProblemSchema = Schema.Struct({
 
 export type Problem = typeof ProblemSchema.Type;
 
+/** @hime5 repo-kit.problem.problem-list */
 export const ProblemList = Schema.Array(ProblemSchema);
 
 /** @hime5 repo-kit.problem.candidate-limit */

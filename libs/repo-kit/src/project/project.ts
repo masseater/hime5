@@ -213,6 +213,15 @@ const releaseProject = (project: Project): Effect.Effect<void> =>
     project.program.dispose();
   });
 
+export const openWorkspace = Effect.fn("openWorkspace")(function* openWorkspace(root: string) {
+  const files = yield* RepositoryFiles;
+  const compiler = yield* typeScriptCompiler;
+  const generated = yield* files.generatedFiles(root);
+  const workspace: Workspace = { compiler, root, generated };
+  const configPaths = yield* listConfigFiles(root);
+  return { workspace, configPaths };
+});
+
 export const withProject =
   (workspace: Workspace) =>
   (configPath: string) =>

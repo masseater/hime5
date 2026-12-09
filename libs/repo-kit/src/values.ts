@@ -72,6 +72,21 @@ export const finiteValuesOf =
       Option.orElse(() => schemaTypeOf(checker)(type).pipe(Option.flatMap(literalUnionOf))),
     );
 
+export const objectValuesOf =
+  (checker: Checker) =>
+  (type: Type): Option.Option<readonly Value[]> =>
+    literalValuesOf(
+      pipe(
+        checker.getPropertiesOfType(type),
+        Arr.map((property) => checker.getTypeOfSymbol(property)),
+      ),
+    );
+
+export const finiteOrObjectValuesOf =
+  (checker: Checker) =>
+  (type: Type): Option.Option<readonly Value[]> =>
+    finiteValuesOf(checker)(type).pipe(Option.orElse(() => objectValuesOf(checker)(type)));
+
 export const vocabularyOf =
   (checker: Checker) =>
   (type: Type): Option.Option<Vocabulary> => {

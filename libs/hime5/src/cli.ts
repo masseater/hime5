@@ -3,10 +3,23 @@ import { runMainWith } from "@r_masseater/node-repo/node-main";
 import { formatProblem } from "@r_masseater/repo-kit/problem";
 import { nodeRepositoryFiles, RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Console, Effect, Path } from "effect";
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import { checkRepository, similarShapes } from "#/check-concepts/index.ts";
+import {
+  compareConceptFiles,
+  encodeCompareReportJson,
+  formatCompareReport,
+} from "#/compare-concepts/index.ts";
+import {
+  encodeConceptsReportJson,
+  formatConceptsReport,
+  listConcepts,
+} from "#/list-concepts/index.ts";
 import { TOOL_NAME } from "#/tool-name.ts";
+
+/** @hime5 hime5.cli.minimum-compare-files */
+const MINIMUM_COMPARE_FILES = 2;
 
 const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
   if (Arr.isReadonlyArrayNonEmpty(problems)) {
@@ -34,10 +47,49 @@ const listSimilar = Effect.fn("listSimilar")(function* listSimilar(directory: st
   yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true });
 });
 
+const runConcepts = Effect.fn("runConcepts")(function* runConcepts(
+  directory: string,
+  json: boolean,
+) {
+  const path = yield* Path.Path;
+  const report = yield* listConcepts(path.resolve(directory));
+  if (json) {
+    const encoded = yield* encodeConceptsReportJson(report);
+    yield* Console.log(encoded);
+    return;
+  }
+  yield* Console.log(formatConceptsReport(report));
+});
+
+const runCompare = Effect.fn("runCompare")(function* runCompare(
+  files: readonly string[],
+  json: boolean,
+) {
+  const report = yield* compareConceptFiles(files);
+  if (json) {
+    const encoded = yield* encodeCompareReportJson(report);
+    yield* Console.log(encoded);
+    return;
+  }
+  yield* Console.log(formatCompareReport(report));
+});
+
 /** @hime5 hime5.cli.directory */
 const directory = Argument.String("directory").pipe(
   Argument.withDescription("Repository to read (default: .)"),
   Argument.withDefault("."),
+);
+
+/** @hime5 hime5.cli.json-flag */
+const jsonFlag = Flag.Boolean("json").pipe(
+  Flag.withDescription("Prints the result as JSON"),
+  Flag.withDefault(false),
+);
+
+/** @hime5 hime5.cli.compare-files */
+const compareFiles = Argument.String("file").pipe(
+  Argument.atLeast(MINIMUM_COMPARE_FILES),
+  Argument.withDescription("Concept report JSON files produced by `hime5 concepts --json`"),
 );
 
 /** @hime5 hime5.cli.similar */
@@ -49,9 +101,27 @@ const similar = Command.make("similar", { directory }, (input) =>
   ),
 );
 
+/** @hime5 hime5.cli.concepts */
+const concepts = Command.make("concepts", { directory, json: jsonFlag }, (input) =>
+  runConcepts(input.directory, input.json),
+).pipe(
+  Command.withDescription(
+    "List every concept in the repository with export paths, usage breakdown, and similarity clusters.",
+  ),
+);
+
+/** @hime5 hime5.cli.compare */
+const compare = Command.make("compare", { files: compareFiles, json: jsonFlag }, (input) =>
+  runCompare(input.files, input.json),
+).pipe(
+  Command.withDescription(
+    "Compare multiple `hime5 concepts --json` reports across repositories for duplicates and overlaps.",
+  ),
+);
+
 /** @hime5 hime5.cli.command */
 const command = Command.make(TOOL_NAME, { directory }, (input) => check(input.directory)).pipe(
-  Command.withSubcommands([similar]),
+  Command.withSubcommands([similar, concepts, compare]),
 );
 
 /** @internal */

@@ -22,7 +22,10 @@ import { Digest } from "effect/crypto";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { relative } from "pathe";
 
-/** @hime5 repo-kit.repository-files.node-services @internal */
+/**
+ * @hime5 repo-kit.repository-files.node-services
+ * @internal
+ */
 export const nodeServicesLayer = Layer.provideMerge(
   NodeChildProcessSpawner.layer,
   Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeStdio.layer),

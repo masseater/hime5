@@ -29,12 +29,16 @@ const FIELD_SEPARATOR = "\0";
 /** @hime5 hime5.cache.line-separator */
 const LINE_SEPARATOR = "\n";
 
+/** @hime5 hime5.cache.value-schema */
 const ValueSchema = Schema.Union([Schema.String, Schema.Finite]);
 
+/** @hime5 hime5.cache.strings-schema */
 const Strings = Schema.Array(Schema.String);
 
+/** @hime5 hime5.cache.scope-schema */
 const ScopeSchema = Schema.Struct({ name: Schema.String, dependencies: Strings });
 
+/** @hime5 hime5.cache.file-literals-schema */
 const FileLiteralsSchema = Schema.Struct({
   scope: ScopeSchema,
   file: Schema.String,
@@ -42,6 +46,7 @@ const FileLiteralsSchema = Schema.Struct({
   imports: Strings,
 });
 
+/** @hime5 hime5.cache.unowned-site-schema */
 const UnownedSiteSchema = Schema.Struct({
   scope: ScopeSchema,
   file: Schema.String,
@@ -51,6 +56,7 @@ const UnownedSiteSchema = Schema.Struct({
   values: Schema.Array(ValueSchema),
 });
 
+/** @hime5 hime5.cache.analysis-schema */
 const AnalysisSchema = Schema.Struct({
   problems: ProblemList,
   unowned: Schema.Array(UnownedSiteSchema),

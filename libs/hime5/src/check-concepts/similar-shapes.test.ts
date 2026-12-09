@@ -1,6 +1,6 @@
 import { layer } from "@effect/vitest";
 import { fixtureLayer } from "@r_masseater/repo-kit/repository-fixtures";
-import { Effect, Array as Arr, pipe } from "effect";
+import { Effect, Array as Arr, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
 import { similarPairsIn } from "./findings.test.support.ts";
@@ -90,6 +90,45 @@ const comparesOnlyOwnProperties = Effect.gen(function* comparesOnlyOwnProperties
   expect(pairs).toStrictEqual([]);
 });
 
+/** @hime5 hime5.test.similar-shapes.includes-schema-struct */
+const includesTaggedSchemaStructConstants = Effect.gen(
+  function* includesTaggedSchemaStructConstants() {
+    const packageJson = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
+      name: "fixture",
+      dependencies: { effect: "4.0.0" },
+    });
+    const pairs = yield* similarPairsIn({
+      "package.json": packageJson,
+      "src/a.ts": pipe(
+        [
+          'import { Schema } from "effect";',
+          "/** @hime5 a.report */",
+          "export interface Report {",
+          "  readonly line: number;",
+          "  readonly column: number;",
+          "  readonly message: string;",
+          "}",
+          "/** @hime5 a.report-schema */",
+          "export const ReportSchema = Schema.Struct({",
+          "  line: Schema.Number,",
+          "  column: Schema.Number,",
+          "  message: Schema.String,",
+          "});",
+          "/** @hime5 a.extended-schema */",
+          "export const ExtendedSchema = Schema.Struct({",
+          "  ...ReportSchema.fields,",
+          "  rule: Schema.String,",
+          "});",
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+    });
+
+    expect(pairs).toStrictEqual(["a.report ~ a.report-schema"]);
+  },
+);
+
 layer(fixtureLayer)("similar shapes", (it) => {
   it.effect(
     "lists types whose own properties are nearly the same",
@@ -97,4 +136,9 @@ layer(fixtureLayer)("similar shapes", (it) => {
   );
 
   it.effect("compares only properties a type declares itself", () => comparesOnlyOwnProperties);
+
+  it.effect(
+    "includes @hime5-tagged Schema.Struct constants and compares only own properties",
+    () => includesTaggedSchemaStructConstants,
+  );
 });

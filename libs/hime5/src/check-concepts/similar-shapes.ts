@@ -1,19 +1,25 @@
-import type { Checker, Node, TypeSymbol } from "@r_masseater/repo-kit/compiler";
-import {
-  listConfigFiles,
-  mentions,
-  typeScriptCompiler,
-  withProject,
-} from "@r_masseater/repo-kit/project";
-import type { Project, Workspace } from "@r_masseater/repo-kit/project";
+import type {
+  Checker,
+  Node,
+  Type,
+  TypeSymbol,
+  VariableDeclaration,
+} from "@r_masseater/repo-kit/compiler";
+import { isObjectType, mentions, openWorkspace, withProject } from "@r_masseater/repo-kit/project";
+import type { Project } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
+import { schemaTypeOf } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
-import { annotationsOf, isDerivedType, isModuleType, OWNER_TAG } from "./concept-tags.ts";
-import type { ModuleType } from "./concept-tags.ts";
+import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
 import { TEST_FILE } from "./name-lists.ts";
 import type { Concept } from "./owners.ts";
+import { isDerivedType } from "./type-derivation.ts";
+import type { ModuleType } from "./type-derivation.ts";
+
+/** @hime5 hime5.similar-shapes.shape-declaration */
+type ShapeDeclaration = ModuleType | VariableDeclaration;
 
 /** @hime5 hime5.similar-shapes.type-shape */
 interface TypeShape extends Pick<Concept, "conceptId" | "key" | "file" | "line"> {
@@ -51,11 +57,8 @@ const isInside =
 
 const ownPropertiesOf =
   (checker: Checker) =>
-  (node: ModuleType): readonly string[] => {
-    const symbols = pipe(
-      checker.getPropertiesOfType(checker.getTypeAtLocation(node.name)),
-      Arr.filter(isInside(node)),
-    );
+  (node: ShapeDeclaration, shapeType: Type): readonly string[] => {
+    const symbols = pipe(checker.getPropertiesOfType(shapeType), Arr.filter(isInside(node)));
     if (symbols.length < MINIMUM_SHARED) {
       return [];
     }
@@ -66,18 +69,42 @@ const ownPropertiesOf =
     return Arr.sort(properties, Order.String);
   };
 
+const shapeTypeOf =
+  (project: Project) =>
+  (node: Node): Option.Option<readonly [ShapeDeclaration, Type]> => {
+    if (isModuleType(node)) {
+      if (isDerivedType(project.checker, project.program)(node)) {
+        return Option.none();
+      }
+      return Option.some([node, project.checker.getTypeAtLocation(node.name)] as const);
+    }
+    if (!isModuleConst(node)) {
+      return Option.none();
+    }
+    return schemaTypeOf(project.checker)(project.checker.getTypeAtLocation(node.name)).pipe(
+      Option.filter(isObjectType(project.checker)),
+      Option.map((shapeType) => [node, shapeType] as const),
+    );
+  };
+
 const shapeOf =
   (checker: Checker) =>
-  (node: ModuleType): Option.Option<TypeShape> =>
+  ([node, shapeType]: readonly [ShapeDeclaration, Type]): Option.Option<TypeShape> =>
     Option.gen(function* shapeOfType() {
       const tag = yield* Arr.head(annotationsOf(node));
       const { conceptId } = tag;
-      const properties = ownPropertiesOf(checker)(node);
+      const properties = ownPropertiesOf(checker)(node, shapeType);
       if (conceptId === "" || properties.length < MINIMUM_SHARED) {
         return yield* Option.none();
       }
       const file = node.getSourceFile().fileName;
-      return { conceptId, key: `${file}#${node.name.text}`, file, line: lineOf(node), properties };
+      return {
+        conceptId,
+        key: `${file}#${node.name.getText()}`,
+        file,
+        line: lineOf(node),
+        properties,
+      };
     });
 
 const shapesIn = (project: Project): readonly TypeShape[] =>
@@ -85,8 +112,8 @@ const shapesIn = (project: Project): readonly TypeShape[] =>
     project.sourceFiles,
     Arr.filter((sourceFile) => !TEST_FILE.test(sourceFile.fileName)),
     Arr.flatMap((sourceFile) => descendantsOf(sourceFile)),
-    Arr.filter((node): node is ModuleType => isModuleType(node) && !isDerivedType(node)),
-    Arr.flatMap((node) => Option.toArray(shapeOf(project.checker)(node))),
+    Arr.flatMap((node) => Option.toArray(shapeTypeOf(project)(node))),
+    Arr.flatMap((entry) => Option.toArray(shapeOf(project.checker)(entry))),
   );
 
 const pairOf = (left: TypeShape, right: TypeShape): Option.Option<SimilarPair> => {
@@ -131,11 +158,11 @@ const describePair =
 
 export const similarShapes = Effect.fn("similarShapes")(function* similarShapes(root: string) {
   const files = yield* RepositoryFiles;
-  const compiler = yield* typeScriptCompiler;
-  const generated = yield* files.generatedFiles(root);
-  const workspace: Workspace = { compiler, root, generated };
-  const configPaths = yield* listConfigFiles(root);
-  const tagged = yield* pipe(configPaths, Effect.filter(mentions(`@${OWNER_TAG}`)(compiler)));
+  const { workspace, configPaths } = yield* openWorkspace(root);
+  const tagged = yield* pipe(
+    configPaths,
+    Effect.filter(mentions(`@${OWNER_TAG}`)(workspace.compiler)),
+  );
   const found = yield* Effect.forEach(
     tagged,
     (configPath) =>

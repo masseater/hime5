@@ -7,6 +7,7 @@ import {
   isStringLiteral,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
+  isUnionTypeNode,
   isVariableDeclaration,
 } from "@r_masseater/repo-kit/compiler";
 import type {
@@ -37,6 +38,8 @@ import { Array as Arr, Option, Order, pipe } from "effect";
 import { derivedDeclarationsOf } from "./derivation.ts";
 import { declaredBy, openTypeIdsOf, sameProperty } from "./property-match.ts";
 import type { OpenTypeIds } from "./property-match.ts";
+import { flowProblemOf, shapeFlowsIn } from "./shape-flows.ts";
+import type { ShapeFlow } from "./shape-flows.ts";
 
 /** @hime5 hime5.shapes.shape-context */
 export interface ShapeContext {
@@ -106,19 +109,35 @@ const schemaShapeOf =
     );
   };
 
+const unionMemberShapesOf =
+  (checker: Checker) =>
+  (node: Node): readonly ShapeSite[] => {
+    if (
+      !isTypeAliasDeclaration(node) ||
+      isGenericDeclaration(node) ||
+      !isUnionTypeNode(node.type)
+    ) {
+      return [];
+    }
+    return pipe(
+      node.type.types,
+      Arr.filter(isTypeLiteralNode),
+      Arr.map((member) => ({ node: member, type: checker.getTypeFromTypeNode(member) })),
+    );
+  };
+
 const shapeSitesIn =
   (checker: Checker) =>
   (sourceFile: SourceFile): readonly ShapeSite[] =>
-    Arr.getSomes(
-      pipe(
-        descendantsOf(sourceFile),
-        Arr.map((node) =>
-          declaredShapeOf(checker)(node).pipe(
-            Option.orElse(() => schemaShapeOf(checker)(node)),
-            Option.map((type) => ({ node, type })),
-          ),
-        ),
-      ),
+    pipe(
+      descendantsOf(sourceFile),
+      Arr.flatMap((node) => {
+        const direct = declaredShapeOf(checker)(node).pipe(
+          Option.orElse(() => schemaShapeOf(checker)(node)),
+          Option.map((type) => ({ node, type })),
+        );
+        return [...Option.toArray(direct), ...unionMemberShapesOf(checker)(node)];
+      }),
     );
 
 /** @hime5 hime5.shapes.local-property */
@@ -254,18 +273,39 @@ const candidatesOf =
     return Arr.sort(candidates, matchOrder);
   };
 
-const shapeProblemOf =
+const directMatchOf =
   (context: ShapeContext, open: OpenTypeIds) =>
-  (site: ShapeSite): Option.Option<Problem> => {
+  (site: ShapeSite): Option.Option<readonly [ShapeSite, Option.Option<Problem>]> => {
     const symbols = context.checker.getPropertiesOfType(site.type);
     if (symbols.length < MINIMUM_SHAPE_PROPERTIES) {
       return Option.none();
     }
-    const locals = localPropertiesOf(context.checker)(symbols);
-    return Option.liftPredicate(
-      candidatesOf(context, open)(site, locals),
-      Arr.isReadonlyArrayNonEmpty,
-    ).pipe(Option.map((found) => shapeProblem(site, found)));
+    const found = candidatesOf(context, open)(site, localPropertiesOf(context.checker)(symbols));
+    const problem = Option.liftPredicate(found, Arr.isReadonlyArrayNonEmpty).pipe(
+      Option.map((matches) => shapeProblem(site, matches)),
+    );
+    return Option.some([site, problem] as const);
+  };
+
+const flowsFor =
+  (context: ShapeContext, open: OpenTypeIds) =>
+  (
+    sourceFile: SourceFile,
+    matched: readonly (readonly [ShapeSite, Option.Option<Problem>])[],
+  ): readonly ShapeFlow[] => {
+    const hasUnmatched = pipe(
+      matched,
+      Arr.some(([, problem]) => Option.isNone(problem)),
+    );
+    if (!hasUnmatched) {
+      return [];
+    }
+    return shapeFlowsIn({
+      checker: context.checker,
+      program: context.program,
+      open,
+      minimumProperties: MINIMUM_SHAPE_PROPERTIES,
+    })(sourceFile);
   };
 
 export const shapeProblemsIn =
@@ -276,10 +316,16 @@ export const shapeProblemsIn =
       return [];
     }
     const open = openTypeIdsOf(context.checker);
+    const matchSite = directMatchOf(context, open);
+    const matched = Arr.getSomes(pipe(sites, Arr.map(matchSite)));
+    if (!Arr.isReadonlyArrayNonEmpty(matched)) {
+      return [];
+    }
+    const flows = flowsFor(context, open)(sourceFile, matched);
     return Arr.getSomes(
       pipe(
-        sites,
-        Arr.map((site) => shapeProblemOf(context, open)(site)),
+        matched,
+        Arr.map(([site, problem]) => Option.orElse(problem, () => flowProblemOf(site.node, flows))),
       ),
     );
   };
