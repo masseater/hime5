@@ -32,7 +32,25 @@ export interface LookupContext {
   readonly checker: Checker;
   readonly lookup: ConceptLookup;
   readonly relative: (file: string) => string;
+  readonly cachedAlias: (
+    symbol: TypeSymbol,
+    compute: () => readonly ConceptTarget[],
+  ) => readonly ConceptTarget[];
 }
+
+export const createLookupContext = (
+  checker: Checker,
+  lookup: ConceptLookup,
+  relative: (file: string) => string,
+): LookupContext => {
+  const cache = new Map<TypeSymbol, readonly ConceptTarget[]>();
+  return {
+    checker,
+    lookup,
+    relative,
+    cachedAlias: (symbol, compute) => cache.getOrInsertComputed(symbol, compute),
+  };
+};
 
 /** @hime5 hime5.list-lookup.alias-search-depth */
 const ALIAS_SEARCH_DEPTH = 4;
@@ -111,7 +129,7 @@ export const directConceptsOfSymbol = (
 const isFollowableAlias = (declaration: Declaration): boolean =>
   !declaration.getSourceFile().isDeclarationFile && isTypeAliasDeclaration(declaration);
 
-const conceptsBehindSymbol = (
+const computeConceptsBehindSymbol = (
   context: LookupContext,
   symbol: TypeSymbol,
   visited: readonly TypeSymbol[],
@@ -121,15 +139,22 @@ const conceptsBehindSymbol = (
     return direct;
   }
   const nextVisited = [...visited, symbol];
-  const nested = pipe(
-    declarationsOf(symbol),
-    Arr.filter(isFollowableAlias),
-    Arr.flatMap((declaration) => referencedSymbols(context.checker)(declaration)),
-    Arr.filter((referenced) => !nextVisited.includes(referenced)),
-    Arr.flatMap((referenced) => conceptsBehindSymbol(context, referenced, nextVisited)),
+  return dedupeTargets(
+    pipe(
+      declarationsOf(symbol),
+      Arr.filter(isFollowableAlias),
+      Arr.flatMap((declaration) => referencedSymbols(context.checker)(declaration)),
+      Arr.filter((referenced) => !nextVisited.includes(referenced)),
+      Arr.flatMap((referenced) => computeConceptsBehindSymbol(context, referenced, nextVisited)),
+    ),
   );
-  return dedupeTargets(nested);
 };
+
+const conceptsBehindSymbol = (
+  context: LookupContext,
+  symbol: TypeSymbol,
+): readonly ConceptTarget[] =>
+  context.cachedAlias(symbol, () => computeConceptsBehindSymbol(context, symbol, []));
 
 export const conceptsReferencedIn = (
   context: LookupContext,
@@ -138,7 +163,7 @@ export const conceptsReferencedIn = (
 ): readonly ConceptTarget[] => {
   const resolve = (symbol: TypeSymbol): readonly ConceptTarget[] => {
     if (followAliases) {
-      return conceptsBehindSymbol(context, symbol, []);
+      return conceptsBehindSymbol(context, symbol);
     }
     return directConceptsOfSymbol(context, symbol);
   };

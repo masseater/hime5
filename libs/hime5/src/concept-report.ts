@@ -107,6 +107,9 @@ export type ConceptsReport = typeof ConceptsReportSchema.Type;
 /** @hime5 hime5.concept-report.concepts-report-json */
 export const ConceptsReportJson = Schema.fromJsonString(ConceptsReportSchema);
 
+/** @hime5 hime5.concept-report.declaration-suffixes */
+export const DECLARATION_SUFFIXES = [".d.ts", ".d.mts", ".d.cts"] as const;
+
 /** @hime5 hime5.concept-report.test-marker */
 const TEST_MARKER = ".test.";
 
@@ -117,6 +120,10 @@ export const isTestFilePath = (filePath: string): boolean => {
   const name = basename(filePath);
   return (
     Str.includes(TEST_MARKER)(name) &&
+    !pipe(
+      DECLARATION_SUFFIXES,
+      Arr.some((suffix) => Str.endsWith(suffix)(name)),
+    ) &&
     pipe(
       TEST_EXTENSIONS,
       Arr.some((extension) => Str.endsWith(extension)(name)),

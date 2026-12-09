@@ -27,7 +27,7 @@ const NAME = /^[\w@.#/:$-]{2,}$/u;
 /** @hime5 hime5.free-literals.require-call */
 const REQUIRE = "require";
 
-const isModuleSpecifier = (node: StringLiteral): boolean => {
+export const isModuleSpecifier = (node: Node): boolean => {
   const { parent } = node;
   return (
     isImportDeclaration(parent) ||

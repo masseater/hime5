@@ -1,2 +1,2 @@
 export { encodeConceptsReportJson, formatConceptsReport } from "./format.ts";
-export { listConcepts } from "./list.ts";
+export { listConcepts, scanConceptClusters } from "./list.ts";

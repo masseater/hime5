@@ -109,7 +109,9 @@ const reportsAnnotationsThatCannotRegisterAnOw = Effect.gen(
       "src/owners.ts:2 duplicate-value-set",
       "src/owners.ts:6 owner-annotation",
       "src/owners.ts:6 duplicate-value-set",
+      "src/owners.ts:8 owner-value-set",
       "src/owners.ts:10 owner-annotation",
+      "src/owners.ts:12 owner-value-set",
     ]);
   },
 );
@@ -166,7 +168,10 @@ const judgesDuplicatesByConceptAlone = Effect.gen(function* judgesDuplicatesByCo
       [
         "/** @hime5 theme.modes */",
         'export const MODES = ["light", "dark"] as const;',
-        "/** @hime5 print.modes */",
+        "/**",
+        " * @hime5 print.modes",
+        " * @hime5-distinct Print paper modes are independent of UI theme modes",
+        " */",
         'export const PRINT_MODES = ["light", "dark"] as const;',
         "/** @hime5 theme.modes */",
         'export const DEFAULT_MODE = "light";',
@@ -176,7 +181,7 @@ const judgesDuplicatesByConceptAlone = Effect.gen(function* judgesDuplicatesByCo
     ),
   });
 
-  expect(findings).toStrictEqual(["src/a.ts:6 owner-annotation"]);
+  expect(findings).toStrictEqual(["src/a.ts:9 owner-annotation"]);
 });
 
 /** @hime5 hime5.test.owners.reports-the-same-unregistered-set-declared-twice */

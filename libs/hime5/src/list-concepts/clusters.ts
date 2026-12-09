@@ -72,14 +72,21 @@ const groupByValueKey = (
 
 const equalClusterFrom = (
   members: readonly ConceptDefinition[],
-): Option.Option<EqualValuesCluster> =>
-  Arr.head(members).pipe(
-    Option.filter(() => members.length >= MINIMUM_CLUSTER_SIZE),
+): Option.Option<EqualValuesCluster> => {
+  const distinctIds = Arr.dedupe(
+    pipe(
+      members,
+      Arr.map((member) => member.conceptId),
+    ),
+  );
+  return Arr.head(members).pipe(
+    Option.filter(() => distinctIds.length >= MINIMUM_CLUSTER_SIZE),
     Option.map((first) => ({
       values: first.values,
       concepts: Arr.sort(pipe(members, Arr.map(toClusterConcept)), byConceptId),
     })),
   );
+};
 
 const equalValuesClustersOf = (
   concepts: readonly ConceptDefinition[],

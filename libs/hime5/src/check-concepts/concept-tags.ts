@@ -25,8 +25,9 @@ import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 import type { Signature } from "tsrs/sync";
 
-import { CONCEPT_TAG } from "#/tool-name.ts";
+import { CONCEPT_DISTINCT_TAG, CONCEPT_TAG } from "#/tool-name.ts";
 
+import { isDerivedValueConst } from "./derived-consts.ts";
 import { isContractedConst, isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
 
@@ -37,8 +38,18 @@ export interface Annotated {
   readonly description: string;
 }
 
+/** @hime5 hime5.concept-tags.distinct-annotation */
+export interface DistinctAnnotation {
+  readonly node: Node;
+  readonly reason: string;
+  readonly multiline: boolean;
+}
+
 /** @hime5 hime5.concept-tags.owner-tag */
 export const OWNER_TAG = CONCEPT_TAG;
+
+/** @hime5 hime5.concept-tags.distinct-tag */
+export const DISTINCT_TAG = CONCEPT_DISTINCT_TAG;
 
 /** @hime5 hime5.concept-tags.rule */
 export const CONCEPT_TAG_RULE: RuleName = "concept-tag";
@@ -51,6 +62,9 @@ const FIRST_PARAMETER = 0;
 
 /** @hime5 hime5.concept-tags.single-block */
 const SINGLE_BLOCK = 1;
+
+/** @hime5 hime5.concept-tags.line-break */
+const LINE_BREAK = "\n";
 
 /** @hime5 hime5.concept-tags.tag-form */
 const TAG_FORM = `/** @${OWNER_TAG} <concept-id> */`;
@@ -89,6 +103,20 @@ export const annotationsOf = (node: Node): readonly Annotated[] =>
     getJSDocTags(node),
     Arr.filter((tag) => tag.tagName.text === OWNER_TAG),
     Arr.map((tag) => annotationOf(node, getTextOfJSDocComment(tag.comment) ?? "")),
+  );
+
+export const distinctAnnotationsOf = (node: Node): readonly DistinctAnnotation[] =>
+  pipe(
+    getJSDocTags(node),
+    Arr.filter((tag) => tag.tagName.text === DISTINCT_TAG),
+    Arr.map((tag) => {
+      const raw = getTextOfJSDocComment(tag.comment) ?? "";
+      return {
+        node,
+        reason: Str.trim(raw),
+        multiline: Str.includes(LINE_BREAK)(raw),
+      };
+    }),
   );
 
 const isConstList = (list: VariableDeclarationList): boolean =>
@@ -163,7 +191,7 @@ const jsDocHostOf = (declaration: VariableDeclaration | ModuleType): Node => {
   return declaration;
 };
 
-const hasSplitJsDocBlocks = (declaration: VariableDeclaration | ModuleType): boolean =>
+export const hasSplitJsDocBlocks = (declaration: VariableDeclaration | ModuleType): boolean =>
   Arr.fromIterable(jsDocHostOf(declaration).jsDoc ?? []).length > SINGLE_BLOCK;
 
 const tagFormatProblemOf = (
@@ -206,6 +234,14 @@ const constantProblemOf =
   (declaration: VariableDeclaration): Option.Option<string> => {
     if (isContractedConst(checker, program)(declaration)) {
       return tagFormatProblemOf(declaration, annotationsOf(declaration));
+    }
+    if (isDerivedValueConst(checker, program)(declaration)) {
+      if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
+        return Option.none();
+      }
+      return Option.some(
+        `${declaration.name.getText()} is derived from an existing concept or library type, so it does not define a new concept. Remove the @${OWNER_TAG} tag from the constant.`,
+      );
     }
     return tagProblemOf(declaration, "holds a value, so it names a concept.");
   };

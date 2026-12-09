@@ -2,6 +2,8 @@ import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
 import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Predicate, pipe } from "effect";
 
+import { isTestFilePath } from "#/concept-report.ts";
+
 import type { PackageScope, UnownedSite } from "./duplicates.ts";
 import type { FileFacts } from "./free-literals.ts";
 
@@ -13,9 +15,6 @@ export const MINIMUM_NAMES = 2;
 
 /** @hime5 hime5.name-lists.missing-allowance */
 export const MISSING_ALLOWANCE = 1;
-
-/** @hime5 hime5.name-lists.test-file */
-export const TEST_FILE = /\.test(?:\.[\w-]+)?\.[cm]?tsx?$/u;
 
 /** @hime5 hime5.name-lists.file-literals */
 export interface FileLiterals extends FileFacts {
@@ -29,7 +28,7 @@ export interface NameList {
 }
 
 export const nameListOf = (site: UnownedSite): Option.Option<NameList> => {
-  if (TEST_FILE.test(site.file) || site.values.length < MINIMUM_NAMES) {
+  if (isTestFilePath(site.file) || site.values.length < MINIMUM_NAMES) {
     return Option.none();
   }
   const names = pipe(site.values, Arr.filter(Predicate.isString));

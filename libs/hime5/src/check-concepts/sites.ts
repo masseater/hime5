@@ -4,11 +4,16 @@ import {
   isElementAccessExpression,
   isEnumDeclaration,
   isIdentifier,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
   isPropertyAccessExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
   isSpreadElement,
   isTypeAliasDeclaration,
   isTypeReferenceNode,
   isUnionTypeNode,
+  isVariableDeclaration,
   SyntaxKind,
 } from "@r_masseater/repo-kit/compiler";
 import type {
@@ -17,50 +22,56 @@ import type {
   Checker,
   Expression,
   Node,
-  TypeSymbol,
   TypeNode,
+  TypeSymbol,
   UnionTypeNode,
 } from "@r_masseater/repo-kit/compiler";
 import type { Project } from "@r_masseater/repo-kit/project";
 import {
   childrenOf,
-  isInsideAny,
   declarationsOf,
-  isTypeDeclaration,
   propertyNamesOf,
   referencedSymbols,
   symbolAtLocation,
 } from "@r_masseater/repo-kit/syntax";
 import {
-  finiteOrObjectValuesOf,
   finiteValuesOf,
   isSubsetOf,
   literalUnionOf,
+  objectValuesOf,
   schemaTypeOf,
 } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+import type { ObjectLiteralExpression } from "tsrs/ast";
+import {
+  isAsExpression,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isTypeAssertion,
+} from "tsrs/ast/is";
+
+import { annotationsOf, isModuleConst, isModuleType } from "./concept-tags.ts";
+import { isSchemaCallWithValues, symbolSourceValuesOf } from "./const-values.ts";
+import { validDistinctReasonOf } from "./distinct-tags.ts";
+import type { ConceptTargetNode } from "./distinct-tags.ts";
 
 /** @hime5 hime5.sites.value-site */
 export interface ValueSite {
   readonly node: Node;
   readonly values: readonly Value[];
   readonly sources: readonly TypeSymbol[];
+  readonly declarationKey: Option.Option<string>;
+  readonly conceptId: Option.Option<string>;
+  readonly distinctReason: Option.Option<string>;
 }
 
-const namedValuesOf =
-  (checker: Checker) =>
-  (symbol: TypeSymbol): Option.Option<readonly Value[]> => {
-    if (
-      pipe(
-        declarationsOf(symbol),
-        Arr.some((declaration) => isTypeDeclaration(declaration)),
-      )
-    ) {
-      return finiteValuesOf(checker)(checker.getDeclaredTypeOfSymbol(symbol));
-    }
-    return finiteOrObjectValuesOf(checker)(checker.getTypeOfSymbol(symbol));
-  };
+/** @hime5 hime5.sites.enclosing-concept */
+interface EnclosingConcept {
+  readonly declarationKey: string;
+  readonly conceptId: Option.Option<string>;
+  readonly distinctReason: Option.Option<string>;
+}
 
 const hasFiniteContext =
   (checker: Checker) =>
@@ -87,6 +98,38 @@ const namesEveryElement = (array: ArrayLiteralExpression): boolean =>
     Arr.every((element) => isNamedValue(element)),
   );
 
+const namesEveryProperty = (object: ObjectLiteralExpression): boolean =>
+  pipe(
+    object.properties,
+    Arr.every((property) => {
+      if (isShorthandPropertyAssignment(property)) {
+        return true;
+      }
+      if (isSpreadAssignment(property)) {
+        return isNamedValue(property.expression);
+      }
+      return isPropertyAssignment(property) && isNamedValue(property.initializer);
+    }),
+  );
+
+const climbWrapperParent = (node: Node): Node => {
+  const { parent } = node;
+  if (
+    isAsExpression(parent) ||
+    isParenthesizedExpression(parent) ||
+    isTypeAssertion(parent) ||
+    isSatisfiesExpression(parent)
+  ) {
+    return climbWrapperParent(parent);
+  }
+  return node;
+};
+
+const isConstInitializerObject = (node: ObjectLiteralExpression): boolean => {
+  const outer = climbWrapperParent(node);
+  return isVariableDeclaration(outer.parent) && outer.parent.initializer === outer;
+};
+
 const expressionValuesOf =
   (checker: Checker) =>
   (node: Expression): Option.Option<readonly Value[]> => {
@@ -99,7 +142,16 @@ const expressionValuesOf =
         Option.flatMap(() => finiteValuesOf(checker)(type)),
       );
     }
-    return schemaTypeOf(checker)(type).pipe(Option.flatMap(literalUnionOf));
+    if (isObjectLiteralExpression(node)) {
+      return Option.liftPredicate(
+        node,
+        (object) => isConstInitializerObject(object) && !namesEveryProperty(object),
+      ).pipe(Option.flatMap(() => objectValuesOf(checker)(type)));
+    }
+    return schemaTypeOf(checker)(type).pipe(
+      Option.flatMap(literalUnionOf),
+      Option.filter((values) => isSchemaCallWithValues(checker)(node, values)),
+    );
   };
 
 const selectsKeys =
@@ -159,8 +211,10 @@ const unionValuesOf =
       ),
     );
 
-const isExpressionSite = (node: Node): node is ArrayLiteralExpression | CallExpression =>
-  isArrayLiteralExpression(node) || isCallExpression(node);
+const isExpressionSite = (
+  node: Node,
+): node is ArrayLiteralExpression | ObjectLiteralExpression | CallExpression =>
+  isArrayLiteralExpression(node) || isObjectLiteralExpression(node) || isCallExpression(node);
 
 const expressionSiteValuesOf =
   (checker: Checker) =>
@@ -191,8 +245,61 @@ const sourcesOf =
   (node: Node): readonly TypeSymbol[] =>
     pipe(
       referencedSymbols(checker)(derivationScopeOf(node)),
-      Arr.filter((symbol) => Option.isSome(namedValuesOf(checker)(symbol))),
+      Arr.filter((symbol) => Option.isSome(symbolSourceValuesOf(checker)(symbol))),
     );
+
+const climbChainedCall = (node: Node): Node => {
+  const outer = climbWrapperParent(node);
+  const { parent } = outer;
+  if (
+    isPropertyAccessExpression(parent) &&
+    parent.expression === outer &&
+    isCallExpression(parent.parent) &&
+    parent.parent.expression === parent
+  ) {
+    return climbChainedCall(parent.parent);
+  }
+  return outer;
+};
+
+const enclosingConceptOf = (node: Node): Option.Option<EnclosingConcept> => {
+  const outer = climbChainedCall(node);
+  return Option.liftPredicate(
+    outer.parent,
+    (candidate): candidate is ConceptTargetNode =>
+      (isModuleConst(candidate) && candidate.initializer === outer) ||
+      (isModuleType(candidate) && isTypeAliasDeclaration(candidate) && candidate.type === outer),
+  ).pipe(
+    Option.map((declaration) => {
+      const declarationKey = `${declaration.getSourceFile().fileName}#${declaration.name.getText()}`;
+      const conceptId = Arr.head(annotationsOf(declaration)).pipe(
+        Option.filter(
+          ({ conceptId: id, description }) => Str.isNonEmpty(id) && Str.isEmpty(description),
+        ),
+        Option.map(({ conceptId: id }) => id),
+      );
+      return {
+        declarationKey,
+        conceptId,
+        distinctReason: validDistinctReasonOf(declaration),
+      };
+    }),
+  );
+};
+
+const buildSite =
+  (checker: Checker) =>
+  (node: Node, values: readonly Value[]): ValueSite => {
+    const enclosing = enclosingConceptOf(node);
+    return {
+      node,
+      values,
+      sources: sourcesOf(checker)(node),
+      declarationKey: enclosing.pipe(Option.map((found) => found.declarationKey)),
+      conceptId: enclosing.pipe(Option.flatMap((found) => found.conceptId)),
+      distinctReason: enclosing.pipe(Option.flatMap((found) => found.distinctReason)),
+    };
+  };
 
 export const sitesUnder =
   (checker: Checker) =>
@@ -205,16 +312,15 @@ export const sitesUnder =
       return nested;
     }
     return siteValuesOf(checker)(node).pipe(
-      Option.map((values) => ({ node, values, sources: sourcesOf(checker)(node) })),
+      Option.map((values) => buildSite(checker)(node, values)),
       Option.toArray,
     );
   };
 
-export const sitesOutside =
+export const sitesIn =
   (checker: Checker) =>
-  (project: Project, outers: readonly Node[]): readonly ValueSite[] =>
+  (project: Project): readonly ValueSite[] =>
     pipe(
       project.sourceFiles,
       Arr.flatMap((sourceFile) => sitesUnder(checker)(sourceFile)),
-      Arr.filter((site) => !isInsideAny(outers)(site.node)),
     );

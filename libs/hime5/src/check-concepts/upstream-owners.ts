@@ -18,6 +18,8 @@ import { finiteOrObjectValuesOf } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
+import { DECLARATION_SUFFIXES } from "#/concept-report.ts";
+
 import {
   annotationsOf,
   holdsValue,
@@ -129,9 +131,6 @@ const annotatedIn = (sourceFile: SourceFile): readonly Annotated[] =>
     Arr.filter((node: Node) => DECLARATION_KINDS.has(node.kind)),
     Arr.flatMap((node) => annotationsOf(node)),
   );
-
-/** @hime5 hime5.upstream-owners.declaration-suffixes */
-const DECLARATION_SUFFIXES = [".d.ts", ".d.mts", ".d.cts"] as const;
 
 /** @hime5 hime5.upstream-owners.node-modules-segment */
 const NODE_MODULES_SEGMENT = "/node_modules/";

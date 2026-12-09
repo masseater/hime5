@@ -120,6 +120,27 @@ const skipsTypeChecking = (sourceFile: SourceFile): boolean =>
     Arr.some((range) => NO_CHECK_PRAGMA.test(Str.slice(range.pos, range.end)(sourceFile.text))),
   );
 
+const projectSourceFiles = (
+  program: Project["program"],
+  fileNames: readonly string[],
+  generated: readonly string[],
+): readonly SourceFile[] => {
+  const projectFiles: ReadonlySet<string> = new Set(
+    pipe(
+      fileNames,
+      Arr.filter((fileName) => !generated.includes(fileName)),
+    ),
+  );
+  return pipe(
+    program.getSourceFileNames(),
+    Arr.filter((fileName) => projectFiles.has(fileName)),
+    Arr.flatMap((fileName) =>
+      Option.toArray(Option.fromUndefinedOr(program.getSourceFile(fileName))),
+    ),
+    Arr.filter((sourceFile) => !sourceFile.isDeclarationFile && !skipsTypeChecking(sourceFile)),
+  );
+};
+
 const buildProject = Effect.fn("buildProject")(function* buildProject(
   { compiler: { api, libraries }, generated }: Workspace,
   parsed: ParsedCommandLine,
@@ -139,27 +160,23 @@ const buildProject = Effect.fn("buildProject")(function* buildProject(
     ),
   ).pipe(Effect.withSpan("createProgram"));
   const { checker } = program.getProject();
-  const library = yield* libraryIndex(libraries)(checker)(entries);
-  const projectFiles: ReadonlySet<string> = new Set(
-    pipe(
-      parsed.fileNames,
-      Arr.filter((fileName) => !generated.includes(fileName)),
-    ),
-  );
+  const computedLibrary = new Map<true, LibraryIndex>();
   return {
     packageName: info.name,
     workspaceDependencies: info.workspaceDependencies,
     program,
     checker,
-    sourceFiles: pipe(
-      program.getSourceFileNames(),
-      Arr.filter((fileName) => projectFiles.has(fileName)),
-      Arr.flatMap((fileName) =>
-        Option.toArray(Option.fromUndefinedOr(program.getSourceFile(fileName))),
-      ),
-      Arr.filter((sourceFile) => !sourceFile.isDeclarationFile && !skipsTypeChecking(sourceFile)),
-    ),
-    library,
+    sourceFiles: projectSourceFiles(program, parsed.fileNames, generated),
+    get library(): LibraryIndex {
+      return Option.match(Option.fromUndefinedOr(computedLibrary.get(true)), {
+        onSome: (index) => index,
+        onNone: () => {
+          const index = libraryIndex(libraries)(checker)(entries);
+          computedLibrary.set(true, index);
+          return index;
+        },
+      });
+    },
   } satisfies Project;
 });
 

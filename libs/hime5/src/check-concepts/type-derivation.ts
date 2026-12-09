@@ -15,9 +15,9 @@ import type {
   VariableDeclaration,
 } from "@r_masseater/repo-kit/compiler";
 import {
+  childrenOf,
   declarationsOf,
   declaresAType,
-  descendantsOf,
   isGenericDeclaration,
   referencedSymbols,
   symbolAt,
@@ -33,11 +33,26 @@ import {
 /** @hime5 hime5.type-derivation.module-type */
 export type ModuleType = InterfaceDeclaration | TypeAliasDeclaration;
 
-const queriesAValue = (node: Node): boolean =>
-  pipe(
-    Arr.prepend(descendantsOf(node), node),
-    Arr.some((part) => part.kind === SyntaxKind.TypeQuery),
-  );
+/** @hime5 hime5.type-derivation.composite-type-kinds */
+const COMPOSITE_TYPE_KINDS: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.UnionType,
+  SyntaxKind.IntersectionType,
+  SyntaxKind.TupleType,
+  SyntaxKind.TypeLiteral,
+  SyntaxKind.MappedType,
+  SyntaxKind.FunctionType,
+  SyntaxKind.ConstructorType,
+]);
+
+const queriesAValue = (node: Node): boolean => {
+  if (node.kind === SyntaxKind.TypeQuery) {
+    return true;
+  }
+  if (COMPOSITE_TYPE_KINDS.has(node.kind)) {
+    return false;
+  }
+  return pipe(childrenOf(node), Arr.some(queriesAValue));
+};
 
 const referencesTypeContract =
   (checker: Checker, program: Program) =>

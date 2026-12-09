@@ -12,8 +12,13 @@ import { declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syn
 import { schemaTypeOf } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
+import {
+  isTestFilePath,
+  MINIMUM_SHARED_PROPERTIES,
+  sharedShapeProperties,
+} from "#/concept-report.ts";
+
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
-import { TEST_FILE } from "./name-lists.ts";
 import type { Concept } from "./owners.ts";
 import { isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
@@ -33,14 +38,8 @@ interface SimilarPair {
   readonly shared: readonly string[];
 }
 
-/** @hime5 hime5.similar-shapes.minimum-shared */
-const MINIMUM_SHARED = 3;
-
 /** @hime5 hime5.similar-shapes.next-index */
 const NEXT = 1;
-
-/** @hime5 hime5.similar-shapes.minimum-overlap */
-const MINIMUM_OVERLAP = 0.75;
 
 const isInside =
   (node: Node) =>
@@ -59,7 +58,7 @@ const ownPropertiesOf =
   (checker: Checker) =>
   (node: ShapeDeclaration, shapeType: Type): readonly string[] => {
     const symbols = pipe(checker.getPropertiesOfType(shapeType), Arr.filter(isInside(node)));
-    if (symbols.length < MINIMUM_SHARED) {
+    if (symbols.length < MINIMUM_SHARED_PROPERTIES) {
       return [];
     }
     const properties = pipe(
@@ -94,7 +93,7 @@ const shapeOf =
       const tag = yield* Arr.head(annotationsOf(node));
       const { conceptId } = tag;
       const properties = ownPropertiesOf(checker)(node, shapeType);
-      if (conceptId === "" || properties.length < MINIMUM_SHARED) {
+      if (conceptId === "" || properties.length < MINIMUM_SHARED_PROPERTIES) {
         return yield* Option.none();
       }
       const file = node.getSourceFile().fileName;
@@ -110,28 +109,16 @@ const shapeOf =
 const shapesIn = (project: Project): readonly TypeShape[] =>
   pipe(
     project.sourceFiles,
-    Arr.filter((sourceFile) => !TEST_FILE.test(sourceFile.fileName)),
+    Arr.filter((sourceFile) => !isTestFilePath(sourceFile.fileName)),
     Arr.flatMap((sourceFile) => descendantsOf(sourceFile)),
     Arr.flatMap((node) => Option.toArray(shapeTypeOf(project)(node))),
     Arr.flatMap((entry) => Option.toArray(shapeOf(project.checker)(entry))),
   );
 
-const pairOf = (left: TypeShape, right: TypeShape): Option.Option<SimilarPair> => {
-  const rightProperties: ReadonlySet<string> = new Set(right.properties);
-  const shared = pipe(
-    left.properties,
-    Arr.filter((property) => rightProperties.has(property)),
+const pairOf = (left: TypeShape, right: TypeShape): Option.Option<SimilarPair> =>
+  sharedShapeProperties(left.properties, right.properties).pipe(
+    Option.map((shared) => ({ left, right, shared })),
   );
-  const union = left.properties.length + right.properties.length - shared.length;
-  const smaller = Math.min(left.properties.length, right.properties.length);
-  if (shared.length < MINIMUM_SHARED) {
-    return Option.none();
-  }
-  if (shared.length < smaller && shared.length / union < MINIMUM_OVERLAP) {
-    return Option.none();
-  }
-  return Option.some({ left, right, shared });
-};
 
 const pairsOf = (shapes: readonly TypeShape[]): readonly SimilarPair[] =>
   pipe(

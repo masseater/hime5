@@ -5,7 +5,7 @@ import { nodeRepositoryFiles, RepositoryFiles } from "@r_masseater/repo-kit/repo
 import { Array as Arr, Console, Effect, Path } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { checkRepository, similarShapes } from "#/check-concepts/index.ts";
+import { checkRepository, similarShapes, TOOL_NAME } from "#/check-concepts/index.ts";
 import {
   compareConceptFiles,
   encodeCompareReportJson,
@@ -16,7 +16,11 @@ import {
   formatConceptsReport,
   listConcepts,
 } from "#/list-concepts/index.ts";
-import { TOOL_NAME } from "#/tool-name.ts";
+import {
+  encodeInspectionReportJson,
+  formatInspectionReport,
+  reportRepository,
+} from "#/report-concepts/index.ts";
 
 /** @hime5 hime5.cli.minimum-compare-files */
 const MINIMUM_COMPARE_FILES = 2;
@@ -74,6 +78,17 @@ const runCompare = Effect.fn("runCompare")(function* runCompare(
   yield* Console.log(formatCompareReport(report));
 });
 
+const runReport = Effect.fn("runReport")(function* runReport(directory: string, json: boolean) {
+  const path = yield* Path.Path;
+  const found = yield* reportRepository(path.resolve(directory));
+  if (json) {
+    const encoded = yield* encodeInspectionReportJson(found);
+    yield* Console.log(encoded);
+    return;
+  }
+  yield* Console.log(formatInspectionReport(found));
+});
+
 /** @hime5 hime5.cli.directory */
 const directory = Argument.String("directory").pipe(
   Argument.withDescription("Repository to read (default: .)"),
@@ -119,9 +134,18 @@ const compare = Command.make("compare", { files: compareFiles, json: jsonFlag },
   ),
 );
 
+/** @hime5 hime5.cli.report */
+const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
+  runReport(input.directory, input.json),
+).pipe(
+  Command.withDescription(
+    "Report similar shapes, equal value sets across concept ids, owner literals in non-owner positions, and @hime5-distinct allowances without failing.",
+  ),
+);
+
 /** @hime5 hime5.cli.command */
 const command = Command.make(TOOL_NAME, { directory }, (input) => check(input.directory)).pipe(
-  Command.withSubcommands([similar, concepts, compare]),
+  Command.withSubcommands([similar, concepts, compare, report]),
 );
 
 /** @internal */

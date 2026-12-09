@@ -2,8 +2,10 @@ import type { Problem } from "@r_masseater/repo-kit/problem";
 import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
+import { isTestFilePath } from "#/concept-report.ts";
+
 import type { PackageScope } from "./duplicates.ts";
-import { MINIMUM_NAMES, TEST_FILE, mostNamesOf, problemOf } from "./name-lists.ts";
+import { MINIMUM_NAMES, mostNamesOf, problemOf } from "./name-lists.ts";
 import type { FileLiterals, NameList } from "./name-lists.ts";
 
 /** @hime5 hime5.declared-names.most-defining-files */
@@ -48,7 +50,7 @@ const uniqueFiles = (pairs: readonly (readonly [string, Defined])[]): readonly D
 const definedIndexOf = (files: readonly FileLiterals[]): DefinedIndex =>
   pipe(
     files,
-    Arr.filter((entry) => !TEST_FILE.test(entry.file)),
+    Arr.filter((entry) => !isTestFilePath(entry.file)),
     Arr.flatMap(definitionsOf),
     Arr.groupBy(([value]) => value),
     Rec.map(uniqueFiles),

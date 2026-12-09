@@ -41,7 +41,10 @@ const scanConfigConcepts = Effect.fn("scanConfigConcepts")(function* scanConfigC
         project.sourceFiles,
         Arr.filter((sourceFile) => !isTestFilePath(sourceFile.fileName)),
         Arr.flatMap((sourceFile) =>
-          scanConceptsInFile(project.checker)(sourceFile, relative(sourceFile.fileName)),
+          scanConceptsInFile(project.checker, project.program)(
+            sourceFile,
+            relative(sourceFile.fileName),
+          ),
         ),
         Arr.map((concept): CollectedConcept => {
           const fromPos = exportIndex.byDeclarationKey.get(concept.declarationKey) ?? [];
@@ -133,6 +136,16 @@ const scanRepositoryConcepts = Effect.fn("scanRepositoryConcepts")(function* sca
     { concurrency: 1 },
   );
   return mergeCollected(Arr.flatten(Arr.getSomes(scanned)));
+});
+
+export const scanConceptClusters = Effect.fn("scanConceptClusters")(function* scanConceptClusters(
+  workspace: Workspace,
+  configPaths: readonly string[],
+) {
+  const collected = yield* scanRepositoryConcepts(workspace, configPaths);
+  const emptyUsage = new Map<string, ConceptUsage>();
+  const definitions = pipe(collected, Arr.map(toConceptDefinition(emptyUsage)));
+  return clustersOf(Arr.sort(definitions, conceptOrder));
 });
 
 export const listConcepts = Effect.fn("listConcepts")(function* listConcepts(root: string) {

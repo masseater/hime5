@@ -18,7 +18,9 @@ import {
 import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, HashSet, Option, pipe } from "effect";
 
-import { MINIMUM_NAMES, TEST_FILE, listedProblem } from "./name-lists.ts";
+import { isTestFilePath } from "#/concept-report.ts";
+
+import { MINIMUM_NAMES, listedProblem } from "./name-lists.ts";
 
 /** @hime5 hime5.outside-names.identifier */
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
@@ -89,7 +91,7 @@ export const outsideNameProblemsIn = (
 ): ((sourceFile: SourceFile) => readonly Problem[]) => {
   const problemOfList = problemIn(outsideTypeIn(project));
   return (sourceFile) => {
-    if (TEST_FILE.test(sourceFile.fileName)) {
+    if (isTestFilePath(sourceFile.fileName)) {
       return [];
     }
     return pipe(

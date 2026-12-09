@@ -11,7 +11,7 @@ Keeps every concept of a TypeScript repository in one place.
 hime5 .
 ```
 
-`hime5 similar` lists pairs of tagged types whose own properties are nearly the same, as candidates for one concept. It never fails.
+`hime5 report` outputs similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances. It never fails.
 
 ## Agent skills
 

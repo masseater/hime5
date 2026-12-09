@@ -50,16 +50,18 @@ const TYPE_POSITION_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ImportEqualsDeclaration,
 ]);
 
-export const isInTypeOrImportPosition = (node: Node): boolean => {
-  let current: Node = node.parent;
-  while (!isSourceFile(current)) {
-    if (TYPE_POSITION_KINDS.has(current.kind)) {
-      return true;
-    }
-    current = current.parent;
+const hasTypeOrImportAncestor = (node: Node): boolean => {
+  if (isSourceFile(node)) {
+    return false;
   }
-  return false;
+  if (TYPE_POSITION_KINDS.has(node.kind)) {
+    return true;
+  }
+  return hasTypeOrImportAncestor(node.parent);
 };
+
+export const isInTypeOrImportPosition = (node: Node): boolean =>
+  hasTypeOrImportAncestor(node.parent);
 
 export const isDeclarationNameNode = (node: Node): boolean => {
   const { parent } = node;

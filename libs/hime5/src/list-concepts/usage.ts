@@ -16,7 +16,12 @@ import { Array as Arr, Option, pipe } from "effect";
 
 import type { ConceptUsage, UsageCounts } from "#/concept-report.ts";
 
-import { conceptsReferencedIn, directConceptsOfSymbol, ownDeclarationNodesIn } from "./lookup.ts";
+import {
+  conceptsReferencedIn,
+  createLookupContext,
+  directConceptsOfSymbol,
+  ownDeclarationNodesIn,
+} from "./lookup.ts";
 import type { ConceptLookup, ConceptTarget, LookupContext } from "./lookup.ts";
 import { isDeclarationNameNode, isInTypeOrImportPosition, typedSlotNodesIn } from "./positions.ts";
 
@@ -227,7 +232,7 @@ export const collectProjectUsage = (
   relative: (file: string) => string,
 ): readonly UsageHit[] => {
   const usagePackage = Option.getOrNull(project.packageName);
-  const lookupContext: LookupContext = { checker: project.checker, lookup, relative };
+  const lookupContext = createLookupContext(project.checker, lookup, relative);
   return pipe(
     project.sourceFiles,
     Arr.flatMap((sourceFile) => collectFileUsage(lookupContext, usagePackage, sourceFile)),

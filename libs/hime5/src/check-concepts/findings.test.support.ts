@@ -84,6 +84,10 @@ export const conceptTagFindingsIn = (
   files: Readonly<Record<string, string>>,
 ): ReturnType<typeof findingsWhere> => findingsWhere(files, isConceptTag);
 
+export const allFindingsIn = (
+  files: Readonly<Record<string, string>>,
+): ReturnType<typeof findingsWhere> => findingsWhere(files, () => true);
+
 /** @hime5 hime5.test.findings.pair-detail */
 const PAIR_DETAIL = / \([^)]*\)|: .*$/gu;
 

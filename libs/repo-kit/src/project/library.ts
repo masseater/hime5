@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Option, pipe } from "effect";
+import { Array as Arr, Option, pipe } from "effect";
 
 import { InternalSymbolName, isModuleDeclaration, isVariableDeclaration } from "#/compiler.ts";
 import type { Checker, Declaration, Node, SyntaxKind, TypeSymbol, Type } from "#/compiler.ts";
@@ -240,15 +240,9 @@ const indexOfEntry =
     );
   };
 
-/** @hime5 repo-kit.library.cached-index */
-export interface CachedIndex {
-  readonly index: LibraryIndex;
-  readonly cached: boolean;
-}
-
 /** @hime5 repo-kit.library.library-cache */
 export interface LibraryCache {
-  readonly indexOf: (entry: DependencyEntry, compute: () => LibraryIndex) => CachedIndex;
+  readonly indexOf: (entry: DependencyEntry, compute: () => LibraryIndex) => LibraryIndex;
 }
 
 export const libraryCache = (): LibraryCache => {
@@ -256,41 +250,23 @@ export const libraryCache = (): LibraryCache => {
   return {
     indexOf: (entry, compute) =>
       Option.match(Option.fromUndefinedOr(indexes.get(entry.declarationsPath)), {
-        onSome: (index) => ({ index, cached: true }),
+        onSome: (index) => index,
         onNone: () => {
           const index = compute();
           indexes.set(entry.declarationsPath, index);
-          return { index, cached: false };
+          return index;
         },
       }),
   };
 };
 
-const indexEntry =
-  (cache: LibraryCache) =>
-  (checker: Checker) =>
-  (entry: DependencyEntry): Effect.Effect<LibraryIndex> =>
-    Effect.sync(() => cache.indexOf(entry, () => indexOfEntry(checker)(entry))).pipe(
-      Effect.tap(({ index, cached }) =>
-        Effect.annotateCurrentSpan({
-          "msch.library.cached": cached,
-          "msch.library.vocabularies": index.vocabularies.length,
-          "msch.library.shapes": index.shapes.length,
-        }),
-      ),
-      Effect.map(({ index }) => index),
-      Effect.withSpan("indexLibraryEntry", {
-        attributes: { "msch.library.specifier": entry.specifier },
-      }),
-    );
-
 export const libraryIndex =
   (cache: LibraryCache) =>
   (checker: Checker) =>
-  (entries: readonly DependencyEntry[]): Effect.Effect<LibraryIndex> =>
-    pipe(
-      entries,
-      (items) => Effect.forEach(items, indexEntry(cache)(checker), { concurrency: 1 }),
-      Effect.map(mergeIndexes),
-      Effect.withSpan("libraryIndex"),
+  (entries: readonly DependencyEntry[]): LibraryIndex =>
+    mergeIndexes(
+      pipe(
+        entries,
+        Arr.map((entry) => cache.indexOf(entry, () => indexOfEntry(checker)(entry))),
+      ),
     );
