@@ -52,11 +52,28 @@ const ROOT_DEPTH = 0;
 /** @hime5 repo-kit.package-dependencies.depth-step */
 const DEPTH_STEP = 1;
 
-/** @hime5 repo-kit.package-dependencies.declarations-suffix */
-const DECLARATIONS_SUFFIX = /\.d\.[cm]?ts$|\.[cm]?tsx?$/u;
+/** @hime5 repo-kit.package-dependencies.declarations-suffixes */
+const DECLARATIONS_SUFFIXES: readonly string[] = [
+  ".d.ts",
+  ".d.mts",
+  ".d.cts",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".mtsx",
+  ".cts",
+  ".ctsx",
+];
 
-/** @hime5 repo-kit.package-dependencies.script-suffix */
-const SCRIPT_SUFFIX = /\.(?<module>[cm]?)js$/u;
+/** @hime5 repo-kit.package-dependencies.script-suffixes */
+const SCRIPT_SUFFIXES: readonly (readonly [string, string])[] = [
+  [".js", ".d.ts"],
+  [".mjs", ".d.mts"],
+  [".cjs", ".d.cts"],
+];
+
+/** @hime5 repo-kit.package-dependencies.start */
+const START = 0;
 
 export const readManifest = Effect.fn("readManifest")(function* readManifest(directory: string) {
   const files = yield* RepositoryFiles;
@@ -121,13 +138,22 @@ const isDeclaredSubpath = ([subpath]: readonly [string, unknown]): boolean =>
   !Str.includes(WILDCARD)(subpath);
 
 const declarationsCandidateFor = (entryPath: string): Option.Option<string> => {
-  if (DECLARATIONS_SUFFIX.test(entryPath)) {
+  if (
+    pipe(
+      DECLARATIONS_SUFFIXES,
+      Arr.some((suffix) => Str.endsWith(suffix)(entryPath)),
+    )
+  ) {
     return Option.some(entryPath);
   }
-  if (!SCRIPT_SUFFIX.test(entryPath)) {
-    return Option.none();
-  }
-  return Option.some(Str.replace(SCRIPT_SUFFIX, ".d.$<module>ts")(entryPath));
+  return pipe(
+    SCRIPT_SUFFIXES,
+    Arr.findFirst(([suffix]) => Str.endsWith(suffix)(entryPath)),
+    Option.map(
+      ([suffix, declaration]) =>
+        `${Str.slice(START, entryPath.length - suffix.length)(entryPath)}${declaration}`,
+    ),
+  );
 };
 
 const firstDeclarationsAmong = Effect.fn("firstDeclarationsAmong")(function* firstDeclarations(

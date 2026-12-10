@@ -5,7 +5,6 @@ import {
   NodeStdio,
 } from "@effect/platform-node-shared";
 import { CACHE_DIRECTORY_NAME } from "@r_masseater/node-repo/plugin-kit";
-import { groupOf } from "@r_masseater/node-repo/text";
 import {
   Array as Arr,
   Context,
@@ -73,8 +72,11 @@ const HISTORY_ARGS = [
   "--name-only",
 ];
 
-/** @hime5 repo-kit.repository-files.link-entry */
-const LINK_ENTRY = /^120000 \S+ \d+\t(?<name>.+)$/u;
+/** @hime5 repo-kit.repository-files.symlink-mode-prefix */
+const SYMLINK_MODE_PREFIX = "120000 ";
+
+/** @hime5 repo-kit.repository-files.tab */
+const TAB = "\t";
 
 export class RepositoryFiles extends Context.Service<
   RepositoryFiles,
@@ -183,8 +185,17 @@ const gitPathsService = Effect.gen(function* gitPathsService() {
   return gitPaths;
 });
 
-const linkName = (entry: string): readonly string[] =>
-  Option.toArray(groupOf("name")(LINK_ENTRY.exec(entry)));
+const linkName = (entry: string): readonly string[] => {
+  if (!Str.startsWith(SYMLINK_MODE_PREFIX)(entry)) {
+    return [];
+  }
+  return pipe(
+    Str.indexOf(TAB)(entry),
+    Option.map((tab) => Str.slice(tab + TAB.length)(entry)),
+    Option.filter(Str.isNonEmpty),
+    Option.toArray,
+  );
+};
 
 type CacheOperations = Pick<
   typeof RepositoryFiles.Service,

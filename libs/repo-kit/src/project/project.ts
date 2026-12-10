@@ -108,16 +108,23 @@ const packageInfoOf = Effect.fn("packageInfoOf")(function* packageInfoOf(
   } satisfies PackageInfo;
 });
 
+/** @hime5 repo-kit.project.line-comment-prefix */
+const LINE_COMMENT_PREFIX = "//";
+
 /** @hime5 repo-kit.project.no-check-pragma */
-const NO_CHECK_PRAGMA = /^\/\/\s*@ts-nocheck/u;
+const NO_CHECK_PRAGMA = "@ts-nocheck";
 
 /** @hime5 repo-kit.project.file-start */
 const FILE_START = 0;
 
+const isNoCheckComment = (comment: string): boolean =>
+  Str.startsWith(LINE_COMMENT_PREFIX)(comment) &&
+  Str.startsWith(NO_CHECK_PRAGMA)(Str.trimStart(Str.slice(LINE_COMMENT_PREFIX.length)(comment)));
+
 const skipsTypeChecking = (sourceFile: SourceFile): boolean =>
   pipe(
     getLeadingCommentRanges(sourceFile.text, FILE_START) ?? [],
-    Arr.some((range) => NO_CHECK_PRAGMA.test(Str.slice(range.pos, range.end)(sourceFile.text))),
+    Arr.some((range) => isNoCheckComment(Str.slice(range.pos, range.end)(sourceFile.text))),
   );
 
 const projectSourceFiles = (

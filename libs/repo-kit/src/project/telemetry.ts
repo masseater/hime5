@@ -3,8 +3,11 @@ import { Array as Arr, Effect, Number as Num, Option, String as Str, pipe } from
 import type { API } from "#/compiler.ts";
 import { RepositoryFiles } from "#/repository-files.ts";
 
-/** @hime5 repo-kit.telemetry.rss-line */
-const RSS_LINE = /^VmRSS:\s+(?<kib>\d+) kB$/mu;
+/** @hime5 repo-kit.telemetry.rss-prefix */
+const RSS_PREFIX = "VmRSS:";
+
+/** @hime5 repo-kit.telemetry.rss-suffix */
+const RSS_SUFFIX = " kB";
 
 /** @hime5 repo-kit.telemetry.bytes-per-kib */
 const BYTES_PER_KIB = 1024;
@@ -12,11 +15,16 @@ const BYTES_PER_KIB = 1024;
 /** @hime5 repo-kit.telemetry.unknown-rss */
 const UNKNOWN_RSS = 0;
 
+const kibibytesOn = (line: string): Option.Option<string> => {
+  if (!Str.startsWith(RSS_PREFIX)(line) || !Str.endsWith(RSS_SUFFIX)(line)) {
+    return Option.none();
+  }
+  const body = Str.slice(RSS_PREFIX.length, line.length - RSS_SUFFIX.length)(line);
+  return Option.liftPredicate(Str.trim(body), Str.isNonEmpty);
+};
+
 const kibibytesIn = (status: string): Option.Option<string> =>
-  Option.fromNullishOr(RSS_LINE.exec(status)).pipe(
-    Option.flatMap((match) => Option.fromUndefinedOr(match.groups)),
-    Option.flatMap((groups) => Option.fromUndefinedOr(groups["kib"])),
-  );
+  pipe(Str.split("\n")(status), Arr.findFirst(kibibytesOn));
 
 const residentBytesOf = (pid: string): Effect.Effect<number, never, RepositoryFiles> =>
   Effect.gen(function* residentBytes() {

@@ -1,19 +1,25 @@
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, HashSet, Option, Record as Rec, String as Str, pipe } from "effect";
+import { extname } from "pathe";
 
 import { MINIMUM_NAMES, MISSING_ALLOWANCE, problemOf } from "./name-lists.ts";
 import type { NameList } from "./name-lists.ts";
 import type { RepositoryNames } from "./repository-names.ts";
 
 /** @hime5 hime5.listed-paths.path-prefix */
-const PATH_PREFIX = /^(?:!|\.\/)+/u;
+const PATH_PREFIXES: readonly string[] = ["!", "./"];
 
 /** @hime5 hime5.listed-paths.glob */
-const GLOB = /[*?{[]/u;
+const GLOB_CHARS: readonly string[] = ["*", "?", "{", "["];
 
-/** @hime5 hime5.listed-paths.extension */
-const EXTENSION = /\.[^./]+$/u;
+const extensionOf = (path: string): string => {
+  const ext = extname(path);
+  if (Str.isNonEmpty(ext)) {
+    return ext;
+  }
+  return path;
+};
 
 /** @hime5 hime5.listed-paths.separator */
 const SEPARATOR = "/";
@@ -21,11 +27,29 @@ const SEPARATOR = "/";
 /** @hime5 hime5.listed-paths.root */
 const ROOT = ".";
 
+const stripPathPrefix = (name: string): string =>
+  Option.match(
+    pipe(
+      PATH_PREFIXES,
+      Arr.findFirst((prefix) => Str.startsWith(prefix)(name)),
+    ),
+    {
+      onNone: () => name,
+      onSome: (prefix) => stripPathPrefix(Str.slice(prefix.length)(name)),
+    },
+  );
+
 const namedPath =
   (repository: RepositoryNames, file: string) =>
   (name: string): Option.Option<string> => {
-    const bare = pipe(name, Str.replace(PATH_PREFIX, ""));
-    if (GLOB.test(bare) || Str.isEmpty(bare)) {
+    const bare = stripPathPrefix(name);
+    if (
+      pipe(
+        GLOB_CHARS,
+        Arr.some((ch) => Str.includes(ch)(bare)),
+      ) ||
+      Str.isEmpty(bare)
+    ) {
       return Option.none();
     }
     const fromFile = repository.relative(repository.join(repository.dirname(file), bare));
@@ -41,12 +65,7 @@ const kindOf =
     if (HashSet.has(repository.directories, path)) {
       return SEPARATOR;
     }
-    return pipe(
-      path,
-      Str.match(EXTENSION),
-      Option.flatMap(Arr.head),
-      Option.getOrElse(() => path),
-    );
+    return extensionOf(path);
   };
 
 const siblingsOf =

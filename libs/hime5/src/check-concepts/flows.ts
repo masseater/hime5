@@ -50,7 +50,15 @@ export interface FlowContext {
 }
 
 /** @hime5 hime5.flows.module-prefix */
-const MODULE_PREFIX = /^".*?"\./u;
+const MODULE_PREFIX = '".';
+
+const stripModulePrefix = (name: string): string => {
+  if (!Str.startsWith('"')(name) || !Str.includes(MODULE_PREFIX)(name)) {
+    return name;
+  }
+  const [, ...after] = Str.split(MODULE_PREFIX)(name);
+  return Arr.join(after, MODULE_PREFIX);
+};
 
 const externalDeclarationOf =
   (context: FlowContext) =>
@@ -67,7 +75,7 @@ const aliasTarget =
         externalDeclarationOf(context)(alias).pipe(
           Option.map(
             (declaration) =>
-              `${Str.replace(MODULE_PREFIX, "")(context.checker.getFullyQualifiedName(alias))} from ${packageOf(declaration.getSourceFile().fileName)}`,
+              `${stripModulePrefix(context.checker.getFullyQualifiedName(alias))} from ${packageOf(declaration.getSourceFile().fileName)}`,
           ),
         ),
       ),

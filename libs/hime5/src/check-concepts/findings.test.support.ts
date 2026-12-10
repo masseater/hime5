@@ -1,7 +1,16 @@
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { FixtureFiles, directoryWith } from "@r_masseater/repo-kit/repository-fixtures";
-import { Effect, Order, Record as Rec, Schema, String as Str, Array as Arr, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Option,
+  Order,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { checkRepository } from "./check.ts";
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";
@@ -88,8 +97,31 @@ export const allFindingsIn = (
   files: Readonly<Record<string, string>>,
 ): ReturnType<typeof findingsWhere> => findingsWhere(files, () => true);
 
-/** @hime5 hime5.test.findings.pair-detail */
-const PAIR_DETAIL = / \([^)]*\)|: .*$/gu;
+/** @hime5 hime5.test.findings.start */
+const START = 0;
+
+const stripColonTail = (line: string): string =>
+  Option.match(Str.indexOf(": ")(line), {
+    onNone: () => line,
+    onSome: (index) => Str.slice(START, index)(line),
+  });
+
+const stripParens = (text: string): string =>
+  pipe(
+    Str.indexOf(" (")(text),
+    Option.flatMap((open) =>
+      pipe(
+        Str.indexOf(")")(Str.slice(open + " (".length)(text)),
+        Option.map(
+          (close) =>
+            `${Str.slice(START, open)(text)}${stripParens(Str.slice(open + " (".length + close + ")".length)(text))}`,
+        ),
+      ),
+    ),
+    Option.getOrElse(() => text),
+  );
+
+const stripPairDetail = (line: string): string => stripParens(stripColonTail(line));
 
 export const similarPairsIn = Effect.fn("similarPairsIn")(function* similarPairsIn(
   files: Readonly<Record<string, string>>,
@@ -98,7 +130,7 @@ export const similarPairsIn = Effect.fn("similarPairsIn")(function* similarPairs
   const root = yield* fixtureRepository(files);
   yield* fixtures.commitAll(root);
   const lines = yield* similarShapes(root);
-  return pipe(lines, Arr.map(Str.replaceAll(PAIR_DETAIL, "")));
+  return pipe(lines, Arr.map(stripPairDetail));
 });
 
 export const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findingsAfterEdit(
