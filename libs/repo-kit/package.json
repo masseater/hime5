@@ -15,6 +15,7 @@
   },
   "exports": {
     "./compiler": "./src/compiler.ts",
+    "./node-repository-files": "./src/node-repository-files.ts",
     "./package-dependencies": "./src/package-dependencies.ts",
     "./pass-records": "./src/pass-records.ts",
     "./problem": "./src/problem.ts",

@@ -1,7 +1,7 @@
 import manifest from "@r_masseater/hime5/package.json" with { type: "json" };
 import { runMainWith } from "@r_masseater/node-repo/node-main";
+import { nodeRepositoryFiles } from "@r_masseater/repo-kit/node-repository-files";
 import { formatProblem } from "@r_masseater/repo-kit/problem";
-import { nodeRepositoryFiles, RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Console, Effect, Path } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
@@ -34,12 +34,11 @@ const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> 
 
 const check = Effect.fn("check")(function* check(directory: string) {
   const path = yield* Path.Path;
-  const files = yield* RepositoryFiles;
   const root = path.resolve(directory);
   const problems = yield* checkRepository(root);
   yield* Effect.forEach(
     problems,
-    (problem) => Console.log(formatProblem((file) => files.relative(root, file))(problem)),
+    (problem) => Console.log(formatProblem((file) => path.relative(root, file))(problem)),
     { concurrency: 1, discard: true },
   );
   return yield* failWhenAny(problems);

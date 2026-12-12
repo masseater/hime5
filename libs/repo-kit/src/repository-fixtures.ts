@@ -3,7 +3,8 @@ import { Context, Effect, FileSystem, Layer, Path, Record as Rec } from "effect"
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { RepositoryFiles, nodeRepositoryFiles } from "./repository-files.ts";
+import { nodeRepositoryFiles } from "./node-repository-files.ts";
+import { RepositoryFiles } from "./repository-files.ts";
 
 export class FixtureFiles extends Context.Service<
   FixtureFiles,
