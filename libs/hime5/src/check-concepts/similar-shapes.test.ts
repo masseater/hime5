@@ -1,9 +1,83 @@
 import { layer } from "@effect/vitest";
-import { fixtureLayer } from "@r_masseater/repo-kit/repository-fixtures";
-import { Effect, Array as Arr, Schema, pipe } from "effect";
+import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
+import {
+  FixtureFiles,
+  directoryWith,
+  fixtureLayer,
+} from "@r_masseater/repo-kit/repository-fixtures";
+import { Array as Arr, Effect, Option, Schema, String as Str, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { similarPairsIn } from "./findings.test.support.ts";
+import { similarShapes } from "./similar-shapes.ts";
+
+const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+/** @hime5 hime5.test.similar-shapes.default-files */
+const defaultFiles = Effect.gen(function* defaultFiles() {
+  const packageJson = yield* stringifyUnknown({ name: "fixture" });
+  const tsconfig = yield* stringifyUnknown({
+    compilerOptions: {
+      strict: true,
+      module: "nodenext",
+      moduleResolution: "nodenext",
+      target: "esnext",
+      noEmit: true,
+      skipLibCheck: true,
+    },
+    include: ["src"],
+  });
+  return { "package.json": packageJson, "tsconfig.json": tsconfig };
+});
+
+const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureRepository(
+  files: Readonly<Record<string, string>>,
+) {
+  const fixtures = yield* FixtureFiles;
+  const repositoryFiles = yield* RepositoryFiles;
+  const defaults = yield* defaultFiles;
+  const root = yield* directoryWith({ ...defaults, ...files });
+  yield* fixtures.symlink(
+    repositoryFiles.resolve(import.meta.dirname, "..", "..", "node_modules", "effect"),
+    repositoryFiles.join(root, "node_modules", "effect"),
+  );
+  return root;
+});
+
+/** @hime5 hime5.test.similar-shapes.start */
+const START = 0;
+
+const stripColonTail = (line: string): string =>
+  Option.match(Str.indexOf(": ")(line), {
+    onNone: () => line,
+    onSome: (index) => Str.slice(START, index)(line),
+  });
+
+const stripParens = (text: string): string =>
+  pipe(
+    Str.indexOf(" (")(text),
+    Option.flatMap((open) =>
+      pipe(
+        Str.indexOf(")")(Str.slice(open + " (".length)(text)),
+        Option.map(
+          (close) =>
+            `${Str.slice(START, open)(text)}${stripParens(Str.slice(open + " (".length + close + ")".length)(text))}`,
+        ),
+      ),
+    ),
+    Option.getOrElse(() => text),
+  );
+
+const stripPairDetail = (line: string): string => stripParens(stripColonTail(line));
+
+const similarPairsIn = Effect.fn("similarPairsIn")(function* similarPairsIn(
+  files: Readonly<Record<string, string>>,
+) {
+  const fixtures = yield* FixtureFiles;
+  const root = yield* fixtureRepository(files);
+  yield* fixtures.commitAll(root);
+  const lines = yield* similarShapes(root);
+  return pipe(lines, Arr.map(stripPairDetail));
+});
 
 /** @hime5 hime5.test.similar-shapes.lists-types-with-nearly-the-same-properties */
 const listsTypesWithNearlyTheSameProperties = Effect.gen(

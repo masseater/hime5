@@ -1,11 +1,13 @@
 import { layer } from "@effect/vitest";
-import { Effect, Array as Arr, pipe } from "effect";
+import { Effect, Array as Arr, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
 import { directoryWith, fixtureLayer } from "#/repository-fixtures.ts";
 
-import { manifestText } from "./manifest.test.support.ts";
 import { dependencyEntries } from "./package-dependencies.ts";
+
+const manifestText = (fields: unknown): Effect.Effect<string> =>
+  Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(fields).pipe(Effect.orDie);
 
 /** @hime5 repo-kit.test.package-types.empty-declarations */
 const EMPTY_DECLARATIONS = "export {};\n";
