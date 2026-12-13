@@ -163,6 +163,12 @@ const conceptProblem =
     message,
   });
 
+const isPublishedCopyOf =
+  (concept: Concept) =>
+  (other: Concept): boolean =>
+    other.upstream === true &&
+    Option.exists(concept.packageName, (name) => Option.contains(other.packageName, name));
+
 const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] =>
   pipe(
     concepts,
@@ -172,7 +178,9 @@ const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] =>
       }
       return pipe(
         Arr.take(concepts, index),
-        Arr.filter((other) => other.conceptId === concept.conceptId),
+        Arr.filter(
+          (other) => other.conceptId === concept.conceptId && !isPublishedCopyOf(concept)(other),
+        ),
         Arr.take(FIRST_OWNER_COUNT),
         Arr.map(() =>
           conceptProblem(`The concept ${concept.conceptId} is already defined.`)(concept),

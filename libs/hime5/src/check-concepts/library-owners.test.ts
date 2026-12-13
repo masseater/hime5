@@ -822,6 +822,35 @@ const reportsDuplicateConceptIdAgainstUpstreamDts = Effect.gen(
   },
 );
 
+/** @hime5 hime5.test.upstream-owners.published-copy */
+const acceptsThePublishedCopyOfTheSamePackage = Effect.gen(
+  function* acceptsThePublishedCopyOfTheSamePackage() {
+    const manifest = yield* UPSTREAM_MANIFEST;
+    const packageJson = yield* stringifyUnknown({
+      name: "@r_masseater/upstream-pkg",
+      dependencies: { "@r_masseater/upstream-pkg": "1.0.0" },
+    });
+    const findings = yield* findingsIn({
+      ...upstreamWith(manifest),
+      "package.json": packageJson,
+      "src/local.ts": pipe(
+        [
+          "/** @hime5 upstream.status */",
+          'export const UPSTREAM_STATUSES = ["open", "closed"] as const;',
+          "/** @hime5 upstream.record */",
+          "export interface UpstreamRecord {",
+          "  readonly status: (typeof UPSTREAM_STATUSES)[number];",
+          "}",
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+    });
+
+    expect(findings).toStrictEqual([]);
+  },
+);
+
 /** @hime5 hime5.test.upstream-owners.value-and-literal */
 const enforcesUpstreamDtsValueSetsAndOwnedLiterals = Effect.gen(
   function* enforcesUpstreamDtsValueSetsAndOwnedLiterals() {
@@ -849,6 +878,11 @@ layer(fixtureLayer)("upstream .d.ts owners", (it) => {
   it.effect(
     "reports duplicate concept-id when downstream redefines an upstream .d.ts concept",
     () => reportsDuplicateConceptIdAgainstUpstreamDts,
+  );
+
+  it.effect(
+    "accepts the published copy of the package that defines the concepts",
+    () => acceptsThePublishedCopyOfTheSamePackage,
   );
 
   it.effect(
