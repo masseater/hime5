@@ -1,107 +1,172 @@
 ---
 name: fix-concept-findings
-description: >
-  Use when hime5 (run by msch or as its own bin) reports a finding: concept-tag, owner-annotation,
-  owner-value-set, owner-extension, owned-literal, duplicate-value-set, library-value-set,
-  library-shape or hand-written-names. Covers writing a concept tag and deriving a value set or a
-  literal from the constant that owns it.
+description: Use when the hime5 concept check (run as `hime5 .` or through msch) fails on a TypeScript repository and its findings must be fixed - concept-tag, owner-annotation, owner-value-set, owner-extension, duplicate-value-set, owned-literal, hand-written-names, library-value-set or library-shape - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with adopt-concept-checks.
 ---
 
 # fix-concept-findings
 
-hime5 keeps each concept in one place. Every module-scope constant that holds a value (including Effect `Schema.*`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit`, and `Workflow` definitions), and every non-generic module-scope type or interface that no existing concept or dependency type derives, names its concept with `@hime5 <concept-id>` in the JSDoc block above it, on a line of its own and with no description. A finite value set or an object shape is written only by the constant that owns it, and every other place derives from that owner.
+hime5 keeps each concept of a TypeScript repository in one place. Every finding asks one question: is this value or type a new concept, or does it restate a concept that already has an owner? Answer it for each finding before you edit, because the two answers lead to opposite fixes: a new concept gets a `@hime5` tag, and a restated one is derived from its owner and gets no tag.
 
-```ts
-/** @hime5 fu4.finding-model.severities */
-export const SEVERITIES = ["informational", "low", "medium", "high"] as const;
+## Setup
 
-export type Severity = (typeof SEVERITIES)[number];
+Run the check from the repository root:
 
-/** @hime5 fu4.finding-model.finding */
-export interface Finding {
-  readonly severity: Severity;
-}
+```sh
+hime5 .
 ```
 
-A concept id is lowercase kebab-case segments joined by dots, starting with the short name of the package. An id is defined once across the repository and its upstream `.d.ts` dependencies. Functions, instantiable classes (including `Schema.Class`, `Schema.TaggedError`, and `Schema.TaggedRequest`), `declare const`, generic types, types derived from existing concepts or dependency types (`typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends`, indexed access), constants built by referencing an owner's binding (`Schema.Literals(OWNER)`, `Schema.Literals([OWNER.a, OWNER.b])`, arrays or tuples built from `OWNER` properties, `Object.values(OWNER)`), and data constants governed by an explicit type annotation or `satisfies` against an existing type contract are not new concepts, take no `@hime5` tag, and do not register as new owners. Constants initialized with regular function calls do not register as value-set owners from the function's return type. A constant in a test file is a concept but never an owner, and a test may spell an owner's value as a literal.
+- It prints one line per finding, `file:line:column [rule] message`, and exits with `hime5: N problem(s) found` and code 1. With no findings it prints nothing and exits 0.
+- It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository, or for a file that `.gitignore` excludes or that no `tsconfig.json` includes, it reports nothing and still exits 0, so a clean result there proves nothing.
+- Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-## Tagging an existing repository
+After the check passes, run `hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's, and every `@hime5-distinct` allowance with its reason.
 
-When a repository or a large workspace adopts hime5, run `hime5 . --tag-missing` first. It adds `@hime5 <package-short-name>.<module-kebab>.<symbol-kebab>` on its own line to every declaration that the `concept-tag` check reports as missing a tag, inside the declaration's existing JSDoc block when it has one. It skips, and lists, every declaration whose generated id is already defined in the repository, in an upstream `.d.ts` or earlier in the same run, every constant that shares its statement with another, and every declaration whose JSDoc tags are already split across blocks. It never rewrites a constant to derive from an owner, merges duplicates or renames an id.
+## Core Patterns
 
-`--tag-missing` is only the first step of one set. Always finish the other two before you stop:
+### Tag a value or type that defines a new concept
 
-1. Run `hime5 .` and fix every finding it reports, including the skipped declarations.
-2. Run `hime5 report` (add `--json` when a script reads it) and merge the similar shapes, equal value sets and owner literals in non-owner positions that it lists, and rename every generated id that does not name what the value means.
+A module-scope `const` that holds a value, and a module-scope type or interface that no value derives, each name their concept with a `@hime5 <concept-id>` tag:
 
-## Findings
+```ts
+/** @hime5 shop.order-status */
+export const ORDER_STATUS = {
+  draft: "draft",
+  paid: "paid",
+  shipped: "shipped",
+  cancelled: "cancelled",
+} as const;
 
-- `concept-tag`: a target module-scope constant or un-derived type has no `@hime5` tag, a derived type or owner-derived constant has one, its tag has a description after the id, or its JSDoc tags are split across multiple blocks. Write the tag with an id of its own and nothing after it, and put what the value means into the id. Other tags such as `@internal`, `@stability`, or `@hime5-distinct` go in the same block, one tag per line:
+export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
-  ```ts
-  /**
-   * @hime5 page.limit
-   * @stability experimental
-   */
-  ```
+/**
+ * Rows on one page of the order list.
+ * @hime5 shop.orders.page-size
+ * @internal
+ */
+export const PAGE_SIZE = 25;
+```
 
-- `owner-annotation`: `@hime5` or `@hime5-distinct` is on something other than an un-derived module-scope const or type, has no id or reason, repeats a concept id defined elsewhere (including in an upstream dependency's `.d.ts`), or carries `@hime5-distinct` when the declaration does not spell a raw finite value set overlapping another owner.
-- `owner-value-set`: a type or constant spells out raw values equal to or a subset of an owner's value set (even when given a different `@hime5` concept id). Derive it from the owner: `(typeof OWNER)[number]`, `Exclude` or `Extract` of the owner's type, `Schema.Literals(OWNER)`, `[OWNER.a, OWNER.b] as const`, or `Schema.Literals([OWNER.a, OWNER.b])` from an object owner. When the restating set is the more basic one, make it the owner and derive the other from it. Only when two overlapping raw value sets genuinely represent distinct domain concepts that must evolve independently, add `@hime5-distinct <reason>` in the same JSDoc block:
+- Put every tag of the declaration in one JSDoc block, one tag per line. Nothing may follow the id on the `@hime5` line, so the id itself must name what the value means. Prose goes on lines of its own in the same block.
+- An id is defined once in the repository and in the `.d.ts` files of its dependencies. Use dotted kebab-case, such as `shop.orders.page-size`.
+- Effect values that only look constructible need a tag too: `Schema.Literals`, `Schema.Struct`, `Schema.Enum`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit` and `Workflow` constants.
+- No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedErrorClass`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
+- A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY: readonly CartLine[] = []`, needs no tag but may carry one.
+- A constant in a test file needs a tag, but it never becomes an owner, and literals in test files are never reported as owned literals.
 
-  ```ts
-  /**
-   * @hime5 css.color-scheme
-   * @hime5-distinct CSS color-scheme media feature only accepts light or dark independently of app themes
-   */
-  export const CSS_COLOR_SCHEMES = ["light", "dark"] as const;
-  ```
+### Derive a set from its owner
 
-- `owner-extension`: a set adds values to an owner (either by extending the owner without registering the wider constant concept, or by spelling a raw superset of an owner's values without referencing the owner). Add the values to the owner, or register the wider constant as the canonical owner and derive the narrower subset from it.
-- `owned-literal`: a literal is written where the type expects an owner's values — in call arguments, object properties, variable initializers, equality comparisons (`===`, `!==`, `==`, `!=` on either side), `switch` `case` clauses, `satisfies` expressions, or return values of functions and arrow functions with an explicit return type annotation. Write it through a binding of the owner.
+`owner-value-set` and `duplicate-value-set` mean that a list, union or schema spells values that an owner already holds. Build it from the owner, and do not tag the result:
 
-  When defining an Effect `Schema` owner, prefer `Schema.Enum({ ... } as const)` so a single constant owns both the schema and the named value bindings via `<Schema>.enums.<name>`:
+```ts
+import { Schema } from "effect";
 
-  ```ts
-  /** @hime5 fu4.finding-model.severity */
-  export const Severity = Schema.Enum({
-    informational: "informational",
-    low: "low",
-    medium: "medium",
-    high: "high",
-  } as const);
+import { ORDER_STATUS } from "./order-status.ts";
+import type { OrderStatus } from "./order-status.ts";
 
-  export type Severity = typeof Severity.Type;
+export type ClosedStatus = Exclude<OrderStatus, "draft" | "paid">;
+export type EarlyStatus = Extract<OrderStatus, "draft" | "paid">;
+export const OPEN_STATUSES: readonly OrderStatus[] = [ORDER_STATUS.draft, ORDER_STATUS.paid];
+export const OrderStatusSchema = Schema.Literals([ORDER_STATUS.draft, ORDER_STATUS.paid]);
+export const ALL_STATUSES = Object.values(ORDER_STATUS);
+```
 
-  const isHigh = (severity: Severity): boolean => severity === Severity.enums.high;
-  ```
+Literals inside `Exclude<...>` and `Extract<...>` are type arguments and are not reported. With an array owner, `[...ORDER_STATUSES]` and `Schema.Literals(ORDER_STATUSES)` derive from it; with a `Schema.Literals` owner, `Schema.Literals([...OrderStatus.literals])`. When two untagged sets are equal (`duplicate-value-set`), tag one of them as the owner and derive the other from it.
 
-  For a plain object owner, define the object constant once and build derived arrays or `Schema.Literals` from its bindings without adding `@hime5` to the derived constants:
+### Write an owner's value through its binding
 
-  ```ts
-  /** @hime5 fu4.finding-model.severity-by-name */
-  export const SEVERITY = {
-    informational: "informational",
-    low: "low",
-    medium: "medium",
-    high: "high",
-  } as const;
+`owned-literal` means a literal such as `"paid"` stands where the expected type comes from an owner: a comparison, a `switch` case, `satisfies`, a declared return type, a call argument or the initializer of an annotated constant. Name the value through the owner:
 
-  export const SEVERITIES = [
-    SEVERITY.informational,
-    SEVERITY.low,
-    SEVERITY.medium,
-    SEVERITY.high,
-  ] as const;
+```ts
+import { ORDER_STATUS } from "./order-status.ts";
+import type { OrderStatus } from "./order-status.ts";
 
-  export const SeveritySchema = Schema.Literals(SEVERITIES);
+export const isClosed = (status: OrderStatus): boolean =>
+  status === ORDER_STATUS.shipped || status === ORDER_STATUS.cancelled;
+```
 
-  severity(SEVERITY.high);
-  ```
+A `Schema.Enum` owner is read as `OrderStatus.enums.paid`. An array owner can be indexed (`ORDER_STATUSES[1]`), but when code names single values, an object owner (`{ paid: "paid", ... } as const`) or `Schema.Enum` reads better.
 
-- `duplicate-value-set`: two places spell the same set and neither is an owner. Tag one constant as the owner and derive the other from it.
-- `library-value-set` and `library-shape`: the values or the shape (`interface`, object `type`, discriminated union, or `Schema.Struct`) copy a type of a dependency or flow into a dependency's type slot. Import and derive from that type.
-- `hand-written-names`: a list of names is written by hand where the names can be read from their source. Derive the list.
+### Widen a set by moving the widest set into the owner
 
-`hime5 report` (never run in `verify`, `pre-push`, or `stop` hooks, and always exiting `0`) reports similar or matching shapes (`interface`, object `type`, `Schema.Struct`), equal finite value sets across different concept ids (including numeric coincidences), sites where an owner's literal value is written in a non-owner type position such as `string` or `number`, and `@hime5-distinct` allowances with their rationale.
+`owner-extension` means a set adds values to an owner, such as `OrderStatus | "deleted"`. Put every value in the owner and derive the narrower set:
 
-Do not turn a check off with a comment or a config. When a finding is wrong, fix hime5.
+```ts
+/** @hime5 shop.order-status */
+export const ORDER_STATUS = { draft: "draft", paid: "paid", deleted: "deleted" } as const;
+
+export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
+export type LiveStatus = Exclude<OrderStatus, "deleted">;
+```
+
+A union of two owners, or a new tagged object that spreads the owner (`{ ...ORDER_STATUS, deleted: "deleted" }`), is still reported: the spread makes the original owner a subset of the new one.
+
+### Resolve owner-annotation findings
+
+- `The concept <id> is already defined.`: if both declarations mean the same thing, keep one, export it, and derive or import at the other place. If they mean different things, rename one id so that each names its own meaning.
+- `@hime5 needs a concept id.`: write the id after the tag.
+- `@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.`: remove the tag from the function, class, property or local declaration.
+- The other `owner-annotation` messages concern `@hime5-distinct`; the next section gives its form.
+
+### Allow a coincident set with @hime5-distinct only when the meanings are independent
+
+`@hime5-distinct <reason>` lets a raw finite value set keep values that another owner also holds. Use it only when a change to one set must not change the other, such as an outside vocabulary:
+
+```ts
+/**
+ * @hime5 css.media-scheme
+ * @hime5-distinct CSS prefers-color-scheme media query vocabulary
+ */
+export type CssMediaScheme = "light" | "dark" | "no-preference";
+```
+
+It must sit in the same JSDoc block as a valid `@hime5` id, once, on one line, with a reason. It is rejected on a derived declaration, on a scalar and on a set that overlaps no owner. Every allowance appears under `Distinct value sets` in `hime5 report`, so a reviewer reads each reason. Sets of numbers that merely coincide across different concept ids fail nothing and need no allowance; `hime5 report` still lists them under `Equal value sets`.
+
+### Dependency types and hand-written name lists
+
+When a finding is `library-value-set`, `library-shape` or `hand-written-names`, read [dependency types and name lists](references/dependency-types-and-name-lists.md) before changing the code.
+
+## Common Mistakes
+
+### HIGH: Giving a restated set its own concept id
+
+```ts
+/** @hime5 shop.orders.open-statuses */
+export const OPEN_STATUSES = ["draft", "paid"] as const;
+```
+
+The id does not make it a new concept: identity is judged by the values, so this is still `owner-value-set`, and the owner now fails `owner-extension` because it extends the new set. Derive the set from the owner instead.
+
+### HIGH: Silencing a restated set with @hime5-distinct
+
+A made-up reason such as `Open statuses are their own concept` makes `hime5 .` pass, but the set is still a copy that will drift from the owner, and `hime5 report` lists it. Keep `@hime5-distinct` for sets whose meaning is independent of the owner.
+
+### HIGH: Widening the type to escape the check
+
+`export const OPEN: readonly string[] = ["draft", "paid"]` is not reported by `hime5 .` because `string` is not the owner's type, but `hime5 report` lists both values under `Owner literals in non-owner positions`. Type it with the owner's type and write the values through the owner.
+
+### MEDIUM: Writing a description after the id
+
+`/** @hime5 shop.orders.page-size Rows per page. */` and a description line directly under the `@hime5` line are `concept-tag` findings. Move the prose above the tag in the same block.
+
+### MEDIUM: Splitting tags across blocks
+
+`/** @internal */` followed by `/** @hime5 page.limit */` is a `concept-tag` finding, and `hime5 . --tag-missing` skips such a declaration. Merge them into one block.
+
+### MEDIUM: Tagging a derived type or constant
+
+`/** @hime5 order.pick */ export type Summary = Pick<Order, "id">` is reported with `Remove the @hime5 tag`. A derived declaration restates its source, so it takes no tag.
+
+## Completion
+
+1. `hime5 .` prints nothing and exits 0, run inside the Git repository with the changed files not ignored by Git.
+2. `hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
+3. The code behaves as before: only tags, types and the way values are named changed.
+
+If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.
+
+## 出典
+
+- [README](../../README.md)
+- [concept tags](../../src/check-concepts/concept-tags.ts), [distinct tags](../../src/check-concepts/distinct-tags.ts), [owners](../../src/check-concepts/owners.ts), [value checks](../../src/check-concepts/value-checks.ts), [owned literals](../../src/check-concepts/owner-lookup.ts)
+- [owner tests](../../src/check-concepts/owners.test.ts)
+- [inspection report](../../src/report-concepts/report.ts)

@@ -25,7 +25,7 @@
   "files": [
     "LICENSE",
     "dist",
-    "skills/fix-concept-findings"
+    "skills"
   ],
   "type": "module",
   "sideEffects": false,
