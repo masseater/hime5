@@ -1,4 +1,5 @@
 import { layer } from "@effect/vitest";
+import { withSqliteStore } from "@r_masseater/node-repo/sqlite-store";
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
@@ -6,8 +7,8 @@ import {
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Order, Record as Rec, Schema, pipe } from "effect";
-import type { Option } from "effect";
+import { Array as Arr, Effect, Option, Order, Record as Rec, Schema, pipe } from "effect";
+import { KeyValueStore } from "effect/persistence";
 import { expect } from "vite-plus/test";
 
 import { checkRepository } from "./check.ts";
@@ -79,11 +80,15 @@ const findingsAfterEdit = Effect.fn("findingsAfterEdit")(function* findingsAfter
 /** @hime5 hime5.test.cache.change */
 type Change = (root: string) => Effect.Effect<void, never, FixtureFiles | RepositoryFiles>;
 
+const inStoreOf = (root: string): ReturnType<typeof withSqliteStore> =>
+  withSqliteStore({ file: `${root}/node_modules/.cache/hime5/concepts/analyses.db` });
+
 const cacheEntries = Effect.fn("cacheEntries")(function* cacheEntries(root: string) {
-  const repositoryFiles = yield* RepositoryFiles;
   yield* checkRepository(root);
-  return yield* repositoryFiles.readDirectory(
-    repositoryFiles.join(root, "node_modules", ".cache", "hime5", "concepts"),
+  return yield* KeyValueStore.KeyValueStore.pipe(
+    Effect.flatMap((store) => store.keys),
+    inStoreOf(root),
+    Effect.orDie,
   );
 });
 
@@ -91,18 +96,20 @@ const cacheContentsOf = Effect.fn("cacheContentsOf")(function* cacheContentsOf(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
-  const repositoryFiles = yield* RepositoryFiles;
   const root = yield* fixtureRepository(files);
   yield* fixtures.commitAll(root);
   const names = yield* cacheEntries(root);
-  const directory = repositoryFiles.join(root, "node_modules", ".cache", "hime5", "concepts");
-  return yield* Effect.forEach(
-    Arr.sort(names, Order.String),
-    (name) =>
-      repositoryFiles
-        .readFile(repositoryFiles.join(directory, name))
-        .pipe(Effect.map((text): readonly [string, Option.Option<string>] => [name, text])),
-    { concurrency: 1 },
+  return yield* KeyValueStore.KeyValueStore.pipe(
+    Effect.flatMap((store) =>
+      Effect.forEach(
+        Arr.sort(names, Order.String),
+        (name) =>
+          store.get(name).pipe(Effect.map((text) => [name, Option.fromUndefinedOr(text)] as const)),
+        { concurrency: 1 },
+      ),
+    ),
+    inStoreOf(root),
+    Effect.orDie,
   );
 });
 

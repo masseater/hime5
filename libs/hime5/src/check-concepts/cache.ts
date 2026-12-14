@@ -1,3 +1,4 @@
+import { inSqliteStore } from "@r_masseater/node-repo/sqlite-store";
 import { ProblemList } from "@r_masseater/repo-kit/problem";
 import { implementationFingerprint } from "@r_masseater/repo-kit/project";
 import type { ProjectInputs } from "@r_masseater/repo-kit/project";
@@ -11,14 +12,15 @@ import {
   String as Str,
   pipe,
 } from "effect";
+import type { KeyValueStore } from "effect/persistence";
 
 import { TOOL_CACHE } from "#/check-concepts/cache-directory.ts";
 
 /** @hime5 hime5.cache.concepts-cache-directory */
 const CACHE_DIRECTORY = [...TOOL_CACHE, "concepts"] as const;
 
-/** @hime5 hime5.cache.entry-suffix */
-const CACHE_SUFFIX = ".json";
+/** @hime5 hime5.cache.store-file */
+const STORE_FILE = "analyses.db";
 
 /** @hime5 hime5.cache.empty-text */
 const EMPTY = "";
@@ -177,9 +179,6 @@ const moved =
     ),
   });
 
-const entryFile = (cache: AnalysisCache, key: string): string =>
-  `${cache.directory}/${key}${CACHE_SUFFIX}`;
-
 const portableOf = (
   cache: AnalysisCache,
   files: typeof RepositoryFiles.Service,
@@ -198,51 +197,66 @@ const codecOf = (
     return Schema.fromJsonString(portable);
   });
 
-export const readAnalysis =
-  (cache: AnalysisCache) =>
-  (key: string): Effect.Effect<Option.Option<Analysis>, never, RepositoryFiles> =>
+/** @hime5 hime5.cache.analyses */
+export interface Analyses {
+  readonly read: (key: string) => Effect.Effect<Option.Option<Analysis>, never, RepositoryFiles>;
+  readonly write: (key: string, analysis: Analysis) => Effect.Effect<void, never, RepositoryFiles>;
+  readonly prune: (kept: readonly string[]) => Effect.Effect<void>;
+}
+
+const readOf =
+  (cache: AnalysisCache, store: KeyValueStore.KeyValueStore): Analyses["read"] =>
+  (key) =>
     Effect.gen(function* readCached() {
-      const files = yield* RepositoryFiles;
       const codec = yield* codecOf(cache);
-      const text = yield* files.readFile(entryFile(cache, key));
-      return yield* Option.match(text, {
+      const text = yield* store.get(key).pipe(Effect.option);
+      const present = pipe(
+        text,
+        Option.flatMap((found) => Option.fromUndefinedOr(found)),
+      );
+      return yield* Option.match(present, {
         onNone: () => Effect.succeedNone,
         onSome: (found) => Schema.decodeEffect(codec)(found).pipe(Effect.option),
       });
     });
 
-export const writeAnalysis =
-  (cache: AnalysisCache) =>
-  (key: string, analysis: Analysis): Effect.Effect<void, never, RepositoryFiles> =>
+const writeOf =
+  (cache: AnalysisCache, store: KeyValueStore.KeyValueStore): Analyses["write"] =>
+  (key, analysis) =>
     Effect.gen(function* writeCached() {
-      const files = yield* RepositoryFiles;
       const codec = yield* codecOf(cache);
       const text = yield* Schema.encodeEffect(codec)(analysis).pipe(Effect.option);
       yield* Option.match(text, {
         onNone: () => Effect.void,
-        onSome: (found) => files.writeFile(entryFile(cache, key), found),
+        onSome: (found) => store.set(key, found).pipe(Effect.ignore),
       });
     });
 
-export const pruneAnalyses =
-  (cache: AnalysisCache) =>
-  (kept: readonly string[]): Effect.Effect<void, never, RepositoryFiles> =>
+const pruneOf =
+  (store: KeyValueStore.KeyValueStore): Analyses["prune"] =>
+  (kept) =>
     Effect.gen(function* pruneCached() {
-      const files = yield* RepositoryFiles;
-      const keep = new Set(
+      const keep = new Set(kept);
+      const present = yield* store.keys.pipe(Effect.orElseSucceed((): readonly string[] => []));
+      yield* Effect.forEach(
         pipe(
-          kept,
-          Arr.map((key) => `${key}${CACHE_SUFFIX}`),
+          present,
+          Arr.filter((key) => !keep.has(key)),
         ),
-      );
-      const present = yield* files.readDirectory(cache.directory);
-      yield* pipe(
-        present,
-        Arr.filter((name) => !keep.has(name)),
-        (items) =>
-          Effect.forEach(items, (name) => files.removeFile(files.join(cache.directory, name)), {
-            concurrency: 1,
-          }),
-        Effect.asVoid,
+        (key) => store.remove(key).pipe(Effect.ignore),
+        { concurrency: 1, discard: true },
       );
     });
+
+export const withAnalyses =
+  (cache: AnalysisCache) =>
+  <Value, Failure, Requirements>(
+    use: (analyses: Analyses) => Effect.Effect<Value, Failure, Requirements>,
+  ): Effect.Effect<Value, Failure, Requirements> =>
+    inSqliteStore({ file: `${cache.directory}/${STORE_FILE}` }, (store) =>
+      use({
+        read: readOf(cache, store),
+        write: writeOf(cache, store),
+        prune: pruneOf(store),
+      }),
+    ).pipe(Effect.catchTag("SqlError", Effect.die));

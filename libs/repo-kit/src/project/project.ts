@@ -1,4 +1,4 @@
-import { PACKAGE_JSON_FILE } from "@r_masseater/node-repo/kestrion";
+import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
 import { Array as Arr, Effect, Option, Order, String as Str, pipe } from "effect";
 
 import { API, getLeadingCommentRanges } from "#/compiler.ts";
@@ -72,18 +72,21 @@ export const parseConfig =
       Option.filter((parsed) => Arr.isReadonlyArrayNonEmpty(parsed.fileNames)),
     );
 
+/** @hime5 repo-kit.project.parent-segment */
+const PARENT_SEGMENT = "..";
+
 const nearestPackageDirectory = (
   directory: string,
   root: string,
 ): Effect.Effect<string, never, RepositoryFiles> =>
   Effect.gen(function* nearestPackage() {
     const files = yield* RepositoryFiles;
-    const hasManifest = yield* files.exists(files.join(directory, PACKAGE_JSON_FILE));
-    const parent = files.dirname(directory);
-    if (hasManifest || directory === root || parent === directory) {
-      return directory;
-    }
-    return yield* nearestPackageDirectory(parent, root);
+    return pipe(
+      packageJsonAbove(directory),
+      Option.map((manifest) => files.dirname(manifest)),
+      Option.filter((found) => !Str.startsWith(PARENT_SEGMENT)(files.relative(root, found))),
+      Option.getOrElse(() => root),
+    );
   });
 
 export const packageDirectoryOf =

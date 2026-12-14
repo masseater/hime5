@@ -55,6 +55,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/repo-kit": "workspace:*",
     "@r_masseater/workers-otel": "workspace:>=0.1.0",
@@ -67,6 +68,7 @@
   "peerDependencies": {
     "@effect/platform-node": "^4.1.0",
     "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": "^4.1.0",
     "effect": "^4.1.0",
     "tsrs": ">=7.1.0-beta.tsrs7"
   },

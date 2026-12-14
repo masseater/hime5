@@ -11,8 +11,8 @@ import { Effect, Option, Schema, Array as Arr, pipe } from "effect";
 
 import { analyzeProject } from "./analysis.ts";
 import type { ProjectChecks } from "./analysis.ts";
-import { analysisCache, keyOf, pruneAnalyses, readAnalysis, writeAnalysis } from "./cache.ts";
-import type { Analysis, AnalysisCache } from "./cache.ts";
+import { analysisCache, keyOf, withAnalyses } from "./cache.ts";
+import type { Analyses, Analysis, AnalysisCache } from "./cache.ts";
 import { unownedSiteOf } from "./duplicates.ts";
 import type { PackageScope } from "./duplicates.ts";
 import { scanOwners } from "./owner-scan.ts";
@@ -30,6 +30,7 @@ interface Context {
   readonly owners: readonly Owner[];
   readonly sourceChecks: readonly SourceCheck[];
   readonly cache: AnalysisCache;
+  readonly analyses: Analyses;
   readonly listed: readonly string[];
 }
 
@@ -58,14 +59,14 @@ const keyedAnalysis =
     key: string,
   ): Effect.Effect<Option.Option<Analysis>, never, RepositoryFiles> =>
     Effect.gen(function* lookupAnalysis() {
-      const cached = yield* readAnalysis(context.cache)(key);
+      const cached = yield* context.analyses.read(key);
       if (Option.isSome(cached)) {
         return cached;
       }
       const fresh = yield* freshAnalysis(context)(configPath);
       yield* Option.match(fresh, {
         onNone: () => Effect.void,
-        onSome: (analysis) => writeAnalysis(context.cache)(key, analysis),
+        onSome: (analysis) => context.analyses.write(key, analysis),
       });
       return fresh;
     });
@@ -107,19 +108,22 @@ const analyzeProjects = Effect.fn("analyzeProjects")(function* analyzeProjects(
   const files = yield* RepositoryFiles;
   const cache = yield* cacheFor(workspace.root, owners);
   const listed = yield* files.listedFiles(workspace.root);
-  const keyed = yield* Effect.forEach(
-    configPaths,
-    analyzeConfig({ workspace, owners, sourceChecks, cache, listed }),
-    {
-      concurrency: 1,
-    },
-  );
-  const found = Arr.getSomes(keyed);
-  yield* pruneAnalyses(cache)(
-    pipe(
-      found,
-      Arr.map(([key]) => key),
-    ),
+  const found = yield* withAnalyses(cache)((analyses) =>
+    Effect.gen(function* analyzeCached() {
+      const keyed = yield* Effect.forEach(
+        configPaths,
+        analyzeConfig({ workspace, owners, sourceChecks, cache, analyses, listed }),
+        { concurrency: 1 },
+      );
+      const analyzed = Arr.getSomes(keyed);
+      yield* analyses.prune(
+        pipe(
+          analyzed,
+          Arr.map(([key]) => key),
+        ),
+      );
+      return analyzed;
+    }),
   );
   return pipe(
     found,

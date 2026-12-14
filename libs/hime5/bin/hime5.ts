@@ -1,4 +1,9 @@
 #!/usr/bin/env node
-import { runCli } from "#/cli.ts";
+import { enableCompileCache, setSourceMapsSupport } from "node:module";
+
+enableCompileCache();
+setSourceMapsSupport(true, { nodeModules: true });
+
+const { runCli } = await import("#/cli.ts");
 
 runCli();
