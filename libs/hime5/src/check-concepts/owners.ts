@@ -13,7 +13,7 @@ import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
-import type { Annotated } from "./concept-tags.ts";
+import type { Annotated, ConceptTargetNode } from "./concept-tags.ts";
 import { distinctProjectScanIn, unusedDistinctProblems } from "./distinct-candidates.ts";
 import type { RawDistinctCandidate, ValueHolder } from "./distinct-candidates.ts";
 import {
@@ -22,7 +22,6 @@ import {
   isDerivedConceptTarget,
   validDistinctReasonOf,
 } from "./distinct-tags.ts";
-import type { ConceptTargetNode } from "./distinct-tags.ts";
 import { upstreamOwnersIn } from "./upstream-owners.ts";
 
 /** @hime5 hime5.owners.concept */

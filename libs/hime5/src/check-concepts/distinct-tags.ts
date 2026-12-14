@@ -2,7 +2,6 @@ import {
   isInterfaceDeclaration,
   isUnionTypeNode,
   isVariableDeclaration,
-  isVariableStatement,
   SyntaxKind,
 } from "@r_masseater/repo-kit/compiler";
 import type {
@@ -27,19 +26,13 @@ import {
   DISTINCT_TAG,
   distinctAnnotationsOf,
   hasSplitJsDocBlocks,
-  holdsValue,
-  isModuleConst,
-  isModuleType,
+  isEligibleTarget,
   OWNER_TAG,
 } from "./concept-tags.ts";
-import type { DistinctAnnotation } from "./concept-tags.ts";
+import type { ConceptTargetNode, DistinctAnnotation } from "./concept-tags.ts";
 import { declaredConstValuesOf, symbolSourceValuesOf } from "./const-values.ts";
 import { isDerivedValueConst } from "./derived-consts.ts";
 import { isContractedConst, isDerivedType } from "./type-derivation.ts";
-import type { ModuleType } from "./type-derivation.ts";
-
-/** @hime5 hime5.distinct-tags.concept-target-node */
-export type ConceptTargetNode = VariableDeclaration | ModuleType;
 
 export const isDerivedConceptTarget =
   (checker: Checker, program: Program) =>
@@ -154,38 +147,6 @@ export const rawDeclarationValuesOf =
     }
     return finiteValuesOf(checker)(checker.getTypeAtLocation(declaration.name));
   };
-
-export const isEligibleTarget =
-  (checker: Checker, program: Program) =>
-  (node: Node): node is ConceptTargetNode => {
-    if (isModuleConst(node)) {
-      return (
-        holdsValue(checker)(node) &&
-        !isContractedConst(checker, program)(node) &&
-        !isDerivedValueConst(checker, program)(node)
-      );
-    }
-    return isModuleType(node) && !isDerivedType(checker, program)(node);
-  };
-
-export const moduleDeclarationsIn = (sourceFile: SourceFile): readonly ConceptTargetNode[] =>
-  pipe(
-    sourceFile.statements,
-    Arr.fromIterable,
-    Arr.flatMap((statement): readonly ConceptTargetNode[] => {
-      if (isVariableStatement(statement)) {
-        return pipe(
-          statement.declarationList.declarations,
-          Arr.fromIterable,
-          Arr.filter(isModuleConst),
-        );
-      }
-      if (isModuleType(statement)) {
-        return [statement];
-      }
-      return [];
-    }),
-  );
 
 const tagSyntaxProblem = (
   node: ConceptTargetNode,

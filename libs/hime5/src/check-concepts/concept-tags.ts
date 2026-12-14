@@ -184,18 +184,63 @@ export const isModuleType = (node: Node): node is ModuleType =>
   isSourceFile(node.parent) &&
   !hasTypeParameters(node);
 
-const jsDocHostOf = (declaration: VariableDeclaration | ModuleType): Node => {
+/** @hime5 hime5.concept-tags.concept-target-node */
+export type ConceptTargetNode = VariableDeclaration | ModuleType;
+
+export const moduleDeclarationsIn = (sourceFile: SourceFile): readonly ConceptTargetNode[] =>
+  pipe(
+    sourceFile.statements,
+    Arr.fromIterable,
+    Arr.flatMap((statement): readonly ConceptTargetNode[] => {
+      if (isVariableStatement(statement)) {
+        return pipe(
+          statement.declarationList.declarations,
+          Arr.fromIterable,
+          Arr.filter(isModuleConst),
+        );
+      }
+      if (isModuleType(statement)) {
+        return [statement];
+      }
+      return [];
+    }),
+  );
+
+export const isEligibleTarget =
+  (checker: Checker, program: Program) =>
+  (node: Node): node is ConceptTargetNode => {
+    if (isModuleConst(node)) {
+      return (
+        holdsValue(checker)(node) &&
+        !isContractedConst(checker, program)(node) &&
+        !isDerivedValueConst(checker, program)(node)
+      );
+    }
+    return isModuleType(node) && !isDerivedType(checker, program)(node);
+  };
+
+const lacksConceptTag =
+  (checker: Checker, program: Program) =>
+  (node: ConceptTargetNode): boolean =>
+    isEligibleTarget(checker, program)(node) && Arr.isReadonlyArrayEmpty(annotationsOf(node));
+
+export const missingConceptTagsIn =
+  (checker: Checker, program: Program) =>
+  (sourceFile: SourceFile): readonly ConceptTargetNode[] =>
+    pipe(moduleDeclarationsIn(sourceFile), Arr.filter(lacksConceptTag(checker, program)));
+
+export const jsDocHostOf = (declaration: ConceptTargetNode): Node => {
   if (isVariableDeclaration(declaration)) {
     return declaration.parent.parent;
   }
   return declaration;
 };
 
-export const hasSplitJsDocBlocks = (declaration: VariableDeclaration | ModuleType): boolean =>
+export const hasSplitJsDocBlocks = (declaration: ConceptTargetNode): boolean =>
   Arr.fromIterable(jsDocHostOf(declaration).jsDoc ?? []).length > SINGLE_BLOCK;
 
 const tagFormatProblemOf = (
-  declaration: VariableDeclaration | ModuleType,
+  declaration: ConceptTargetNode,
   annotations: readonly Annotated[],
 ): Option.Option<string> => {
   const name = declaration.name.getText();
@@ -217,33 +262,51 @@ const tagFormatProblemOf = (
   return Option.none();
 };
 
-const tagProblemOf = (
-  declaration: VariableDeclaration | ModuleType,
-  missing: string,
+const tagProblemOf =
+  (checker: Checker, program: Program) =>
+  (declaration: ConceptTargetNode, missing: string): Option.Option<string> => {
+    if (lacksConceptTag(checker, program)(declaration)) {
+      return Option.some(
+        `${declaration.name.getText()} ${missing} Write ${TAG_FORM} on the line above it.`,
+      );
+    }
+    return tagFormatProblemOf(declaration, annotationsOf(declaration));
+  };
+
+const derivedTagProblemOf = (
+  declaration: ConceptTargetNode,
+  kind: string,
 ): Option.Option<string> => {
-  const name = declaration.name.getText();
-  const annotations = annotationsOf(declaration);
-  if (Arr.isReadonlyArrayEmpty(annotations)) {
-    return Option.some(`${name} ${missing} Write ${TAG_FORM} on the line above it.`);
+  if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
+    return Option.none();
   }
-  return tagFormatProblemOf(declaration, annotations);
+  return Option.some(
+    `${declaration.name.getText()} is derived from an existing concept or library type, so it does not define a new concept. Remove the @${OWNER_TAG} tag from the ${kind}.`,
+  );
 };
 
 const constantProblemOf =
   (checker: Checker, program: Program) =>
   (declaration: VariableDeclaration): Option.Option<string> => {
+    if (isEligibleTarget(checker, program)(declaration)) {
+      return tagProblemOf(checker, program)(declaration, "holds a value, so it names a concept.");
+    }
     if (isContractedConst(checker, program)(declaration)) {
       return tagFormatProblemOf(declaration, annotationsOf(declaration));
     }
-    if (isDerivedValueConst(checker, program)(declaration)) {
-      if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
-        return Option.none();
-      }
-      return Option.some(
-        `${declaration.name.getText()} is derived from an existing concept or library type, so it does not define a new concept. Remove the @${OWNER_TAG} tag from the constant.`,
+    return derivedTagProblemOf(declaration, "constant");
+  };
+
+const typeProblemOf =
+  (checker: Checker, program: Program) =>
+  (declaration: ModuleType): Option.Option<string> => {
+    if (isEligibleTarget(checker, program)(declaration)) {
+      return tagProblemOf(checker, program)(
+        declaration,
+        "is a type that no value derives, so it names a concept of its own.",
       );
     }
-    return tagProblemOf(declaration, "holds a value, so it names a concept.");
+    return derivedTagProblemOf(declaration, "type");
   };
 
 const conceptTagProblem =
@@ -251,51 +314,28 @@ const conceptTagProblem =
   (message: string): Problem =>
     problemAt({ rule: CONCEPT_TAG_RULE, message })(node);
 
-export const untaggedConstantsIn =
+const problemOf =
   (checker: Checker, program: Program) =>
-  (sourceFile: SourceFile): readonly Problem[] =>
-    pipe(
-      sourceFile.statements,
-      Arr.fromIterable,
-      Arr.filter((statement) => isVariableStatement(statement)),
-      Arr.flatMap((statement) => Arr.fromIterable(statement.declarationList.declarations)),
-      Arr.filter((declaration) => isModuleConst(declaration)),
-      Arr.filter((declaration) => holdsValue(checker)(declaration)),
-      Arr.map((declaration) =>
-        Option.map(
-          constantProblemOf(checker, program)(declaration),
-          conceptTagProblem(declaration),
-        ),
-      ),
-      Arr.getSomes,
-    );
-
-const typeProblemOf =
-  (checker: Checker, program: Program) =>
-  (declaration: ModuleType): Option.Option<string> => {
-    if (!isDerivedType(checker, program)(declaration)) {
-      return tagProblemOf(
-        declaration,
-        "is a type that no value derives, so it names a concept of its own.",
-      );
+  (declaration: ConceptTargetNode): Option.Option<string> => {
+    if (isVariableDeclaration(declaration)) {
+      return constantProblemOf(checker, program)(declaration);
     }
-    if (Arr.isReadonlyArrayEmpty(annotationsOf(declaration))) {
-      return Option.none();
-    }
-    return Option.some(
-      `${declaration.name.getText()} is derived from an existing concept or library type, so it does not define a new concept. Remove the @${OWNER_TAG} tag from the type.`,
-    );
+    return typeProblemOf(checker, program)(declaration);
   };
 
-export const untaggedTypesIn =
+const isCheckedDeclaration =
+  (checker: Checker) =>
+  (declaration: ConceptTargetNode): boolean =>
+    !isVariableDeclaration(declaration) || holdsValue(checker)(declaration);
+
+export const conceptTagProblemsIn =
   (checker: Checker, program: Program) =>
   (sourceFile: SourceFile): readonly Problem[] =>
     pipe(
-      sourceFile.statements,
-      Arr.fromIterable,
-      Arr.filter((statement) => isModuleType(statement)),
+      moduleDeclarationsIn(sourceFile),
+      Arr.filter(isCheckedDeclaration(checker)),
       Arr.map((declaration) =>
-        Option.map(typeProblemOf(checker, program)(declaration), conceptTagProblem(declaration)),
+        Option.map(problemOf(checker, program)(declaration), conceptTagProblem(declaration)),
       ),
       Arr.getSomes,
     );

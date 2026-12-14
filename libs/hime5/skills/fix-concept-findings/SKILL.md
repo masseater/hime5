@@ -25,6 +25,15 @@ export interface Finding {
 
 A concept id is lowercase kebab-case segments joined by dots, starting with the short name of the package. An id is defined once across the repository and its upstream `.d.ts` dependencies. Functions, instantiable classes (including `Schema.Class`, `Schema.TaggedError`, and `Schema.TaggedRequest`), `declare const`, generic types, types derived from existing concepts or dependency types (`typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends`, indexed access), constants built by referencing an owner's binding (`Schema.Literals(OWNER)`, `Schema.Literals([OWNER.a, OWNER.b])`, arrays or tuples built from `OWNER` properties, `Object.values(OWNER)`), and data constants governed by an explicit type annotation or `satisfies` against an existing type contract are not new concepts, take no `@hime5` tag, and do not register as new owners. Constants initialized with regular function calls do not register as value-set owners from the function's return type. A constant in a test file is a concept but never an owner, and a test may spell an owner's value as a literal.
 
+## Tagging an existing repository
+
+When a repository or a large workspace adopts hime5, run `hime5 . --tag-missing` first. It adds `@hime5 <package-short-name>.<module-kebab>.<symbol-kebab>` on its own line to every declaration that the `concept-tag` check reports as missing a tag, inside the declaration's existing JSDoc block when it has one. It skips, and lists, every declaration whose generated id is already defined in the repository, in an upstream `.d.ts` or earlier in the same run, every constant that shares its statement with another, and every declaration whose JSDoc tags are already split across blocks. It never rewrites a constant to derive from an owner, merges duplicates or renames an id.
+
+`--tag-missing` is only the first step of one set. Always finish the other two before you stop:
+
+1. Run `hime5 .` and fix every finding it reports, including the skipped declarations.
+2. Run `hime5 report` (add `--json` when a script reads it) and merge the similar shapes, equal value sets and owner literals in non-owner positions that it lists, and rename every generated id that does not name what the value means.
+
 ## Findings
 
 - `concept-tag`: a target module-scope constant or un-derived type has no `@hime5` tag, a derived type or owner-derived constant has one, its tag has a description after the id, or its JSDoc tags are split across multiple blocks. Write the tag with an id of its own and nothing after it, and put what the value means into the id. Other tags such as `@internal`, `@stability`, or `@hime5-distinct` go in the same block, one tag per line:

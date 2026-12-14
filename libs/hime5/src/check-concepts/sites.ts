@@ -52,9 +52,9 @@ import {
 } from "tsrs/ast/is";
 
 import { annotationsOf, isModuleConst, isModuleType } from "./concept-tags.ts";
+import type { ConceptTargetNode } from "./concept-tags.ts";
 import { isSchemaCallWithValues, symbolSourceValuesOf } from "./const-values.ts";
 import { validDistinctReasonOf } from "./distinct-tags.ts";
-import type { ConceptTargetNode } from "./distinct-tags.ts";
 
 /** @hime5 hime5.sites.value-site */
 export interface ValueSite {

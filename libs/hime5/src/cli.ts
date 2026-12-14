@@ -5,7 +5,13 @@ import { formatProblem } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, Console, Effect, Path } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { checkRepository, similarShapes, TOOL_NAME } from "#/check-concepts/index.ts";
+import {
+  checkRepository,
+  formatTagMissing,
+  similarShapes,
+  tagMissing,
+  TOOL_NAME,
+} from "#/check-concepts/index.ts";
 import {
   compareConceptFiles,
   encodeCompareReportJson,
@@ -42,6 +48,13 @@ const check = Effect.fn("check")(function* check(directory: string) {
     { concurrency: 1, discard: true },
   );
   return yield* failWhenAny(problems);
+});
+
+const runTagMissing = Effect.fn("runTagMissing")(function* runTagMissing(directory: string) {
+  const path = yield* Path.Path;
+  const root = path.resolve(directory);
+  const result = yield* tagMissing(root);
+  yield* Console.log(formatTagMissing((file) => path.relative(root, file))(result));
 });
 
 const listSimilar = Effect.fn("listSimilar")(function* listSimilar(directory: string) {
@@ -100,6 +113,14 @@ const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDefault(false),
 );
 
+/** @hime5 hime5.cli.tag-missing-flag */
+const tagMissingFlag = Flag.Boolean("tag-missing").pipe(
+  Flag.withDescription(
+    "Insert missing @hime5 tags using deterministic ids without modifying existing tags or resolving duplicates",
+  ),
+  Flag.withDefault(false),
+);
+
 /** @hime5 hime5.cli.compare-files */
 const compareFiles = Argument.String("file").pipe(
   Argument.atLeast(MINIMUM_COMPARE_FILES),
@@ -143,9 +164,16 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
 );
 
 /** @hime5 hime5.cli.command */
-const command = Command.make(TOOL_NAME, { directory }, (input) => check(input.directory)).pipe(
-  Command.withSubcommands([similar, concepts, compare, report]),
-);
+const command = Command.make(
+  TOOL_NAME,
+  { directory, tagMissing: tagMissingFlag },
+  (input): ReturnType<typeof check> | ReturnType<typeof runTagMissing> => {
+    if (input.tagMissing) {
+      return runTagMissing(input.directory);
+    }
+    return check(input.directory);
+  },
+).pipe(Command.withSubcommands([similar, concepts, compare, report]));
 
 /** @internal */
 export const runCli = (): void => {
