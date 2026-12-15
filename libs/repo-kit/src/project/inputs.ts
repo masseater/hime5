@@ -1,4 +1,5 @@
-import { PACKAGE_JSON_FILE } from "@r_masseater/node-repo/kestrion";
+import { findPackageJSON } from "node:module";
+
 import { Array as Arr, Effect, Option, Order, Schema, String as Str, pipe } from "effect";
 
 import { readManifest, workspaceDependencies } from "#/package-dependencies.ts";
@@ -25,21 +26,16 @@ const HIDDEN_PREFIX = ".";
 
 const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-export const nearestManifestDirectory = Effect.fn("nearestManifestDirectory")(
-  function* nearestManifestDirectory(start: string) {
-    const files = yield* RepositoryFiles;
-    let directory = start;
-    let parent = files.dirname(directory);
-    while (
-      parent !== directory &&
-      !(yield* files.exists(files.join(directory, PACKAGE_JSON_FILE)))
-    ) {
-      directory = parent;
-      parent = files.dirname(directory);
-    }
-    return directory;
-  },
-);
+export const manifestDirectoryOf = Effect.fn("manifestDirectoryOf")(function* manifestDirectoryOf(
+  file: string,
+) {
+  const files = yield* RepositoryFiles;
+  const manifest = yield* Effect.fromNullishOr(findPackageJSON(file, file)).pipe(
+    Effect.mapError(() => `no package.json above ${file}`),
+    Effect.orDie,
+  );
+  return files.dirname(manifest);
+});
 
 const dependenciesOf = Effect.fn("dependenciesOf")(function* dependenciesOf(directory: string) {
   const files = yield* RepositoryFiles;

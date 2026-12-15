@@ -124,7 +124,7 @@ export const analysisCache = Effect.fn("analysisCache")(function* analysisCache(
 ) {
   const files = yield* RepositoryFiles;
   const hash = yield* hasher;
-  const fingerprint = yield* implementationFingerprint(import.meta.dirname);
+  const fingerprint = yield* implementationFingerprint(import.meta.filename);
   const salt = yield* hash(
     Arr.join([fingerprint, Str.replaceAll(root, EMPTY)(owners)], FIELD_SEPARATOR),
   );

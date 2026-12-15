@@ -25,15 +25,12 @@ const PACKAGE = {
   "dist/cli.mjs": "",
 };
 
-/** @hime5 repo-kit.test.implementation.slice */
-const SLICE = ["src", "features", "owners", "model"] as const;
-
 const fingerprintedFrom = Effect.fn("fingerprintedFrom")(function* fingerprintedFrom(
-  ...moduleDirectory: readonly string[]
+  moduleFile: string,
 ) {
   const files = yield* RepositoryFiles;
   const root = yield* directoryWith(PACKAGE);
-  const implementation = yield* implementationOf(files.join(root, ...moduleDirectory));
+  const implementation = yield* implementationOf(files.join(root, moduleFile));
   return pipe(
     implementation.files,
     Arr.map(([name]) => name),
@@ -44,7 +41,7 @@ const fingerprintedFrom = Effect.fn("fingerprintedFrom")(function* fingerprinted
 /** @hime5 repo-kit.test.implementation.fingerprints-only-its-slice */
 const fingerprintsOnlyItsSliceAndLowerLayersFromSource = Effect.gen(
   function* fingerprintsOnlyItsSliceAndLowerLayersFromSource() {
-    const names = yield* fingerprintedFrom(...SLICE);
+    const names = yield* fingerprintedFrom(SLICE_FILE);
 
     expect(names).toStrictEqual([
       "src/entities/project/index.ts",
@@ -58,7 +55,7 @@ const fingerprintsOnlyItsSliceAndLowerLayersFromSource = Effect.gen(
 /** @hime5 repo-kit.test.implementation.fingerprints-the-bundle */
 const fingerprintsTheBundleWhenPublished = Effect.gen(
   function* fingerprintsTheBundleWhenPublished() {
-    const names = yield* fingerprintedFrom("dist");
+    const names = yield* fingerprintedFrom("dist/cli.mjs");
 
     expect(names).toStrictEqual(["dist/cli.mjs", "package.json"]);
   },
@@ -69,7 +66,7 @@ const fingerprintAfterEditing = Effect.fn("fingerprintAfterEditing")(
     const files = yield* RepositoryFiles;
     const fixtures = yield* FixtureFiles;
     const root = yield* directoryWith(PACKAGE);
-    const slice = files.join(root, ...SLICE);
+    const slice = files.join(root, SLICE_FILE);
     const before = yield* implementationFingerprint(slice);
     yield* fixtures.writeFile(files.join(root, edited), "export {};\n");
     const after = yield* implementationFingerprint(slice);

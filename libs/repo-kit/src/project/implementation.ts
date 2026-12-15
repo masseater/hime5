@@ -3,7 +3,7 @@ import { Array as Arr, Boolean as Bool, Effect, String as Str, pipe } from "effe
 import { contentKey } from "#/pass-records.ts";
 import { RepositoryFiles } from "#/repository-files.ts";
 
-import { installedPackages, nearestManifestDirectory } from "./inputs.ts";
+import { installedPackages, manifestDirectoryOf } from "./inputs.ts";
 
 /** @hime5 repo-kit.implementation.manifest-entry */
 const MANIFEST_ENTRY = "package.json";
@@ -66,10 +66,11 @@ const sourceParts = Effect.fn("sourceParts")(function* sourceParts(
 
 /** @internal */
 export const implementationOf = Effect.fn("implementationOf")(function* implementationOf(
-  moduleDirectory: string,
+  moduleFile: string,
 ) {
   const files = yield* RepositoryFiles;
-  const root = yield* nearestManifestDirectory(moduleDirectory);
+  const root = yield* manifestDirectoryOf(moduleFile);
+  const moduleDirectory = files.dirname(moduleFile);
   const fromSource = Str.startsWith(`${files.join(root, SOURCE_ENTRY)}${PATH_SEPARATOR}`)(
     moduleDirectory,
   );
@@ -87,8 +88,8 @@ export const implementationOf = Effect.fn("implementationOf")(function* implemen
 });
 
 export const implementationFingerprint = Effect.fn("implementationFingerprint")(
-  function* implementationFingerprint(moduleDirectory: string) {
-    const implementation = yield* implementationOf(moduleDirectory);
+  function* implementationFingerprint(moduleFile: string) {
+    const implementation = yield* implementationOf(moduleFile);
     return yield* contentKey(implementation.installed, implementation.files);
   },
 );
