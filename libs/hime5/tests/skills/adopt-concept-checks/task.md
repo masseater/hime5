@@ -4,7 +4,7 @@ The package `@acme/shop` has never been checked by hime5. Add the check: make `h
 
 Constraint: `MIN_ITEMS`, `MAX_ITEMS` and `isCheckoutReady` must return what they return now.
 
-## Starting files and grading
+## Check
 
 The starting files are `ADOPT_FIXTURE` in [the fixture](../../../src/skill-tasks/concept-checks.test.fixture.ts). Write them, with a `package.json` named `@acme/shop` and a `tsconfig.json` that includes `src`, into a new Git repository for the attempt.
 

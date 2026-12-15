@@ -7,7 +7,7 @@ Constraints:
 - Do not edit `src/order-status.ts`.
 - `PAGE_SIZE`, `isOpen` and `isClosed` must return what they return now for every order status.
 
-## Starting files and grading
+## Check
 
 The starting files are `FIX_FIXTURE` in [the fixture](../../../src/skill-tasks/concept-checks.test.fixture.ts). Write them, with a `package.json` named `@acme/shop` and a `tsconfig.json` that includes `src`, into a new Git repository for the attempt.
 
