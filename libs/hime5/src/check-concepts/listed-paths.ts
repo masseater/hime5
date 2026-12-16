@@ -1,4 +1,4 @@
-import { extensionOf as extensionAt } from "@r_masseater/quinvaro/path";
+import { extensionOf as extensionAt } from "@r_masseater/quinvaro";
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, HashSet, Option, Record as Rec, String as Str, pipe } from "effect";

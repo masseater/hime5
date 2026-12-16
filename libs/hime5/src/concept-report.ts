@@ -1,4 +1,4 @@
-import { endsWithAny } from "@r_masseater/quinvaro/path";
+import { endsWithAny } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
 import { basename } from "pathe";
 

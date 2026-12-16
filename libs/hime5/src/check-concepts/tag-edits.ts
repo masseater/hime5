@@ -1,3 +1,4 @@
+import { lineStartAt } from "@r_masseater/node-repo/text";
 import type { Node, SourceFile } from "@r_masseater/repo-kit/compiler";
 import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 
@@ -31,14 +32,8 @@ const CLOSING_LINE = ` ${BLOCK_CLOSE}`;
 /** @hime5 hime5.check-concepts.tag-edits.text-start */
 const TEXT_START = 0;
 
-const lineStartOf = (text: string, position: number): number =>
-  Option.match(Str.lastIndexOf(LINE_BREAK)(Str.slice(TEXT_START, position)(text)), {
-    onNone: () => TEXT_START,
-    onSome: (index) => index + LINE_BREAK.length,
-  });
-
 const indentAt = (text: string, position: number): string => {
-  const prefix = Str.slice(lineStartOf(text, position), position)(text);
+  const prefix = Str.slice(lineStartAt(text, position), position)(text);
   if (Str.isEmpty(Str.trim(prefix))) {
     return prefix;
   }
@@ -86,7 +81,7 @@ const extendBlock = (
 ): TextEdit => {
   const indent = indentAt(text, start);
   const close = end - BLOCK_CLOSE.length;
-  const closingLineStart = lineStartOf(text, close);
+  const closingLineStart = lineStartAt(text, close);
   const tagLine = lineOf(indent, tagOf(conceptId));
   if (Str.isEmpty(Str.trim(Str.slice(closingLineStart, close)(text)))) {
     return {
