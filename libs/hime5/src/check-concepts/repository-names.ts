@@ -1,7 +1,8 @@
 import { PACKAGE_JSON_FILE } from "@r_masseater/node-repo/kestrion";
 import { decodePackageJson } from "@r_masseater/node-repo/kestrion/npm";
+import { ancestors } from "@r_masseater/quinvaro/path";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { Array as Arr, Effect, HashSet, Option, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
 /** @hime5 hime5.repository-names.repository-names */
 export interface RepositoryNames {
@@ -15,22 +16,13 @@ export interface RepositoryNames {
   readonly dirname: (file: string) => string;
 }
 
-/** @hime5 hime5.repository-names.path-separator */
-const SEPARATOR = "/";
-
 /** @hime5 hime5.repository-names.first-segment */
 const FIRST_SEGMENT = 1;
 
-const prefixesOf = (file: string): readonly string[] => {
-  const segments = pipe(file, Str.split(SEPARATOR));
-  return pipe(
-    Arr.range(FIRST_SEGMENT, segments.length),
-    Arr.map((count) => pipe(Arr.take(segments, count), Arr.join(SEPARATOR))),
-  );
-};
-
 const directoriesOf = (file: string): readonly string[] =>
-  pipe(prefixesOf(file), Arr.dropRight(FIRST_SEGMENT));
+  Arr.dropRight(ancestors(file), FIRST_SEGMENT);
+
+const prefixesOf = (file: string): readonly string[] => [file, ...directoriesOf(file)];
 
 const nameOf = (text: Option.Option<string>): Option.Option<string> =>
   pipe(

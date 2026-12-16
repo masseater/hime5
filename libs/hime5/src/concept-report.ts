@@ -1,3 +1,4 @@
+import { endsWithAny } from "@r_masseater/quinvaro/path";
 import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
 import { basename } from "pathe";
 
@@ -120,14 +121,8 @@ export const isTestFilePath = (filePath: string): boolean => {
   const name = basename(filePath);
   return (
     Str.includes(TEST_MARKER)(name) &&
-    !pipe(
-      DECLARATION_SUFFIXES,
-      Arr.some((suffix) => Str.endsWith(suffix)(name)),
-    ) &&
-    pipe(
-      TEST_EXTENSIONS,
-      Arr.some((extension) => Str.endsWith(extension)(name)),
-    )
+    !endsWithAny(DECLARATION_SUFFIXES)(name) &&
+    endsWithAny(TEST_EXTENSIONS)(name)
   );
 };
 

@@ -57,6 +57,7 @@
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@r_masseater/quinvaro": "workspace:*",
     "@r_masseater/repo-kit": "workspace:*",
     "@r_masseater/workers-otel": "workspace:>=0.1.0",
     "@types/node": "catalog:",
