@@ -17,7 +17,7 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `hime5
 Install the package with the peer dependencies that the `hime5` command loads at run time, in the ranges its `package.json` declares:
 
 ```sh
-pnpm add -D @r_masseater/hime5 "effect@^4.1.0" "@effect/platform-node@^4.1.0" "@effect/platform-node-shared@^4.1.0" "@effect/sql-sqlite-node@^4.1.0" "tsrs@>=7.1.0-beta.tsrs7"
+pnpm add -D @r_masseater/hime5 "effect@^4.1.0" "@effect/platform-node-shared@^4.1.0" "@effect/sql-sqlite-node@^4.1.0" "tsrs@>=7.1.0-beta.tsrs7"
 ```
 
 It runs on Node.js 26.13.1 or later.
