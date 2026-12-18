@@ -6,7 +6,7 @@ import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
 import { hasStringValue } from "./duplicates.ts";
 import type { UnownedSite } from "./duplicates.ts";
-import { describeHolders } from "./owner-lookup.ts";
+import { ACROSS_PACKAGES, describeHolders } from "./owner-lookup.ts";
 import type { Owner } from "./owners.ts";
 
 /** @hime5 hime5.overlaps.site-place */
@@ -82,7 +82,7 @@ const extensionProblemOf = (
   return problemAtPosition("owner-extension")(
     site.file,
     site,
-    `This set adds ${formatValues(added)} to ${describeHolders(extended)}. Derive from the owner or extend the owner instead of restating its values.`,
+    `This set adds ${formatValues(added)} to ${describeHolders(extended)}. Derive from the owner or extend the owner instead of restating its values. ${ACROSS_PACKAGES}`,
   );
 };
 
@@ -98,7 +98,7 @@ const overlapProblemOf =
         problemAtPosition("owner-value-set")(
           site.file,
           site,
-          `The values ${formatValues(values)} are owned by ${describeHolders(subsetOrEqual)}. Derive this set from the owner instead of restating it.`,
+          `The values ${formatValues(values)} are owned by ${describeHolders(subsetOrEqual)}. Derive this set from the owner instead of restating it. ${ACROSS_PACKAGES}`,
         ),
       );
     }

@@ -72,6 +72,8 @@ export const ALL_STATUSES = Object.values(ORDER_STATUS);
 
 Literals inside `Exclude<...>` and `Extract<...>` are type arguments and are not reported. With an array owner, `[...ORDER_STATUSES]` and `Schema.Literals(ORDER_STATUSES)` derive from it; with a `Schema.Literals` owner, `Schema.Literals([...OrderStatus.literals])`. When two untagged sets are equal (`duplicate-value-set`), tag one of them as the owner and derive the other from it.
 
+hime5 compares sets across the whole repository, so a finding can name a place in a package that the current one does not depend on. Do not add a dependency between such packages only to reach the owner: move the owner into a package that all of them depend on, creating a shared package when none exists, and derive the set from it in each place.
+
 ### Write an owner's value through its binding
 
 `owned-literal` means a literal such as `"paid"` stands where the expected type comes from an owner: a comparison, a `switch` case, `satisfies`, a declared return type, a call argument or the initializer of an annotated constant. Name the value through the owner:

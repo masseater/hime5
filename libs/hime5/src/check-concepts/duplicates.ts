@@ -5,6 +5,7 @@ import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Order, Record as Rec, pipe } from "effect";
 
 import { OWNER_TAG } from "./concept-tags.ts";
+import { ACROSS_PACKAGES } from "./owner-lookup.ts";
 import type { ValueSite } from "./sites.ts";
 
 /** @hime5 hime5.duplicates.unowned-site */
@@ -84,7 +85,7 @@ export const duplicateProblems =
                 line: site.line,
                 column: site.column,
                 rule: "duplicate-value-set",
-                message: `The values ${formatValues(site.values)} are also declared at ${others}. Register one owner with /** @${OWNER_TAG} <concept> */ and derive the others from it.`,
+                message: `The values ${formatValues(site.values)} are also declared at ${others}. Register one owner with /** @${OWNER_TAG} <concept> */ and derive the others from it. ${ACROSS_PACKAGES}`,
               },
             ];
           }),

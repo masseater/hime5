@@ -10,7 +10,12 @@ import { librarySettled } from "./library-sites.ts";
 import type { LibraryContext } from "./library-sites.ts";
 import { NOTHING_SETTLED } from "./overlaps.ts";
 import type { Comparison, Settled, SiteOutcome } from "./overlaps.ts";
-import { describeHolders, ownersBehind, taggedTypeHoldersOf } from "./owner-lookup.ts";
+import {
+  ACROSS_PACKAGES,
+  describeHolders,
+  ownersBehind,
+  taggedTypeHoldersOf,
+} from "./owner-lookup.ts";
 import type { HolderSummary, OwnerLookupContext } from "./owner-lookup.ts";
 import type { Owner } from "./owners.ts";
 import type { ValueSite } from "./sites.ts";
@@ -83,7 +88,7 @@ const restatedLiteralProblems = (
   if (Arr.isReadonlyArrayEmpty(restated)) {
     return [];
   }
-  const message = `The values ${formatValues(restated)} are owned by ${describeHolders(owners)}. Derive them from the owner instead of restating them as literals.`;
+  const message = `The values ${formatValues(restated)} are owned by ${describeHolders(owners)}. Derive them from the owner instead of restating them as literals. ${ACROSS_PACKAGES}`;
   return [problemAt({ rule: "owner-value-set", message })(site.node)];
 };
 
@@ -120,7 +125,7 @@ const derivedOutcome =
       return comparedWithOwners(site, { values: added, excludedKeys }, NOTHING_SETTLED);
     }
     if (Arr.isReadonlyArrayNonEmpty(holders) && Arr.isReadonlyArrayNonEmpty(added)) {
-      const message = `This set adds ${formatValues(added)} to ${describeHolders(holders)}. Add the values to the owner, or register the wider set as its own concept.`;
+      const message = `This set adds ${formatValues(added)} to ${describeHolders(holders)}. Add the values to the owner, or register the wider set as its own concept. ${ACROSS_PACKAGES}`;
       return problemsOnly([problemAt({ rule: "owner-extension", message })(site.node)]);
     }
     return problemsOnly(restatedLiteralProblems(site, owners, holders));

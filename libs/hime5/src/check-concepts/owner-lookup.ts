@@ -44,6 +44,10 @@ export interface HolderSummary {
 /** @hime5 hime5.owner-lookup.owner-search-depth */
 const OWNER_SEARCH_DEPTH = 4;
 
+/** @hime5 hime5.owner-lookup.across-packages */
+export const ACROSS_PACKAGES =
+  "If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.";
+
 const directOwners =
   (context: OwnerLookupContext) =>
   (symbol: TypeSymbol): readonly Owner[] =>
