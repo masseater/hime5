@@ -1,7 +1,6 @@
 export { declarationKey, describeLibraryType, isObjectType, locationOf } from "./library.ts";
 export type { DeclarationLocation, LibraryShape, LibraryVocabulary } from "./library.ts";
-export { installedPackages, projectInputs, workspaceClosure } from "./inputs.ts";
-export type { ProjectInputs } from "./inputs.ts";
+export { installedPackages, workspaceClosure } from "./inputs.ts";
 export { implementationFingerprint } from "./implementation.ts";
 export {
   listConfigFiles,

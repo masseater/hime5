@@ -3,9 +3,9 @@ import { Array as Arr, pipe } from "effect";
 
 import { declaredNameProblem } from "./declared-names.ts";
 import type { UnownedSite } from "./duplicates.ts";
+import type { FileFacts } from "./free-literals.ts";
 import { listedPathProblem } from "./listed-paths.ts";
 import { nameListOf } from "./name-lists.ts";
-import type { FileLiterals } from "./name-lists.ts";
 import type { RepositoryNames } from "./repository-names.ts";
 import { subsetListProblem } from "./subset-lists.ts";
 
@@ -13,7 +13,7 @@ export const handWrittenNameProblems =
   ({
     repository,
     literals,
-  }: Readonly<{ repository: RepositoryNames; literals: readonly FileLiterals[] }>) =>
+  }: Readonly<{ repository: RepositoryNames; literals: readonly FileFacts[] }>) =>
   (sites: readonly UnownedSite[]): readonly Problem[] => {
     const lists = pipe(
       sites,

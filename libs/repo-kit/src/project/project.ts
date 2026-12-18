@@ -245,8 +245,7 @@ export const openWorkspace = Effect.fn("openWorkspace")(function* openWorkspace(
   const compiler = yield* typeScriptCompiler;
   const generated = yield* files.generatedFiles(root);
   const workspace: Workspace = { compiler, root, generated };
-  const configPaths = yield* listConfigFiles(root);
-  return { workspace, configPaths };
+  return workspace;
 });
 
 export const withProject =

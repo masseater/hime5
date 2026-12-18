@@ -2,6 +2,8 @@ import { endsWithAny } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
 import { basename } from "pathe";
 
+import { DECLARATION_SUFFIXES } from "#/declaration-files.ts";
+
 /** @hime5 hime5.concept-report.concept-kind */
 export const ConceptKindSchema = Schema.Enum({
   const: "const",
@@ -107,9 +109,6 @@ export type ConceptsReport = typeof ConceptsReportSchema.Type;
 
 /** @hime5 hime5.concept-report.concepts-report-json */
 export const ConceptsReportJson = Schema.fromJsonString(ConceptsReportSchema);
-
-/** @hime5 hime5.concept-report.declaration-suffixes */
-export const DECLARATION_SUFFIXES = [".d.ts", ".d.mts", ".d.cts"] as const;
 
 /** @hime5 hime5.concept-report.test-marker */
 const TEST_MARKER = ".test.";

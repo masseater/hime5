@@ -18,7 +18,7 @@ import { finiteOrObjectValuesOf } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import { DECLARATION_SUFFIXES } from "#/concept-report.ts";
+import { DECLARATION_SUFFIXES } from "#/declaration-files.ts";
 
 import {
   annotationsOf,
@@ -156,46 +156,69 @@ const candidatePathsOf = (
   return pipe(project.program.getSourceFileNames(), Arr.filter(predicate));
 };
 
+const isTaggedExternalFile =
+  (project: Project) =>
+  (sourceFile: SourceFile): boolean =>
+    sourceFile.isDeclarationFile &&
+    isExternalDeclaration(project.program)(sourceFile) &&
+    Str.includes(`@${OWNER_TAG}`)(sourceFile.text);
+
 const externalTaggedFilesOf = (
   project: Project,
   taggedFiles?: ReadonlySet<string>,
-): readonly SourceFile[] => {
-  const tag = `@${OWNER_TAG}`;
-  return pipe(
+): readonly SourceFile[] =>
+  pipe(
     candidatePathsOf(project, taggedFiles),
     Arr.flatMap((fileName) =>
       Option.toArray(Option.fromUndefinedOr(project.program.getSourceFile(fileName))),
     ),
-    Arr.filter(
-      (sourceFile) =>
-        sourceFile.isDeclarationFile &&
-        isExternalDeclaration(project.program)(sourceFile) &&
-        Str.includes(tag)(sourceFile.text),
-    ),
+    Arr.filter(isTaggedExternalFile(project)),
   );
-};
+
+const upstreamScanOf =
+  (project: Project) =>
+  (sourceFile: SourceFile): UpstreamScan => {
+    const results = pipe(
+      annotatedIn(sourceFile),
+      Arr.map((annotated) => upstreamOwnerOf(project)(annotated)),
+    );
+    return {
+      concepts: pipe(
+        results,
+        Arr.flatMap((result) => result.concepts),
+      ),
+      owners: pipe(
+        results,
+        Arr.flatMap((result) => result.owners),
+      ),
+    };
+  };
 
 export const upstreamOwnersIn = (
   project: Project,
   taggedFiles?: ReadonlySet<string>,
 ): UpstreamScan => {
-  const results = pipe(
-    externalTaggedFilesOf(project, taggedFiles),
-    Arr.flatMap((sourceFile) =>
-      pipe(
-        annotatedIn(sourceFile),
-        Arr.map((annotated) => upstreamOwnerOf(project)(annotated)),
-      ),
-    ),
-  );
+  const scans = pipe(externalTaggedFilesOf(project, taggedFiles), Arr.map(upstreamScanOf(project)));
   return {
     concepts: pipe(
-      results,
-      Arr.flatMap((result) => result.concepts),
+      scans,
+      Arr.flatMap((scan) => scan.concepts),
     ),
     owners: pipe(
-      results,
-      Arr.flatMap((result) => result.owners),
+      scans,
+      Arr.flatMap((scan) => scan.owners),
     ),
   };
 };
+
+export const upstreamOwnersOfFile =
+  (project: Project) =>
+  (sourceFile: SourceFile): readonly UpstreamOwner[] => {
+    if (
+      !isExternalDeclarationPath(sourceFile.fileName) ||
+      !isTaggedExternalFile(project)(sourceFile)
+    ) {
+      return [];
+    }
+    return upstreamScanOf(project)(sourceFile).owners;
+  };

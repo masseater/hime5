@@ -14,7 +14,8 @@ import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
 import type { Annotated, ConceptTargetNode } from "./concept-tags.ts";
-import { distinctProjectScanIn, unusedDistinctProblems } from "./distinct-candidates.ts";
+import { derivationSourcesOf } from "./derivation.ts";
+import { unusedDistinctProblems } from "./distinct-candidates.ts";
 import type { RawDistinctCandidate, ValueHolder } from "./distinct-candidates.ts";
 import {
   ANNOTATABLE_KINDS,
@@ -22,7 +23,6 @@ import {
   isDerivedConceptTarget,
   validDistinctReasonOf,
 } from "./distinct-tags.ts";
-import { upstreamOwnersIn } from "./upstream-owners.ts";
 
 /** @hime5 hime5.owners.concept */
 export interface Concept {
@@ -40,6 +40,7 @@ export interface Concept {
 export interface Owner extends Concept {
   readonly values: readonly Value[];
   readonly distinctReason?: string;
+  readonly derivedFrom?: readonly string[];
 }
 
 /** @hime5 hime5.owners.owner-scan */
@@ -67,7 +68,7 @@ const annotationProblem = (message: string): ((node: Node) => Problem) =>
   problemAt({ rule: "owner-annotation", message });
 
 /** @hime5 hime5.owners.nothing-scanned */
-const NOTHING_SCANNED: OwnerScan = {
+export const NOTHING_SCANNED: OwnerScan = {
   concepts: [],
   owners: [],
   distinctCandidates: [],
@@ -108,6 +109,13 @@ const withDistinctReason = (owner: Owner, reason: Option.Option<string>): Owner 
     onSome: (distinctReason) => ({ ...owner, distinctReason }),
   });
 
+const withDerivedFrom = (owner: Owner, derivedFrom: readonly string[]): Owner => {
+  if (Arr.isReadonlyArrayEmpty(derivedFrom)) {
+    return owner;
+  }
+  return { ...owner, derivedFrom };
+};
+
 const ownerOf =
   (project: Project) =>
   (annotated: Annotated): OwnerScan => {
@@ -138,7 +146,12 @@ const ownerOf =
           concepts: [concept],
           owners: Option.match(constOwnerValuesOf(project.checker, project.program)(node), {
             onNone: () => [],
-            onSome: (values) => [withDistinctReason({ ...concept, values }, reason)],
+            onSome: (values) => [
+              withDerivedFrom(
+                withDistinctReason({ ...concept, values }, reason),
+                derivationSourcesOf(project.checker)(node),
+              ),
+            ],
           }),
         };
       },
@@ -188,7 +201,7 @@ const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] =>
     }),
   );
 
-const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
+export const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
   concepts: pipe(
     results,
     Arr.flatMap((result) => result.concepts),
@@ -211,18 +224,22 @@ const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
   ),
 });
 
-export const ownersIn = (project: Project, taggedFiles?: ReadonlySet<string>): OwnerScan => {
-  const upstream = upstreamOwnersIn(project, taggedFiles);
-  const local = pipe(
-    project.sourceFiles,
-    Arr.flatMap((sourceFile) => pipe(annotatedIn(sourceFile), Arr.map(ownerOf(project)))),
-  );
-  return mergeScans([
-    { ...NOTHING_SCANNED, concepts: upstream.concepts, owners: upstream.owners },
-    ...local,
-    { ...NOTHING_SCANNED, ...distinctProjectScanIn(project) },
-  ]);
-};
+export const ownerScansIn =
+  (project: Project) =>
+  (sourceFile: SourceFile): readonly OwnerScan[] =>
+    pipe(annotatedIn(sourceFile), Arr.map(ownerOf(project)));
+
+export const localOwnersIn =
+  (project: Project) =>
+  (sourceFile: SourceFile): readonly Owner[] => {
+    if (!hasOwnerTag(sourceFile.text)) {
+      return [];
+    }
+    return pipe(
+      ownerScansIn(project)(sourceFile),
+      Arr.flatMap((scan) => scan.owners),
+    );
+  };
 
 const sameKey = <Item extends { readonly key: string }>(left: Item, right: Item): boolean =>
   left.key === right.key;

@@ -2,9 +2,9 @@ import type { Problem } from "@r_masseater/repo-kit/problem";
 import { formatValues, isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
-import type { PackageScope } from "./duplicates.ts";
+import type { FileFacts } from "./free-literals.ts";
 import { problemOf } from "./name-lists.ts";
-import type { FileLiterals, NameList } from "./name-lists.ts";
+import type { NameList } from "./name-lists.ts";
 
 /** @hime5 hime5.subset-lists.subset-share */
 const SUBSET_SHARE = 2;
@@ -12,10 +12,7 @@ const SUBSET_SHARE = 2;
 /** @hime5 hime5.subset-lists.import-index */
 type ImportIndex = Readonly<Record<string, readonly string[]>>;
 
-const canImport = (importer: PackageScope, imported: PackageScope): boolean =>
-  importer.name === imported.name || importer.dependencies.includes(imported.name);
-
-const importIndexOf = (files: readonly FileLiterals[]): ImportIndex =>
+const importIndexOf = (files: readonly FileFacts[]): ImportIndex =>
   pipe(
     files,
     Arr.map((entry) => [entry.file, entry.imports] as const),
@@ -36,7 +33,6 @@ const isPartOf =
   (index: ImportIndex, list: NameList) =>
   (other: NameList): boolean =>
     other !== list &&
-    canImport(list.site.scope, other.site.scope) &&
     connected(index)(list.site.file, other.site.file) &&
     isSubsetOf(list.names, other.names) &&
     list.names.length * SUBSET_SHARE >= other.names.length &&
@@ -48,7 +44,7 @@ export const subsetListProblem = ({
   relative,
 }: Readonly<{
   lists: readonly NameList[];
-  literals: readonly FileLiterals[];
+  literals: readonly FileFacts[];
   relative: (file: string) => string;
 }>): ((list: NameList) => Option.Option<Problem>) => {
   const index = importIndexOf(literals);

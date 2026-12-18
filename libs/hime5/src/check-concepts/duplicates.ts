@@ -2,45 +2,50 @@ import type { Problem } from "@r_masseater/repo-kit/problem";
 import { columnOf, lineOf } from "@r_masseater/repo-kit/syntax";
 import { formatValues, valueKey } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Order, Record as Rec, pipe } from "effect";
+import { Array as Arr, Option, Order, Record as Rec, pipe } from "effect";
 
 import { OWNER_TAG } from "./concept-tags.ts";
 import type { ValueSite } from "./sites.ts";
 
-/** @hime5 hime5.duplicates.package-scope */
-export interface PackageScope {
-  readonly name: string;
-  readonly dependencies: readonly string[];
-}
-
 /** @hime5 hime5.duplicates.unowned-site */
 export interface UnownedSite {
-  readonly scope: PackageScope;
   readonly file: string;
   readonly start: number;
   readonly line: number;
   readonly column: number;
+  readonly conceptId: Option.Option<string>;
   readonly values: readonly Value[];
 }
 
 /** @hime5 hime5.duplicates.duplicate-threshold */
 const DUPLICATE_THRESHOLD = 1;
 
-export const unownedSiteOf =
-  (scope: PackageScope) =>
-  (site: ValueSite): UnownedSite => ({
-    scope,
-    file: site.node.getSourceFile().fileName,
-    start: site.node.getStart(),
-    line: lineOf(site.node),
-    column: columnOf(site.node),
-    values: site.values,
-  });
+export const unownedSiteOf = (site: ValueSite): UnownedSite => ({
+  file: site.node.getSourceFile().fileName,
+  start: site.node.getStart(),
+  line: lineOf(site.node),
+  column: columnOf(site.node),
+  conceptId: site.conceptId,
+  values: site.values,
+});
 
-const canDerive = (left: UnownedSite, right: UnownedSite): boolean =>
-  left.scope.name === right.scope.name ||
-  left.scope.dependencies.includes(right.scope.name) ||
-  right.scope.dependencies.includes(left.scope.name);
+export const hasStringValue = (values: readonly Value[]): boolean =>
+  pipe(
+    values,
+    Arr.some((value) => typeof value === "string"),
+  );
+
+const namesAnotherConcept =
+  (site: UnownedSite) =>
+  (other: UnownedSite): boolean =>
+    Option.isSome(site.conceptId) &&
+    Option.isSome(other.conceptId) &&
+    site.conceptId.value !== other.conceptId.value;
+
+const isRelated =
+  (site: UnownedSite) =>
+  (other: UnownedSite): boolean =>
+    other !== site && (hasStringValue(site.values) || !namesAnotherConcept(site)(other));
 
 const siteKey = (site: UnownedSite): string => `${site.file}#${String(site.start)}`;
 
@@ -64,10 +69,7 @@ export const duplicateProblems =
         pipe(
           group,
           Arr.flatMap((site): readonly Problem[] => {
-            const related = pipe(
-              group,
-              Arr.filter((other) => other !== site && canDerive(site, other)),
-            );
+            const related = pipe(group, Arr.filter(isRelated(site)));
             if (!Arr.isReadonlyArrayNonEmpty(related)) {
               return [];
             }

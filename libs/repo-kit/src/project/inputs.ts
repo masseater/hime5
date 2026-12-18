@@ -1,19 +1,9 @@
 import { findPackageJSON } from "node:module";
 
-import { Array as Arr, Effect, Option, Order, Schema, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
 
 import { readManifest, workspaceDependencies } from "#/package-dependencies.ts";
 import { NODE_MODULES, RepositoryFiles } from "#/repository-files.ts";
-
-import { packageDirectoryOf, parseConfig } from "./project.ts";
-import type { Workspace } from "./project.ts";
-
-/** @hime5 repo-kit.project-inputs.project-inputs */
-export interface ProjectInputs {
-  readonly options: string;
-  readonly files: readonly string[];
-  readonly dependencies: readonly string[];
-}
 
 /** @hime5 repo-kit.project-inputs.separator */
 const SEPARATOR = "/";
@@ -23,8 +13,6 @@ const SCOPE_PREFIX = "@";
 
 /** @hime5 repo-kit.project-inputs.hidden-prefix */
 const HIDDEN_PREFIX = ".";
-
-const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 export const manifestDirectoryOf = Effect.fn("manifestDirectoryOf")(function* manifestDirectoryOf(
   file: string,
@@ -70,25 +58,6 @@ export const workspaceClosure = Effect.fn("workspaceClosure")(function* workspac
   return [...seen];
 });
 
-const isUnder =
-  (prefixes: readonly string[]) =>
-  (file: string): boolean =>
-    pipe(
-      prefixes,
-      Arr.some((prefix) => Str.startsWith(prefix)(file)),
-    );
-
-const closureOf = Effect.fn("closureOf")(function* closureOf(root: string, configPath: string) {
-  const files = yield* RepositoryFiles;
-  const directory = yield* packageDirectoryOf(root)(files.dirname(configPath));
-  const directories = yield* workspaceClosure(directory);
-  const prefixes = pipe(
-    directories,
-    Arr.map((found) => `${files.relative(root, found)}${SEPARATOR}`),
-  );
-  return { directories, prefixes };
-});
-
 const scopedNames =
   (modules: string) =>
   (name: string): Effect.Effect<readonly string[], never, RepositoryFiles> =>
@@ -131,47 +100,3 @@ export const installedPackages = Effect.fn("installedPackages")(function* instal
     { concurrency: 1 },
   );
 });
-
-const dependencyVersions = Effect.fn("dependencyVersions")(function* dependencyVersions(
-  root: string,
-  directories: readonly string[],
-) {
-  const installed = yield* Effect.forEach(
-    Arr.dedupe([root, ...directories]),
-    (directory) => installedPackages(root, directory),
-    { concurrency: 1 },
-  );
-  return Arr.sort(Arr.dedupe(Arr.flatten(installed)), Order.String);
-});
-
-/** @hime5 repo-kit.project-inputs.input-scope */
-export interface InputScope {
-  readonly workspace: Workspace;
-  readonly listed: readonly string[];
-}
-
-export const projectInputs =
-  ({ workspace: { compiler, root }, listed }: InputScope) =>
-  (configPath: string): Effect.Effect<Option.Option<ProjectInputs>, never, RepositoryFiles> =>
-    Effect.gen(function* collectInputs() {
-      const files = yield* RepositoryFiles;
-      const parsed = parseConfig(compiler.api)(configPath);
-      if (Option.isNone(parsed)) {
-        return Option.none();
-      }
-      const closure = yield* closureOf(root, configPath);
-      const dependencies = yield* dependencyVersions(root, closure.directories);
-      const options = yield* encodeOptions(parsed.value.options).pipe(
-        Effect.orElseSucceed(() => ""),
-      );
-      const sources = pipe(
-        parsed.value.fileNames,
-        Arr.map((fileName) => files.relative(root, fileName)),
-      );
-      const shared = pipe(listed, Arr.filter(isUnder(closure.prefixes)));
-      return Option.some({
-        options,
-        files: Arr.sort(Arr.dedupe([...sources, ...shared]), Order.String),
-        dependencies,
-      });
-    });

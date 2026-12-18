@@ -1,6 +1,11 @@
 import { isVariableDeclaration, isVariableDeclarationList } from "@r_masseater/repo-kit/compiler";
 import type { SourceFile } from "@r_masseater/repo-kit/compiler";
-import { openWorkspace, packageDirectoryOf, withProject } from "@r_masseater/repo-kit/project";
+import {
+  listConfigFiles,
+  openWorkspace,
+  packageDirectoryOf,
+  withProject,
+} from "@r_masseater/repo-kit/project";
 import type { Project, Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { lineOf } from "@r_masseater/repo-kit/syntax";
@@ -212,7 +217,8 @@ const writeTagged = (tagged: readonly Candidate[]): Effect.Effect<void, never, R
   });
 
 export const tagMissing = Effect.fn("tagMissing")(function* tagMissing(root: string) {
-  const { workspace, configPaths } = yield* openWorkspace(root);
+  const workspace = yield* openWorkspace(root);
+  const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
   const taken: ReadonlySet<string> = new Set(
     pipe(

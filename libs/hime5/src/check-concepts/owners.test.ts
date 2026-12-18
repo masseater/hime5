@@ -320,9 +320,9 @@ const ignoresFilesMarkedAsGenerated = Effect.gen(function* ignoresFilesMarkedAsG
 const PACKAGE_TSCONFIG =
   '{"compilerOptions":{"strict":true,"module":"nodenext","moduleResolution":"nodenext","noEmit":true,"skipLibCheck":true},"include":["src"]}';
 
-/** @hime5 hime5.test.owners.reports-duplicates-only-between-dependent-packages */
-const reportsDuplicatesOnlyBetweenPackagesTha = Effect.gen(
-  function* reportsDuplicatesOnlyBetweenPackagesTha() {
+/** @hime5 hime5.test.owners.reports-duplicates-across-unrelated-packages */
+const reportsDuplicatesAcrossUnrelatedPackages = Effect.gen(
+  function* reportsDuplicatesAcrossUnrelatedPackages() {
     const findings = yield* findingsIn({
       "one/package.json": '{"name":"one","dependencies":{"shared":"workspace:*"}}',
       "one/tsconfig.json": PACKAGE_TSCONFIG,
@@ -338,9 +338,94 @@ const reportsDuplicatesOnlyBetweenPackagesTha = Effect.gen(
     expect(findings).toStrictEqual([
       "one/src/a.ts:1 duplicate-value-set",
       "shared/src/b.ts:1 duplicate-value-set",
+      "two/src/c.ts:1 duplicate-value-set",
     ]);
   },
 );
+
+/** @hime5 hime5.test.owners.lets-tagged-numeric-sets-coincide */
+const letsTaggedNumericSetsCoincide = Effect.gen(function* letsTaggedNumericSetsCoincide() {
+  const findings = yield* findingsIn({
+    "one/package.json": '{"name":"one"}',
+    "one/tsconfig.json": PACKAGE_TSCONFIG,
+    "one/src/a.ts": pipe(
+      [
+        "/** @hime5 one.a.rank */",
+        "export type Rank = 0 | 1 | 2;",
+        "export type Level = 3 | 4 | 5;",
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+    "two/package.json": '{"name":"two"}',
+    "two/tsconfig.json": PACKAGE_TSCONFIG,
+    "two/src/b.ts": pipe(
+      [
+        "/** @hime5 two.b.state */",
+        "export type State = 2 | 1 | 0;",
+        "export type Depth = 5 | 4 | 3;",
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+  });
+
+  expect(findings).toStrictEqual([
+    "one/src/a.ts:3 duplicate-value-set",
+    "two/src/b.ts:3 duplicate-value-set",
+  ]);
+});
+
+/** @hime5 hime5.test.owners.leaves-selected-keys-out */
+const leavesSelectedKeysOut = Effect.gen(function* leavesSelectedKeysOut() {
+  const findings = yield* findingsIn({
+    "one/package.json": '{"name":"one"}',
+    "one/tsconfig.json": PACKAGE_TSCONFIG,
+    "one/src/a.ts": pipe(
+      [
+        "/** @hime5 one.a.lit-by-distance */",
+        "export const LIT = { far: 0.2, near: 0.8 } as const;",
+        'export type Tone = (typeof LIT)["far" | "near"];',
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+    "two/package.json": '{"name":"two"}',
+    "two/tsconfig.json": PACKAGE_TSCONFIG,
+    "two/src/b.ts": 'export type Ring = "near" | "far";\n',
+  });
+
+  expect(findings).toStrictEqual([]);
+});
+
+/** @hime5 hime5.test.owners.lets-an-owner-widen-another */
+const letsAnOwnerWidenAnother = Effect.gen(function* letsAnOwnerWidenAnother() {
+  const findings = yield* findingsIn({
+    "base/package.json": '{"name":"base"}',
+    "base/tsconfig.json": PACKAGE_TSCONFIG,
+    "base/src/platform.ts": pipe(
+      [
+        "/** @hime5 base.platform.platform-by-name */",
+        'export const PLATFORM = { nico: "nico", youtube: "youtube" } as const;',
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+    "app/package.json": '{"name":"app"}',
+    "app/tsconfig.json": PACKAGE_TSCONFIG,
+    "app/src/sort.ts": pipe(
+      [
+        'import { PLATFORM } from "../../base/src/platform.js";',
+        "/** @hime5 app.sort.sort-by-name */",
+        'export const SORT = { ...PLATFORM, nicoLead: "nico-lead" } as const;',
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+  });
+
+  expect(findings).toStrictEqual([]);
+});
 
 /** @hime5 hime5.test.owners.leaves-test-constants-out-of-owners */
 const leavesTestConstantsOutOfOwners = Effect.gen(function* leavesTestConstantsOutOfOwners() {
@@ -380,6 +465,19 @@ layer(fixtureLayer)("repository owners", (it) => {
     () => requiresAConceptOnEveryModuleValue,
   );
 
+  it.effect("accepts arrays built from named values", () => acceptsArraysBuiltFromNamedValues);
+
+  it.effect("ignores files marked as generated", () => ignoresFilesMarkedAsGenerated);
+
+  it.effect("leaves keys that a type selects out of the value sets", () => leavesSelectedKeysOut);
+
+  it.effect(
+    "lets an owner that widens another keep the values it takes from it",
+    () => letsAnOwnerWidenAnother,
+  );
+});
+
+layer(fixtureLayer)("duplicate sets", (it) => {
   it.effect(
     "judges duplicates by concept id and lets two concepts share values",
     () => judgesDuplicatesByConceptAlone,
@@ -390,13 +488,14 @@ layer(fixtureLayer)("repository owners", (it) => {
     () => reportsTheSameUnregisteredSetDeclaredTwi,
   );
 
-  it.effect("accepts arrays built from named values", () => acceptsArraysBuiltFromNamedValues);
-
-  it.effect("ignores files marked as generated", () => ignoresFilesMarkedAsGenerated);
+  it.effect(
+    "reports duplicates between packages that do not depend on each other",
+    () => reportsDuplicatesAcrossUnrelatedPackages,
+  );
 
   it.effect(
-    "reports duplicates only between packages that can derive from each other",
-    () => reportsDuplicatesOnlyBetweenPackagesTha,
+    "lets numeric sets of two different concepts hold the same values",
+    () => letsTaggedNumericSetsCoincide,
   );
 });
 

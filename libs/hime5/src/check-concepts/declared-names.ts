@@ -4,9 +4,9 @@ import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
 
-import type { PackageScope } from "./duplicates.ts";
+import type { FileFacts } from "./free-literals.ts";
 import { MINIMUM_NAMES, mostNamesOf, problemOf } from "./name-lists.ts";
-import type { FileLiterals, NameList } from "./name-lists.ts";
+import type { NameList } from "./name-lists.ts";
 
 /** @hime5 hime5.declared-names.most-defining-files */
 const MOST_DEFINING_FILES = 2;
@@ -17,37 +17,26 @@ const SINGLE_NAME = 1;
 /** @hime5 hime5.declared-names.shown-files */
 const SHOWN_FILES = 3;
 
-/** @hime5 hime5.declared-names.defined */
-interface Defined {
-  readonly scope: PackageScope;
-  readonly file: string;
-}
-
 /** @hime5 hime5.declared-names.defined-index */
-type DefinedIndex = Readonly<Record<string, readonly Defined[]>>;
+type DefinedIndex = Readonly<Record<string, readonly string[]>>;
 
 /** @hime5 hime5.declared-names.name-files */
 type NameFiles = readonly [string, readonly string[]];
 
-const canDerive = (left: PackageScope, right: PackageScope): boolean =>
-  left.name === right.name ||
-  left.dependencies.includes(right.name) ||
-  right.dependencies.includes(left.name);
-
-const definitionsOf = (entry: FileLiterals): readonly (readonly [string, Defined])[] =>
+const definitionsOf = (entry: FileFacts): readonly (readonly [string, string])[] =>
   pipe(
     entry.values,
-    Arr.map((value) => [value, { scope: entry.scope, file: entry.file }] as const),
+    Arr.map((value) => [value, entry.file] as const),
   );
 
-const uniqueFiles = (pairs: readonly (readonly [string, Defined])[]): readonly Defined[] =>
+const uniqueFiles = (pairs: readonly (readonly [string, string])[]): readonly string[] =>
   pipe(
     pairs,
-    Arr.map(([, defined]) => defined),
-    Arr.dedupeWith((left, right) => left.file === right.file),
+    Arr.map(([, file]) => file),
+    Arr.dedupe,
   );
 
-const definedIndexOf = (files: readonly FileLiterals[]): DefinedIndex =>
+const definedIndexOf = (files: readonly FileFacts[]): DefinedIndex =>
   pipe(
     files,
     Arr.filter((entry) => !isTestFilePath(entry.file)),
@@ -76,11 +65,8 @@ const filesDefining =
   (name: string): NameFiles => {
     const files = pipe(
       Rec.get(index, name),
-      Option.getOrElse((): readonly Defined[] => []),
-      Arr.filter(
-        (defined) => defined.file !== list.site.file && canDerive(list.site.scope, defined.scope),
-      ),
-      Arr.map((defined) => defined.file),
+      Option.getOrElse((): readonly string[] => []),
+      Arr.filter((file) => file !== list.site.file),
     );
     return [name, files];
   };
@@ -101,7 +87,7 @@ export const declaredNameProblem = ({
   literals,
   relative,
 }: Readonly<{
-  literals: readonly FileLiterals[];
+  literals: readonly FileFacts[];
   relative: (file: string) => string;
 }>): ((list: NameList) => Option.Option<Problem>) => {
   const index = definedIndexOf(literals);

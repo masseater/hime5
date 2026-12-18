@@ -4,8 +4,7 @@ import { Array as Arr, Option, Predicate, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
 
-import type { PackageScope, UnownedSite } from "./duplicates.ts";
-import type { FileFacts } from "./free-literals.ts";
+import type { UnownedSite } from "./duplicates.ts";
 
 /** @hime5 hime5.name-lists.rule */
 const RULE: RuleName = "hand-written-names";
@@ -15,11 +14,6 @@ export const MINIMUM_NAMES = 2;
 
 /** @hime5 hime5.name-lists.missing-allowance */
 export const MISSING_ALLOWANCE = 1;
-
-/** @hime5 hime5.name-lists.file-literals */
-export interface FileLiterals extends FileFacts {
-  readonly scope: PackageScope;
-}
 
 /** @hime5 hime5.name-lists.name-list */
 export interface NameList {

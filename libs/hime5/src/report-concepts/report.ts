@@ -1,4 +1,4 @@
-import { openWorkspace } from "@r_masseater/repo-kit/project";
+import { listConfigFiles, openWorkspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
@@ -86,7 +86,8 @@ export const reportRepository = Effect.fn("reportRepository")(function* reportRe
   root: string,
 ) {
   const files = yield* RepositoryFiles;
-  const { workspace, configPaths } = yield* openWorkspace(root);
+  const workspace = yield* openWorkspace(root);
+  const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
   const clusters = yield* scanConceptClusters(workspace, configPaths);
   const nonOwnerLiterals = yield* collectNonOwnerLiterals(workspace, configPaths, ownerScan);

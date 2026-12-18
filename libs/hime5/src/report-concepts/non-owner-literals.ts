@@ -12,9 +12,9 @@ import {
   expectedOwnerMatchOf,
   isModuleSpecifier,
   isValuePosition,
-  isVisibleOwnerTo,
   literalValueAt,
   ownerDeclarationsIn,
+  ownerLookupOf,
 } from "#/check-concepts/index.ts";
 import type {
   Owner,
@@ -140,13 +140,12 @@ const nonOwnerLiteralsInProject = (
   ownerScan: OwnerScan,
   relative: (file: string) => string,
 ): readonly NonOwnerLiteralSite[] => {
-  const visibleOwners = pipe(ownerScan.owners, Arr.filter(isVisibleOwnerTo(project)));
-  if (Arr.isReadonlyArrayEmpty(visibleOwners)) {
+  if (Arr.isReadonlyArrayEmpty(ownerScan.owners)) {
     return [];
   }
   const fileContext: FileLiteralContext = {
-    lookup: { checker: project.checker, owners: visibleOwners },
-    ownersByValue: indexOwnersByValue(visibleOwners),
+    lookup: ownerLookupOf(project, ownerScan.owners),
+    ownersByValue: indexOwnersByValue(ownerScan.owners),
     excluded: ownerDeclarationsIn(ownerScan.owners)(project),
     distinctRanges: ownerScan.distinctCandidates,
     relative,

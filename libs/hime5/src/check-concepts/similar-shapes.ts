@@ -5,7 +5,13 @@ import type {
   TypeSymbol,
   VariableDeclaration,
 } from "@r_masseater/repo-kit/compiler";
-import { isObjectType, mentions, openWorkspace, withProject } from "@r_masseater/repo-kit/project";
+import {
+  isObjectType,
+  listConfigFiles,
+  mentions,
+  openWorkspace,
+  withProject,
+} from "@r_masseater/repo-kit/project";
 import type { Project } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
@@ -145,7 +151,8 @@ const describePair =
 
 export const similarShapes = Effect.fn("similarShapes")(function* similarShapes(root: string) {
   const files = yield* RepositoryFiles;
-  const { workspace, configPaths } = yield* openWorkspace(root);
+  const workspace = yield* openWorkspace(root);
+  const configPaths = yield* listConfigFiles(root);
   const tagged = yield* pipe(
     configPaths,
     Effect.filter(mentions(`@${OWNER_TAG}`)(workspace.compiler)),

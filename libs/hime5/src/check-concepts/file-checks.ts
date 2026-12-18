@@ -1,3 +1,4 @@
+import type { Problem } from "@r_masseater/repo-kit/problem";
 import type { Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
 
@@ -5,7 +6,7 @@ import { conceptTagProblemsIn } from "./concept-tags.ts";
 import { outsideNameProblemsIn } from "./outside-names.ts";
 import { shapeProblemsIn } from "./shapes.ts";
 
-export const fileChecksOf = (
+const fileChecksOf = (
   project: Project,
   sourceChecks: readonly SourceCheck[],
 ): readonly ReturnType<SourceCheck>[] => [
@@ -21,3 +22,19 @@ export const fileChecksOf = (
     Arr.map((check) => check(project.checker)),
   ),
 ];
+
+const runChecks =
+  (checks: readonly ReturnType<SourceCheck>[]) =>
+  (sourceFile: Project["sourceFiles"][number]): readonly Problem[] =>
+    pipe(
+      checks,
+      Arr.flatMap((check) => check(sourceFile)),
+    );
+
+export const projectFileProblemsOf = (
+  project: Project,
+  sourceChecks: readonly SourceCheck[],
+): readonly Problem[] => {
+  const checks = fileChecksOf(project, sourceChecks);
+  return pipe(project.sourceFiles, Arr.flatMap(runChecks(checks)));
+};

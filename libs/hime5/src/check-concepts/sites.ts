@@ -46,6 +46,7 @@ import { Array as Arr, Option, String as Str, pipe } from "effect";
 import type { ObjectLiteralExpression } from "tsrs/ast";
 import {
   isAsExpression,
+  isIndexedAccessTypeNode,
   isShorthandPropertyAssignment,
   isSpreadAssignment,
   isTypeAssertion,
@@ -154,22 +155,30 @@ const expressionValuesOf =
     );
   };
 
+const keyedTypesOf = (node: UnionTypeNode): readonly TypeNode[] => {
+  const { parent } = node;
+  if (isIndexedAccessTypeNode(parent) && parent.indexType === node) {
+    return [parent.objectType];
+  }
+  if (!isTypeReferenceNode(parent)) {
+    return [];
+  }
+  const typeArguments: readonly TypeNode[] = parent.typeArguments ?? [];
+  return pipe(
+    typeArguments,
+    Arr.filter((argument) => argument !== node),
+  );
+};
+
 const selectsKeys =
   (checker: Checker) =>
-  (node: UnionTypeNode, values: readonly Value[]): boolean => {
-    const { parent } = node;
-    if (!isTypeReferenceNode(parent)) {
-      return false;
-    }
-    const typeArguments: readonly TypeNode[] = parent.typeArguments ?? [];
-    return pipe(
-      typeArguments,
-      Arr.filter((argument) => argument !== node),
-      Arr.some((argument) =>
-        isSubsetOf(values, propertyNamesOf(checker)(checker.getTypeFromTypeNode(argument))),
+  (node: UnionTypeNode, values: readonly Value[]): boolean =>
+    pipe(
+      keyedTypesOf(node),
+      Arr.some((keyed) =>
+        isSubsetOf(values, propertyNamesOf(checker)(checker.getTypeFromTypeNode(keyed))),
       ),
     );
-  };
 
 /** @hime5 hime5.sites.filtered-type */
 const FILTERED_TYPE = 0;

@@ -23,14 +23,15 @@ import { isExpression } from "tsrs/ast/is";
 
 import { literalValueAt } from "./const-values.ts";
 import { validConceptIdOf } from "./distinct-tags.ts";
-import { hasOwnerTag, ownerKeyOf } from "./owners.ts";
+import { hasOwnerTag } from "./owners.ts";
 import type { Owner } from "./owners.ts";
 import { expectedContextOf, isValuePosition } from "./slots.ts";
 
 /** @hime5 hime5.owner-lookup.lookup-context */
 export interface OwnerLookupContext {
   readonly checker: Checker;
-  readonly owners: readonly Owner[];
+  readonly ownerOfKey: (key: string) => Option.Option<Owner>;
+  readonly ownerOfDeclaration: (declaration: Declaration) => Option.Option<Owner>;
 }
 
 /** @hime5 hime5.owner-lookup.holder-summary */
@@ -45,18 +46,13 @@ const OWNER_SEARCH_DEPTH = 4;
 
 const directOwners =
   (context: OwnerLookupContext) =>
-  (symbol: TypeSymbol): readonly Owner[] => {
-    const keys = Arr.getSomes(
+  (symbol: TypeSymbol): readonly Owner[] =>
+    Arr.getSomes(
       pipe(
         declarationsOf(symbol),
-        Arr.map((declaration) => ownerKeyOf(declaration)),
+        Arr.map((declaration) => context.ownerOfDeclaration(declaration)),
       ),
     );
-    return pipe(
-      context.owners,
-      Arr.filter((owner) => keys.includes(owner.key)),
-    );
-  };
 
 const isFollowable = (declaration: Declaration): boolean => {
   const sourceFile = declaration.getSourceFile();
