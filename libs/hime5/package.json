@@ -53,7 +53,7 @@
   },
   "dependencies": {
     "@npmcli/package-json": "catalog:",
-    "@r_masseater/node-repo": "workspace:^",
+    "@r_masseater/node-repo": "workspace:*",
     "pathe": "catalog:"
   },
   "devDependencies": {
@@ -61,7 +61,7 @@
     "@effect/vitest": "catalog:",
     "@r_masseater/quinvaro": "workspace:*",
     "@r_masseater/repo-kit": "workspace:*",
-    "@r_masseater/workers-otel": "workspace:>=0.1.0",
+    "@r_masseater/workers-otel": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "tsrs": "catalog:stack",
