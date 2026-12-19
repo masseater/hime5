@@ -14,9 +14,7 @@ const SCOPE_PREFIX = "@";
 /** @hime5 repo-kit.project-inputs.hidden-prefix */
 const HIDDEN_PREFIX = ".";
 
-export const manifestDirectoryOf = Effect.fn("manifestDirectoryOf")(function* manifestDirectoryOf(
-  file: string,
-) {
+export const manifestDirectoryOf = Effect.fn(function* manifestDirectoryOf(file: string) {
   const files = yield* RepositoryFiles;
   const manifest = yield* Effect.fromNullishOr(findPackageJSON(file, file)).pipe(
     Effect.mapError(() => `no package.json above ${file}`),
@@ -25,7 +23,7 @@ export const manifestDirectoryOf = Effect.fn("manifestDirectoryOf")(function* ma
   return files.dirname(manifest);
 });
 
-const dependenciesOf = Effect.fn("dependenciesOf")(function* dependenciesOf(directory: string) {
+const dependenciesOf = Effect.fn(function* dependenciesOf(directory: string) {
   const files = yield* RepositoryFiles;
   const manifest = yield* readManifest(directory);
   const names = Option.match(manifest, {
@@ -41,9 +39,7 @@ const dependenciesOf = Effect.fn("dependenciesOf")(function* dependenciesOf(dire
   );
 });
 
-export const workspaceClosure = Effect.fn("workspaceClosure")(function* workspaceClosure(
-  start: string,
-) {
+export const workspaceClosure = Effect.fn(function* workspaceClosure(start: string) {
   const seen = new Set([start]);
   const queue = [start];
   for (const directory of queue) {
@@ -73,7 +69,7 @@ const scopedNames =
       );
     });
 
-const installedNames = Effect.fn("installedNames")(function* installedNames(modules: string) {
+const installedNames = Effect.fn(function* installedNames(modules: string) {
   const files = yield* RepositoryFiles;
   const listed = yield* files.readDirectory(modules);
   const nested = yield* pipe(
@@ -84,7 +80,7 @@ const installedNames = Effect.fn("installedNames")(function* installedNames(modu
   return Arr.flatten(nested);
 });
 
-export const installedPackages = Effect.fn("installedPackages")(function* installedPackages(
+export const installedPackages = Effect.fn(function* installedPackages(
   root: string,
   directory: string,
 ) {

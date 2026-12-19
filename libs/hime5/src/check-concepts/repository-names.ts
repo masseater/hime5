@@ -31,9 +31,7 @@ const nameOf = (text: Option.Option<string>): Option.Option<string> =>
     Option.flatMap((parsed) => Option.fromUndefinedOr(parsed.name)),
   );
 
-export const repositoryNamesOf = Effect.fn("repositoryNamesOf")(function* repositoryNamesOf(
-  root: string,
-) {
+export const repositoryNamesOf = Effect.fn(function* repositoryNamesOf(root: string) {
   const files = yield* RepositoryFiles;
   const listed = yield* files.listedFiles(root);
   const names = yield* pipe(

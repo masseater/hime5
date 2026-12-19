@@ -149,7 +149,7 @@ const describePair =
   ({ left, right, shared }: SimilarPair): string =>
     `${left.conceptId} (${relative(left.file)}:${String(left.line)}) ~ ${right.conceptId} (${relative(right.file)}:${String(right.line)}): ${Arr.join(shared, "; ")}`;
 
-export const similarShapes = Effect.fn("similarShapes")(function* similarShapes(root: string) {
+export const similarShapes = Effect.fn(function* similarShapes(root: string) {
   const files = yield* RepositoryFiles;
   const workspace = yield* openWorkspace(root);
   const configPaths = yield* listConfigFiles(root);

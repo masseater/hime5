@@ -68,7 +68,7 @@ export const fixtureLayer = fixtureFiles.pipe(
   Layer.provide(nodeServicesLayer),
 );
 
-export const directoryWith = Effect.fn("directoryWith")(function* directoryWith(
+export const directoryWith = Effect.fn(function* directoryWith(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
@@ -82,7 +82,7 @@ export const directoryWith = Effect.fn("directoryWith")(function* directoryWith(
   return root;
 });
 
-export const gitRepositoryWith = Effect.fn("gitRepositoryWith")(function* gitRepositoryWith(
+export const gitRepositoryWith = Effect.fn(function* gitRepositoryWith(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
@@ -91,20 +91,18 @@ export const gitRepositoryWith = Effect.fn("gitRepositoryWith")(function* gitRep
   return root;
 });
 
-export const changedRepositoryWith = Effect.fn("changedRepositoryWith")(
-  function* changedRepositoryWith(
-    before: Readonly<Record<string, string>>,
-    after: Readonly<Record<string, string>>,
-  ) {
-    const fixtures = yield* FixtureFiles;
-    const repositoryFiles = yield* RepositoryFiles;
-    const root = yield* gitRepositoryWith(before);
-    yield* fixtures.commit(root);
-    yield* Effect.forEach(
-      Rec.toEntries(after),
-      ([fileName, source]) => fixtures.writeFile(repositoryFiles.join(root, fileName), source),
-      { concurrency: 1, discard: true },
-    );
-    return root;
-  },
-);
+export const changedRepositoryWith = Effect.fn(function* changedRepositoryWith(
+  before: Readonly<Record<string, string>>,
+  after: Readonly<Record<string, string>>,
+) {
+  const fixtures = yield* FixtureFiles;
+  const repositoryFiles = yield* RepositoryFiles;
+  const root = yield* gitRepositoryWith(before);
+  yield* fixtures.commit(root);
+  yield* Effect.forEach(
+    Rec.toEntries(after),
+    ([fileName, source]) => fixtures.writeFile(repositoryFiles.join(root, fileName), source),
+    { concurrency: 1, discard: true },
+  );
+  return root;
+});

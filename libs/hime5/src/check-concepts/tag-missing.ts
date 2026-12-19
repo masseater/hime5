@@ -216,7 +216,7 @@ const writeTagged = (tagged: readonly Candidate[]): Effect.Effect<void, never, R
     discard: true,
   });
 
-export const tagMissing = Effect.fn("tagMissing")(function* tagMissing(root: string) {
+export const tagMissing = Effect.fn(function* tagMissing(root: string) {
   const workspace = yield* openWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);

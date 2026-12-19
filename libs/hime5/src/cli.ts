@@ -38,7 +38,7 @@ const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> 
   return Effect.void;
 };
 
-const check = Effect.fn("check")(function* check(directory: string) {
+const check = Effect.fn(function* check(directory: string) {
   const path = yield* Path.Path;
   const root = path.resolve(directory);
   const problems = yield* checkRepository(root);
@@ -50,23 +50,20 @@ const check = Effect.fn("check")(function* check(directory: string) {
   return yield* failWhenAny(problems);
 });
 
-const runTagMissing = Effect.fn("runTagMissing")(function* runTagMissing(directory: string) {
+const runTagMissing = Effect.fn(function* runTagMissing(directory: string) {
   const path = yield* Path.Path;
   const root = path.resolve(directory);
   const result = yield* tagMissing(root);
   yield* Console.log(formatTagMissing((file) => path.relative(root, file))(result));
 });
 
-const listSimilar = Effect.fn("listSimilar")(function* listSimilar(directory: string) {
+const listSimilar = Effect.fn(function* listSimilar(directory: string) {
   const path = yield* Path.Path;
   const lines = yield* similarShapes(path.resolve(directory));
   yield* Effect.forEach(lines, (line) => Console.log(line), { concurrency: 1, discard: true });
 });
 
-const runConcepts = Effect.fn("runConcepts")(function* runConcepts(
-  directory: string,
-  json: boolean,
-) {
+const runConcepts = Effect.fn(function* runConcepts(directory: string, json: boolean) {
   const path = yield* Path.Path;
   const report = yield* listConcepts(path.resolve(directory));
   if (json) {
@@ -77,10 +74,7 @@ const runConcepts = Effect.fn("runConcepts")(function* runConcepts(
   yield* Console.log(formatConceptsReport(report));
 });
 
-const runCompare = Effect.fn("runCompare")(function* runCompare(
-  files: readonly string[],
-  json: boolean,
-) {
+const runCompare = Effect.fn(function* runCompare(files: readonly string[], json: boolean) {
   const report = yield* compareConceptFiles(files);
   if (json) {
     const encoded = yield* encodeCompareReportJson(report);
@@ -90,7 +84,7 @@ const runCompare = Effect.fn("runCompare")(function* runCompare(
   yield* Console.log(formatCompareReport(report));
 });
 
-const runReport = Effect.fn("runReport")(function* runReport(directory: string, json: boolean) {
+const runReport = Effect.fn(function* runReport(directory: string, json: boolean) {
   const path = yield* Path.Path;
   const found = yield* reportRepository(path.resolve(directory));
   if (json) {

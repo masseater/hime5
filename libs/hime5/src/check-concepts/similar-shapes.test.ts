@@ -29,7 +29,7 @@ const defaultFiles = Effect.gen(function* defaultFiles() {
   return { "package.json": packageJson, "tsconfig.json": tsconfig };
 });
 
-const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureRepository(
+const fixtureRepository = Effect.fn(function* fixtureRepository(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
@@ -69,9 +69,7 @@ const stripParens = (text: string): string =>
 
 const stripPairDetail = (line: string): string => stripParens(stripColonTail(line));
 
-const similarPairsIn = Effect.fn("similarPairsIn")(function* similarPairsIn(
-  files: Readonly<Record<string, string>>,
-) {
+const similarPairsIn = Effect.fn(function* similarPairsIn(files: Readonly<Record<string, string>>) {
   const fixtures = yield* FixtureFiles;
   const root = yield* fixtureRepository(files);
   yield* fixtures.commitAll(root);

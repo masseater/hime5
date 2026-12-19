@@ -82,9 +82,7 @@ const collectDistinctValueSets = (
   return Arr.sort(entries, distinctEntryOrder);
 };
 
-export const reportRepository = Effect.fn("reportRepository")(function* reportRepository(
-  root: string,
-) {
+export const reportRepository = Effect.fn(function* reportRepository(root: string) {
   const files = yield* RepositoryFiles;
   const workspace = yield* openWorkspace(root);
   const configPaths = yield* listConfigFiles(root);

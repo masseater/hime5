@@ -94,10 +94,7 @@ export const packageDirectoryOf =
   (directory: string): Effect.Effect<string, never, RepositoryFiles> =>
     nearestPackageDirectory(directory, root);
 
-const packageInfoOf = Effect.fn("packageInfoOf")(function* packageInfoOf(
-  configPath: string,
-  root: string,
-) {
+const packageInfoOf = Effect.fn(function* packageInfoOf(configPath: string, root: string) {
   const files = yield* RepositoryFiles;
   const directory = yield* nearestPackageDirectory(files.dirname(configPath), root);
   const manifest = yield* readManifest(directory);
@@ -151,7 +148,7 @@ const projectSourceFiles = (
   );
 };
 
-const buildProject = Effect.fn("buildProject")(function* buildProject(
+const buildProject = Effect.fn(function* buildProject(
   { compiler: { api, libraries }, generated }: Workspace,
   parsed: ParsedCommandLine,
   info: PackageInfo,
@@ -215,10 +212,7 @@ export const typeScriptCompiler = Effect.acquireRelease(
     }),
 );
 
-const loadProject = Effect.fn("loadProject")(function* loadProject(
-  workspace: Workspace,
-  configPath: string,
-) {
+const loadProject = Effect.fn(function* loadProject(workspace: Workspace, configPath: string) {
   const { compiler, root } = workspace;
   const parsed = parseConfig(compiler.api)(configPath);
   if (Option.isNone(parsed)) {
@@ -240,7 +234,7 @@ const releaseProject = (project: Project): Effect.Effect<void> =>
     project.program.dispose();
   });
 
-export const openWorkspace = Effect.fn("openWorkspace")(function* openWorkspace(root: string) {
+export const openWorkspace = Effect.fn(function* openWorkspace(root: string) {
   const files = yield* RepositoryFiles;
   const compiler = yield* typeScriptCompiler;
   const generated = yield* files.generatedFiles(root);

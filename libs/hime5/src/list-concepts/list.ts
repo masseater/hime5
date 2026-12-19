@@ -32,7 +32,7 @@ const conceptOrder = Order.combine(
   Order.mapInput(Order.String, (concept: ConceptDefinition) => concept.location),
 );
 
-const scanConfigConcepts = Effect.fn("scanConfigConcepts")(function* scanConfigConcepts(
+const scanConfigConcepts = Effect.fn(function* scanConfigConcepts(
   workspace: Workspace,
   configPath: string,
 ) {
@@ -106,28 +106,26 @@ const toConceptDefinition =
     usage: usageByConceptId.get(concept.conceptId) ?? ZERO_USAGE,
   });
 
-const collectUsageAcrossConfigs = Effect.fn("collectUsageAcrossConfigs")(
-  function* collectUsageAcrossConfigs(
-    workspace: Workspace,
-    configPaths: readonly string[],
-    collected: readonly CollectedConcept[],
-  ) {
-    const files = yield* RepositoryFiles;
-    const lookup = buildConceptLookup(pipe(collected, Arr.map(toConceptTarget)));
-    const relative = (file: string): string => files.relative(workspace.root, file);
-    const usagePerConfig = yield* Effect.forEach(
-      configPaths,
-      (configPath) =>
-        withProject(workspace)(configPath)((project) =>
-          Effect.sync(() => collectProjectUsage(project, lookup, relative)),
-        ),
-      { concurrency: 1 },
-    );
-    return aggregateUsageHits(Arr.flatten(Arr.getSomes(usagePerConfig)));
-  },
-);
+const collectUsageAcrossConfigs = Effect.fn(function* collectUsageAcrossConfigs(
+  workspace: Workspace,
+  configPaths: readonly string[],
+  collected: readonly CollectedConcept[],
+) {
+  const files = yield* RepositoryFiles;
+  const lookup = buildConceptLookup(pipe(collected, Arr.map(toConceptTarget)));
+  const relative = (file: string): string => files.relative(workspace.root, file);
+  const usagePerConfig = yield* Effect.forEach(
+    configPaths,
+    (configPath) =>
+      withProject(workspace)(configPath)((project) =>
+        Effect.sync(() => collectProjectUsage(project, lookup, relative)),
+      ),
+    { concurrency: 1 },
+  );
+  return aggregateUsageHits(Arr.flatten(Arr.getSomes(usagePerConfig)));
+});
 
-const scanRepositoryConcepts = Effect.fn("scanRepositoryConcepts")(function* scanRepositoryConcepts(
+const scanRepositoryConcepts = Effect.fn(function* scanRepositoryConcepts(
   workspace: Workspace,
   configPaths: readonly string[],
 ) {
@@ -143,7 +141,7 @@ const scanRepositoryConcepts = Effect.fn("scanRepositoryConcepts")(function* sca
   return mergeCollected(Arr.flatten(Arr.getSomes(scanned)));
 });
 
-export const scanConceptClusters = Effect.fn("scanConceptClusters")(function* scanConceptClusters(
+export const scanConceptClusters = Effect.fn(function* scanConceptClusters(
   workspace: Workspace,
   configPaths: readonly string[],
 ) {
@@ -153,7 +151,7 @@ export const scanConceptClusters = Effect.fn("scanConceptClusters")(function* sc
   return clustersOf(Arr.sort(definitions, conceptOrder));
 });
 
-export const listConcepts = Effect.fn("listConcepts")(function* listConcepts(root: string) {
+export const listConcepts = Effect.fn(function* listConcepts(root: string) {
   const files = yield* RepositoryFiles;
   const workspace = yield* openWorkspace(root);
   const configPaths = yield* listConfigFiles(root);

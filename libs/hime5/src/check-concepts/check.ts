@@ -28,7 +28,7 @@ export const projectFactsAt = (
     );
 };
 
-export const checkRepository = Effect.fn("checkRepository")(function* checkRepository(
+export const checkRepository = Effect.fn(function* checkRepository(
   root: string,
   sourceChecks: readonly SourceCheck[] = [],
 ) {

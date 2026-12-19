@@ -300,9 +300,7 @@ export const compareConceptReports = (reports: readonly LabeledReport[]): Compar
   };
 };
 
-const readConceptReportFile = Effect.fn("readConceptReportFile")(function* readConceptReportFile(
-  filePath: string,
-) {
+const readConceptReportFile = Effect.fn(function* readConceptReportFile(filePath: string) {
   const files = yield* RepositoryFiles;
   const resolved = files.resolve(filePath);
   const content = yield* files.readFile(resolved);
@@ -315,7 +313,7 @@ const readConceptReportFile = Effect.fn("readConceptReportFile")(function* readC
   return { source: filePath, report: decoded } satisfies LabeledReport;
 });
 
-export const compareConceptFiles = Effect.fn("compareConceptFiles")(function* compareConceptFiles(
+export const compareConceptFiles = Effect.fn(function* compareConceptFiles(
   filePaths: readonly string[],
 ) {
   const reports = yield* Effect.forEach(filePaths, readConceptReportFile, { concurrency: 1 });

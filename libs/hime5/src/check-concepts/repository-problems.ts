@@ -42,9 +42,10 @@ const repositoryProblems =
     ]);
   };
 
-export const repositoryProblemsAt = Effect.fn("repositoryProblemsAt")(
-  function* repositoryProblemsAt(root: string, facts: readonly ProjectFacts[]) {
-    const repository = yield* repositoryNamesOf(root);
-    return repositoryProblems(repository)(facts);
-  },
-);
+export const repositoryProblemsAt = Effect.fn(function* repositoryProblemsAt(
+  root: string,
+  facts: readonly ProjectFacts[],
+) {
+  const repository = yield* repositoryNamesOf(root);
+  return repositoryProblems(repository)(facts);
+});

@@ -129,7 +129,7 @@ export const ownerScannerOf = (workspace: Workspace): OwnerScanner => {
     }).pipe(Effect.withSpan("scanProjectOwners"));
 };
 
-export const scanOwners = Effect.fn("scanOwners")(function* scanOwners(
+export const scanOwners = Effect.fn(function* scanOwners(
   workspace: Workspace,
   configPaths: readonly string[],
 ) {

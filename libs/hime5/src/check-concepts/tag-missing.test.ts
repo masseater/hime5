@@ -42,7 +42,7 @@ const UPSTREAM_MANIFEST = stringifyUnknown({
   types: "./index.d.ts",
 });
 
-const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureRepository(
+const fixtureRepository = Effect.fn(function* fixtureRepository(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
@@ -68,7 +68,7 @@ const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureReposi
   return root;
 });
 
-const textsOf = Effect.fn("textsOf")(function* textsOf(root: string, names: readonly string[]) {
+const textsOf = Effect.fn(function* textsOf(root: string, names: readonly string[]) {
   const files = yield* RepositoryFiles;
   const texts = yield* Effect.forEach(
     names,
@@ -81,9 +81,7 @@ const textsOf = Effect.fn("textsOf")(function* textsOf(root: string, names: read
   return Rec.fromEntries(texts);
 });
 
-const conceptTagFindingsIn = Effect.fn("conceptTagFindingsIn")(function* conceptTagFindingsIn(
-  root: string,
-) {
+const conceptTagFindingsIn = Effect.fn(function* conceptTagFindingsIn(root: string) {
   const files = yield* RepositoryFiles;
   const problems = yield* checkRepository(root);
   return pipe(
@@ -93,7 +91,7 @@ const conceptTagFindingsIn = Effect.fn("conceptTagFindingsIn")(function* concept
   );
 });
 
-const tagged = Effect.fn("tagged")(function* tagged(sources: Readonly<Record<string, string>>) {
+const tagged = Effect.fn(function* tagged(sources: Readonly<Record<string, string>>) {
   const files = yield* RepositoryFiles;
   const root = yield* fixtureRepository(sources);
   const result = yield* tagMissing(root);

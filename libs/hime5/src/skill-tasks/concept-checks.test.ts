@@ -27,7 +27,7 @@ const stringify = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 /** @hime5 hime5.test.skill-tasks.no-solution */
 const NO_SOLUTION: Readonly<Record<string, string>> = {};
 
-const taskRepository = Effect.fn("taskRepository")(function* taskRepository(
+const taskRepository = Effect.fn(function* taskRepository(
   starting: Readonly<Record<string, string>>,
   solution: Readonly<Record<string, string>>,
 ) {
@@ -61,7 +61,7 @@ const locationsOf = (entries: readonly { readonly location: string }[]): readonl
     Arr.map((entry) => entry.location),
   );
 
-const gradeRepository = Effect.fn("gradeRepository")(function* gradeRepository(root: string) {
+const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
   const files = yield* RepositoryFiles;
   const problems = yield* checkRepository(root);
   const report = yield* reportRepository(root);
@@ -91,7 +91,7 @@ const gradeRepository = Effect.fn("gradeRepository")(function* gradeRepository(r
   };
 });
 
-const moduleOf = Effect.fn("moduleOf")(function* moduleOf(root: string, file: string) {
+const moduleOf = Effect.fn(function* moduleOf(root: string, file: string) {
   const files = yield* RepositoryFiles;
   const url = pathToFileURL(files.join(root, file)).href;
   const loaded: unknown = yield* Effect.promise(() => import(url));
@@ -124,7 +124,7 @@ interface Graded {
   readonly behavior: unknown;
 }
 
-const passes = Effect.fn("passes")(function* passes(graded: Graded, behavior: unknown) {
+const passes = Effect.fn(function* passes(graded: Graded, behavior: unknown) {
   const actual = yield* stringify(graded.behavior);
   const expected = yield* stringify(behavior);
   return (
@@ -144,9 +144,7 @@ const FIX_BEHAVIOR = {
   closed: [false, false, true, true],
 };
 
-const gradeFix = Effect.fn("gradeFix")(function* gradeFix(
-  solution: Readonly<Record<string, string>>,
-) {
+const gradeFix = Effect.fn(function* gradeFix(solution: Readonly<Record<string, string>>) {
   const root = yield* taskRepository(FIX_FIXTURE, solution);
   const graded = yield* gradeRepository(root);
   const loaded = yield* moduleOf(root, "src/orders.ts");
@@ -239,7 +237,7 @@ const ADOPT_BEHAVIOR = {
 /** @hime5 hime5.test.skill-tasks.cart-lines */
 const CART_LINES = [{ sku: "a-1", quantity: 1 }];
 
-const gradeAdoption = Effect.fn("gradeAdoption")(function* gradeAdoption(root: string) {
+const gradeAdoption = Effect.fn(function* gradeAdoption(root: string) {
   const graded = yield* gradeRepository(root);
   const loadedStatuses = yield* moduleOf(root, "src/order-status.ts");
   const loadedCart = yield* moduleOf(root, "src/cart.ts");

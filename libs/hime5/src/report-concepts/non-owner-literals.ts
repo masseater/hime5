@@ -157,27 +157,25 @@ const nonOwnerLiteralsInProject = (
   );
 };
 
-export const collectNonOwnerLiterals = Effect.fn("collectNonOwnerLiterals")(
-  function* collectNonOwnerLiterals(
-    workspace: Workspace,
-    configPaths: readonly string[],
-    ownerScan: OwnerScan,
-  ) {
-    const files = yield* RepositoryFiles;
-    const relative = (file: string): string => files.relative(workspace.root, file);
-    const perProject = yield* Effect.forEach(
-      configPaths,
-      (configPath) =>
-        withProject(workspace)(configPath)((project) =>
-          Effect.sync(() => nonOwnerLiteralsInProject(project, ownerScan, relative)),
-        ),
-      { concurrency: 1 },
-    );
-    const deduped = Arr.dedupeWith(
-      Arr.flatten(Arr.getSomes(perProject)),
-      (left, right) =>
-        left.location === right.location && valueKey(left.value) === valueKey(right.value),
-    );
-    return Arr.sort(deduped, literalSiteOrder);
-  },
-);
+export const collectNonOwnerLiterals = Effect.fn(function* collectNonOwnerLiterals(
+  workspace: Workspace,
+  configPaths: readonly string[],
+  ownerScan: OwnerScan,
+) {
+  const files = yield* RepositoryFiles;
+  const relative = (file: string): string => files.relative(workspace.root, file);
+  const perProject = yield* Effect.forEach(
+    configPaths,
+    (configPath) =>
+      withProject(workspace)(configPath)((project) =>
+        Effect.sync(() => nonOwnerLiteralsInProject(project, ownerScan, relative)),
+      ),
+    { concurrency: 1 },
+  );
+  const deduped = Arr.dedupeWith(
+    Arr.flatten(Arr.getSomes(perProject)),
+    (left, right) =>
+      left.location === right.location && valueKey(left.value) === valueKey(right.value),
+  );
+  return Arr.sort(deduped, literalSiteOrder);
+});

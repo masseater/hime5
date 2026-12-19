@@ -30,10 +30,7 @@ const walked = (directory: string): Effect.Effect<readonly string[], never, Repo
     );
   });
 
-const sourceFiles = Effect.fn("sourceFiles")(function* sourceFiles(
-  root: string,
-  moduleDirectory: string,
-) {
+const sourceFiles = Effect.fn(function* sourceFiles(root: string, moduleDirectory: string) {
   const files = yield* RepositoryFiles;
   const source = files.join(root, SOURCE_ENTRY);
   const layers = pipe(
@@ -46,28 +43,20 @@ const sourceFiles = Effect.fn("sourceFiles")(function* sourceFiles(
   return Arr.flatten(nested);
 });
 
-const bundleParts = Effect.fn("bundleParts")(function* bundleParts(
-  root: string,
-  moduleDirectory: string,
-) {
+const bundleParts = Effect.fn(function* bundleParts(root: string, moduleDirectory: string) {
   const files = yield* RepositoryFiles;
   const bundled = yield* walked(moduleDirectory);
   return { listed: [files.join(root, MANIFEST_ENTRY), ...bundled], installed: NOT_INSTALLED };
 });
 
-const sourceParts = Effect.fn("sourceParts")(function* sourceParts(
-  root: string,
-  moduleDirectory: string,
-) {
+const sourceParts = Effect.fn(function* sourceParts(root: string, moduleDirectory: string) {
   const listed = yield* sourceFiles(root, moduleDirectory);
   const installed = yield* installedPackages(root, root);
   return { listed, installed };
 });
 
 /** @internal */
-export const implementationOf = Effect.fn("implementationOf")(function* implementationOf(
-  moduleFile: string,
-) {
+export const implementationOf = Effect.fn(function* implementationOf(moduleFile: string) {
   const files = yield* RepositoryFiles;
   const root = yield* manifestDirectoryOf(moduleFile);
   const moduleDirectory = files.dirname(moduleFile);
@@ -87,9 +76,9 @@ export const implementationOf = Effect.fn("implementationOf")(function* implemen
   };
 });
 
-export const implementationFingerprint = Effect.fn("implementationFingerprint")(
-  function* implementationFingerprint(moduleFile: string) {
-    const implementation = yield* implementationOf(moduleFile);
-    return yield* contentKey(implementation.installed, implementation.files);
-  },
-);
+export const implementationFingerprint = Effect.fn(function* implementationFingerprint(
+  moduleFile: string,
+) {
+  const implementation = yield* implementationOf(moduleFile);
+  return yield* contentKey(implementation.installed, implementation.files);
+});

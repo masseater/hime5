@@ -23,7 +23,7 @@ export interface Records {
 /** @hime5 repo-kit.pass-records.named-file */
 export type NamedFile = readonly [name: string, file: string];
 
-export const contentKey = Effect.fn("contentKey")(function* contentKey(
+export const contentKey = Effect.fn(function* contentKey(
   salt: readonly string[],
   named: readonly NamedFile[],
 ) {
@@ -43,16 +43,13 @@ export const contentKey = Effect.fn("contentKey")(function* contentKey(
   return yield* files.hash(Arr.join([...salt, ...entries], LINE_SEPARATOR));
 });
 
-export const recordsIn = Effect.fn("recordsIn")(function* recordsIn(directory: string) {
+export const recordsIn = Effect.fn(function* recordsIn(directory: string) {
   const files = yield* RepositoryFiles;
   const present = yield* files.readDirectory(directory);
   return { directory, passed: present } satisfies Records;
 });
 
-export const keepOnly = Effect.fn("keepOnly")(function* keepOnly(
-  records: Records,
-  keys: readonly string[],
-) {
+export const keepOnly = Effect.fn(function* keepOnly(records: Records, keys: readonly string[]) {
   const files = yield* RepositoryFiles;
   const stale = pipe(
     records.passed,

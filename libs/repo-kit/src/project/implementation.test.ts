@@ -25,9 +25,7 @@ const PACKAGE = {
   "dist/cli.mjs": "",
 };
 
-const fingerprintedFrom = Effect.fn("fingerprintedFrom")(function* fingerprintedFrom(
-  moduleFile: string,
-) {
+const fingerprintedFrom = Effect.fn(function* fingerprintedFrom(moduleFile: string) {
   const files = yield* RepositoryFiles;
   const root = yield* directoryWith(PACKAGE);
   const implementation = yield* implementationOf(files.join(root, moduleFile));
@@ -61,18 +59,16 @@ const fingerprintsTheBundleWhenPublished = Effect.gen(
   },
 );
 
-const fingerprintAfterEditing = Effect.fn("fingerprintAfterEditing")(
-  function* fingerprintAfterEditing(edited: string) {
-    const files = yield* RepositoryFiles;
-    const fixtures = yield* FixtureFiles;
-    const root = yield* directoryWith(PACKAGE);
-    const slice = files.join(root, SLICE_FILE);
-    const before = yield* implementationFingerprint(slice);
-    yield* fixtures.writeFile(files.join(root, edited), "export {};\n");
-    const after = yield* implementationFingerprint(slice);
-    return { before, after };
-  },
-);
+const fingerprintAfterEditing = Effect.fn(function* fingerprintAfterEditing(edited: string) {
+  const files = yield* RepositoryFiles;
+  const fixtures = yield* FixtureFiles;
+  const root = yield* directoryWith(PACKAGE);
+  const slice = files.join(root, SLICE_FILE);
+  const before = yield* implementationFingerprint(slice);
+  yield* fixtures.writeFile(files.join(root, edited), "export {};\n");
+  const after = yield* implementationFingerprint(slice);
+  return { before, after };
+});
 
 /** @hime5 repo-kit.test.implementation.changes-when-the-slice-changes */
 const changesWhenTheSliceChanges = Effect.gen(function* changesWhenTheSliceChanges() {

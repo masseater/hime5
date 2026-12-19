@@ -123,7 +123,7 @@ const findConcept = (
   return found.value;
 };
 
-const fixtureWorkspace = Effect.fn("fixtureWorkspace")(function* fixtureWorkspace(
+const fixtureWorkspace = Effect.fn(function* fixtureWorkspace(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;

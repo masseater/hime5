@@ -31,7 +31,7 @@ const defaultFiles = Effect.gen(function* defaultFiles() {
   return { "package.json": packageJson, "tsconfig.json": tsconfig };
 });
 
-const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureRepository(
+const fixtureRepository = Effect.fn(function* fixtureRepository(
   files: Readonly<Record<string, string>>,
 ) {
   const fixtures = yield* FixtureFiles;
@@ -45,7 +45,7 @@ const fixtureRepository = Effect.fn("fixtureRepository")(function* fixtureReposi
   return root;
 });
 
-const findingsWhere = Effect.fn("findingsWhere")(function* findingsWhere(
+const findingsWhere = Effect.fn(function* findingsWhere(
   files: Readonly<Record<string, string>>,
   kept: (problem: Problem) => boolean,
 ) {

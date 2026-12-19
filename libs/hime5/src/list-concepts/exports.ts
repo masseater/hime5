@@ -95,7 +95,7 @@ const groupSubpaths = (
   );
 };
 
-const collectTargetRecords = Effect.fn("collectTargetRecords")(function* collectTargetRecords(
+const collectTargetRecords = Effect.fn(function* collectTargetRecords(
   project: Project,
   context: { readonly root: string; readonly packageDir: string },
   target: readonly [string, string],
@@ -136,32 +136,34 @@ const buildExportIndex = (records: readonly ExportRecord[]): ExportIndex => {
   };
 };
 
-export const exportIndexForProject = Effect.fn("exportIndexForProject")(
-  function* exportIndexForProject(root: string, configPath: string, project: Project) {
-    const files = yield* RepositoryFiles;
-    const packageDir = yield* packageDirectoryOf(root)(files.dirname(configPath));
-    const manifest = yield* readManifest(packageDir);
-    if (Option.isNone(manifest) || !Predicate.isNotNullish(manifest.value.exports)) {
-      return buildExportIndex([]);
-    }
-    const targets = pipe(
-      exportEntriesOf(manifest.value.exports),
-      Arr.filter(isPublicSubpath),
-      Arr.flatMap(([subpath, target]) =>
-        pipe(
-          targetsIn(target),
-          Arr.map((candidate) => [subpath, candidate] as const),
-        ),
+export const exportIndexForProject = Effect.fn(function* exportIndexForProject(
+  root: string,
+  configPath: string,
+  project: Project,
+) {
+  const files = yield* RepositoryFiles;
+  const packageDir = yield* packageDirectoryOf(root)(files.dirname(configPath));
+  const manifest = yield* readManifest(packageDir);
+  if (Option.isNone(manifest) || !Predicate.isNotNullish(manifest.value.exports)) {
+    return buildExportIndex([]);
+  }
+  const targets = pipe(
+    exportEntriesOf(manifest.value.exports),
+    Arr.filter(isPublicSubpath),
+    Arr.flatMap(([subpath, target]) =>
+      pipe(
+        targetsIn(target),
+        Arr.map((candidate) => [subpath, candidate] as const),
       ),
-    );
-    const nested = yield* Effect.forEach(
-      targets,
-      (target) => collectTargetRecords(project, { root, packageDir }, target),
-      { concurrency: 1 },
-    );
-    return buildExportIndex(Arr.flatten(nested));
-  },
-);
+    ),
+  );
+  const nested = yield* Effect.forEach(
+    targets,
+    (target) => collectTargetRecords(project, { root, packageDir }, target),
+    { concurrency: 1 },
+  );
+  return buildExportIndex(Arr.flatten(nested));
+});
 
 export const mergeExportPaths = (
   existing: readonly string[],

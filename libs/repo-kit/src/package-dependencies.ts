@@ -75,16 +75,13 @@ const SCRIPT_SUFFIXES: readonly (readonly [string, string])[] = [
 /** @hime5 repo-kit.package-dependencies.start */
 const START = 0;
 
-export const readManifest = Effect.fn("readManifest")(function* readManifest(directory: string) {
+export const readManifest = Effect.fn(function* readManifest(directory: string) {
   const files = yield* RepositoryFiles;
   const text = yield* files.readFile(files.join(directory, PACKAGE_JSON_FILE));
   return pipe(text, Option.flatMap(decodePackageJson));
 });
 
-export const installedManifest = Effect.fn("installedManifest")(function* installedManifest(
-  name: string,
-  base: string,
-) {
+export const installedManifest = Effect.fn(function* installedManifest(name: string, base: string) {
   const files = yield* RepositoryFiles;
   return yield* pipe(
     findPackageJson(name, base),
@@ -156,7 +153,7 @@ const declarationsCandidateFor = (entryPath: string): Option.Option<string> => {
   );
 };
 
-const firstDeclarationsAmong = Effect.fn("firstDeclarationsAmong")(function* firstDeclarations(
+const firstDeclarationsAmong = Effect.fn(function* firstDeclarations(
   directory: string,
   entryPaths: readonly string[],
 ) {
@@ -198,7 +195,7 @@ const rootEntryPaths = (manifest: PackageJson): readonly string[] =>
     Option.fromUndefinedOr(manifest.main),
   ]);
 
-const subpathEntriesOf = Effect.fn("subpathEntriesOf")(function* subpathEntriesOf(
+const subpathEntriesOf = Effect.fn(function* subpathEntriesOf(
   packageName: string,
   directory: string,
   manifest: PackageJson,
@@ -220,7 +217,7 @@ const subpathEntriesOf = Effect.fn("subpathEntriesOf")(function* subpathEntriesO
   return Arr.getSomes(found);
 });
 
-const entriesOfDependency = Effect.fn("entriesOfDependency")(function* entriesOfDependency(
+const entriesOfDependency = Effect.fn(function* entriesOfDependency(
   packageName: string,
   directory: string,
 ) {
@@ -270,9 +267,7 @@ export const workspaceDependencies = (manifest: PackageJson): readonly string[] 
 
 const entryOrder = Order.mapInput(Order.String, (entry: DependencyEntry) => entry.specifier);
 
-export const dependencyEntries = Effect.fn("dependencyEntries")(function* dependencyEntries(
-  packageDirectory: string,
-) {
+export const dependencyEntries = Effect.fn(function* dependencyEntries(packageDirectory: string) {
   const files = yield* RepositoryFiles;
   const manifest = yield* readManifest(packageDirectory);
   if (Option.isNone(manifest)) {
