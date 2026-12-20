@@ -70,8 +70,8 @@ const runRules =
         if (isNativeRule(rule)) {
           return checkNative(input)({ id, rule, options });
         }
-        const reported = rule.check(concepts, options);
-        return Effect.succeed(pipe(reported, Arr.map(findingOf(id))));
+        const reported = pipe(rule.check(concepts, options), Arr.map(findingOf(id)));
+        return Effect.succeed(reported);
       },
       { concurrency: 1 },
     ).pipe(Effect.map(Arr.flatten));

@@ -1,3 +1,4 @@
+import type { ToolCli } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, Path, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
@@ -175,5 +176,11 @@ const tag = Command.make("tag", { directory }, (input) =>
   ),
 );
 
-/** @hime5 hime5.cli.commands */
-export const nonCheckCommands = [tag, similar, concepts, compare, report, projectFacts];
+/**
+ * @hime5 hime5.cli.cli
+ * @stability experimental
+ */
+export const cli: ToolCli = (command, commands) =>
+  command.pipe(
+    Command.withSubcommands([...commands, tag, similar, concepts, compare, report, projectFacts]),
+  );
