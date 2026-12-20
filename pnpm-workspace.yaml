@@ -58,8 +58,6 @@ permissions:
     skills: true
 audit:
   ignorePrune: true
-patchedDependencies:
-  oxlint@1.97.0: patches/oxlint@1.97.0.patch # exit: npm:oxlint@>1.97.0
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - "@r_masseater/*"
