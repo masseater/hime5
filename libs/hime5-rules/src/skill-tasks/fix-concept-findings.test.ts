@@ -7,7 +7,7 @@ import {
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Layer, Predicate, Record as Rec, Schema, pipe } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vite-plus/test";
 
@@ -22,7 +22,7 @@ import {
 
 const stringify = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** @hime5 hime5.test.skill-tasks.no-solution */
+/** @hime5 hime5-rules.test.skill-tasks.no-solution */
 const NO_SOLUTION: Readonly<Record<string, string>> = {};
 
 const taskRepository = Effect.fn(function* taskRepository(
@@ -103,17 +103,17 @@ const moduleOf = Effect.fn(function* moduleOf(root: string, file: string) {
 const isPredicate = (value: unknown): value is (...args: readonly unknown[]) => boolean =>
   Predicate.isFunction(value);
 
-/** @hime5 hime5.test.skill-tasks.predicate */
+/** @hime5 hime5-rules.test.skill-tasks.predicate */
 const PredicateSchema = Schema.declare(isPredicate);
 
-/** @hime5 hime5.test.skill-tasks.orders-module */
+/** @hime5 hime5-rules.test.skill-tasks.orders-module */
 const OrdersModule = Schema.Struct({
   PAGE_SIZE: Schema.Finite,
   isOpen: PredicateSchema,
   isClosed: PredicateSchema,
 });
 
-/** @hime5 hime5.test.skill-tasks.graded */
+/** @hime5 hime5-rules.test.skill-tasks.graded */
 interface Graded {
   readonly problems: readonly string[];
   readonly reported: readonly string[];
@@ -130,10 +130,13 @@ const passes = Effect.fn(function* passes(graded: Graded, behavior: unknown) {
   );
 });
 
-/** @hime5 hime5.test.skill-tasks.order-statuses */
-const ORDER_STATUSES = ["draft", "paid", "shipped", "cancelled"] as const;
+/** @hime5 hime5-rules.test.skill-tasks.status-positions */
+const STATUS_POSITIONS = { draft: 0, paid: 1, shipped: 2, cancelled: 3 };
 
-/** @hime5 hime5.test.skill-tasks.fix-behavior */
+/** @hime5 hime5-rules.test.skill-tasks.order-statuses */
+const ORDER_STATUSES = Rec.keys(STATUS_POSITIONS);
+
+/** @hime5 hime5-rules.test.skill-tasks.fix-behavior */
 const FIX_BEHAVIOR = {
   pageSize: 25,
   open: [true, true, false, false],
@@ -159,7 +162,7 @@ const gradeFix = Effect.fn(function* gradeFix(solution: Readonly<Record<string, 
   return { ...graded, behavior };
 });
 
-/** @hime5 hime5.test.skill-tasks.starting-files-fail */
+/** @hime5 hime5-rules.test.skill-tasks.starting-files-fail */
 const startingFilesFail = Effect.gen(function* startingFilesFail() {
   const graded = yield* gradeFix(NO_SOLUTION);
   const passed = yield* passes(graded, FIX_BEHAVIOR);
@@ -179,7 +182,7 @@ const startingFilesFail = Effect.gen(function* startingFilesFail() {
   expect(graded.behavior).toStrictEqual(FIX_BEHAVIOR);
 });
 
-/** @hime5 hime5.test.skill-tasks.deriving-from-owner-passes */
+/** @hime5 hime5-rules.test.skill-tasks.deriving-from-owner-passes */
 const derivingFromOwnerPasses = Effect.gen(function* derivingFromOwnerPasses() {
   const graded = yield* gradeFix(FIX_CORRECT);
   const passed = yield* passes(graded, FIX_BEHAVIOR);
@@ -187,7 +190,7 @@ const derivingFromOwnerPasses = Effect.gen(function* derivingFromOwnerPasses() {
   expect(passed).toBe(true);
 });
 
-/** @hime5 hime5.test.skill-tasks.distinct-allowance-fails */
+/** @hime5 hime5-rules.test.skill-tasks.distinct-allowance-fails */
 const distinctAllowanceFails = Effect.gen(function* distinctAllowanceFails() {
   const graded = yield* gradeFix(FIX_DISTINCT_ALLOWANCE);
   const passed = yield* passes(graded, FIX_BEHAVIOR);
@@ -200,7 +203,7 @@ const distinctAllowanceFails = Effect.gen(function* distinctAllowanceFails() {
   ]);
 });
 
-/** @hime5 hime5.test.skill-tasks.new-concept-id-fails */
+/** @hime5 hime5-rules.test.skill-tasks.new-concept-id-fails */
 const newConceptIdFails = Effect.gen(function* newConceptIdFails() {
   const graded = yield* gradeFix(FIX_NEW_CONCEPT_ID);
   const passed = yield* passes(graded, FIX_BEHAVIOR);

@@ -1,6 +1,5 @@
-export { TOOL_NAME } from "#/tool-name.ts";
-export { checkRepository, projectFactsAt, repositoryFactsOf } from "./check.ts";
-export { checkRepositoryInParallel, FACTS_COMMAND, projectFactsInParallel } from "./parallel.ts";
+export { checkRepository, projectFactsAt } from "./check.ts";
+export { FACTS_COMMAND, projectFactsInParallel } from "./parallel.ts";
 export { recordProjectFacts } from "./record.ts";
 export { annotationsOf, moduleDeclarationsIn } from "./concept-tags.ts";
 export { declaredConstValuesOf, literalValueAt } from "./const-values.ts";
