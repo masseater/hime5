@@ -157,7 +157,7 @@ const siteBehind =
       Option.orElse(() => annotationSite(context)(expression)),
     );
 
-const isFlowSource = (node: Node): node is Expression =>
+export const isFlowSource = (node: Node): node is Expression =>
   isIdentifier(node) || isPropertyAccessExpression(node) || isElementAccessExpression(node);
 
 const flowOf =

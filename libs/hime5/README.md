@@ -11,6 +11,8 @@ Keeps every concept of a TypeScript repository in one place.
 hime5 .
 ```
 
+`hime5 .` reads the TypeScript projects of the repository in as many worker processes as there are idle cores and memory for them, and reports the same problems as reading them one after another.
+
 `hime5 . --tag-missing` adds the missing tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. Run `hime5 .` and `hime5 report` after it to fix what remains.
 
 `hime5 report` outputs similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances. It never fails.

@@ -7,6 +7,7 @@ import { projectFactsOf } from "./analysis.ts";
 import { NO_FACTS } from "./facts.ts";
 import type { ProjectFacts } from "./facts.ts";
 import { ownerScannerOf } from "./owner-scan.ts";
+import { prefetchProject } from "./prefetch.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
 
 export const projectFactsAt = (
@@ -17,6 +18,9 @@ export const projectFactsAt = (
   return (configPath) =>
     withProject(workspace)(configPath)((project) =>
       Effect.gen(function* collectFacts() {
+        yield* Effect.sync(() => {
+          prefetchProject(project);
+        }).pipe(Effect.withSpan("prefetchProject"));
         const ownerScan = yield* scanOwners(configPath, project);
         return yield* Effect.sync(() => projectFactsOf({ ownerScan, sourceChecks })(project)).pipe(
           Effect.withSpan("analyzeProject"),

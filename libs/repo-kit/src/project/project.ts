@@ -9,6 +9,7 @@ import { NODE_MODULES, RepositoryFiles } from "#/repository-files.ts";
 
 import { libraryCache, libraryIndex } from "./library.ts";
 import type { LibraryCache, LibraryIndex } from "./library.ts";
+import { memoizedChecker } from "./memo-checker.ts";
 import { annotateResources } from "./telemetry.ts";
 
 /** @hime5 repo-kit.project.project */
@@ -166,7 +167,7 @@ const buildProject = Effect.fn(function* buildProject(
       { ...parsed.options, noEmit: true },
     ),
   ).pipe(Effect.withSpan("createProgram"));
-  const { checker } = program.getProject();
+  const checker = memoizedChecker(api, program.getProject().checker);
   const computedLibrary = new Map<true, LibraryIndex>();
   return {
     packageName: info.name,

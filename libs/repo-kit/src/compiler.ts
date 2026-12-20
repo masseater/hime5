@@ -74,5 +74,11 @@ export {
   isVariableDeclarationList,
   isVariableStatement,
 } from "tsrs/ast/is";
-export { API, IndexKind, SignatureKind, SymbolFlags } from "tsrs/sync";
-export type { Checker, ParsedCommandLine, Program, Symbol as TypeSymbol, Type } from "tsrs/sync";
+export { API, Checker, IndexKind, SignatureKind, SymbolFlags } from "tsrs/sync";
+export type {
+  AnyAPIRequestGenerator,
+  ParsedCommandLine,
+  Program,
+  Symbol as TypeSymbol,
+  Type,
+} from "tsrs/sync";

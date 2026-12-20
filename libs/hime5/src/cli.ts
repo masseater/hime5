@@ -2,12 +2,14 @@ import manifest from "@r_masseater/hime5/package.json" with { type: "json" };
 import { runMainWith } from "@r_masseater/node-repo/node-main";
 import { nodeRepositoryFiles } from "@r_masseater/repo-kit/node-repository-files";
 import { formatProblem } from "@r_masseater/repo-kit/problem";
-import { Array as Arr, Console, Effect, Path } from "effect";
+import { Array as Arr, Console, Effect, Path, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
 import {
-  checkRepository,
+  checkRepositoryInParallel,
+  FACTS_COMMAND,
   formatTagMissing,
+  recordProjectFacts,
   similarShapes,
   tagMissing,
   TOOL_NAME,
@@ -31,6 +33,9 @@ import {
 /** @hime5 hime5.cli.minimum-compare-files */
 const MINIMUM_COMPARE_FILES = 2;
 
+/** @hime5 hime5.cli.minimum-projects */
+const MINIMUM_PROJECTS = 1;
+
 const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
   if (Arr.isReadonlyArrayNonEmpty(problems)) {
     return Effect.fail(`${problems.length} problem(s) found`);
@@ -41,13 +46,29 @@ const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> 
 const check = Effect.fn(function* check(directory: string) {
   const path = yield* Path.Path;
   const root = path.resolve(directory);
-  const problems = yield* checkRepository(root);
+  const problems = yield* checkRepositoryInParallel(root);
   yield* Effect.forEach(
     problems,
     (problem) => Console.log(formatProblem((file) => path.relative(root, file))(problem)),
     { concurrency: 1, discard: true },
   );
   return yield* failWhenAny(problems);
+});
+
+const runProjectFacts = Effect.fn(function* runProjectFacts(
+  directory: string,
+  configs: readonly string[],
+) {
+  const path = yield* Path.Path;
+  const root = path.resolve(directory);
+  yield* recordProjectFacts({
+    root,
+    configs: pipe(
+      configs,
+      Arr.map((config) => path.resolve(root, config)),
+    ),
+    sourceChecks: [],
+  });
 });
 
 const runTagMissing = Effect.fn(function* runTagMissing(directory: string) {
@@ -115,6 +136,17 @@ const tagMissingFlag = Flag.Boolean("tag-missing").pipe(
   Flag.withDefault(false),
 );
 
+/** @hime5 hime5.cli.project-root */
+const projectRoot = Argument.String("directory").pipe(
+  Argument.withDescription("Repository the project belongs to"),
+);
+
+/** @hime5 hime5.cli.tsconfig-argument */
+const tsconfigs = Argument.String("tsconfig").pipe(
+  Argument.atLeast(MINIMUM_PROJECTS),
+  Argument.withDescription("The tsconfig.json of each project to read"),
+);
+
 /** @hime5 hime5.cli.compare-files */
 const compareFiles = Argument.String("file").pipe(
   Argument.atLeast(MINIMUM_COMPARE_FILES),
@@ -157,6 +189,15 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
   ),
 );
 
+/** @hime5 hime5.cli.project-facts */
+const projectFacts = Command.make(FACTS_COMMAND, { directory: projectRoot, tsconfigs }, (input) =>
+  runProjectFacts(input.directory, input.tsconfigs),
+).pipe(
+  Command.withDescription(
+    "Write the concept facts of some TypeScript projects under node_modules/.cache/hime5, which is how hime5 runs the projects of a repository in parallel.",
+  ),
+);
+
 /** @hime5 hime5.cli.command */
 const command = Command.make(
   TOOL_NAME,
@@ -167,7 +208,7 @@ const command = Command.make(
     }
     return check(input.directory);
   },
-).pipe(Command.withSubcommands([similar, concepts, compare, report]));
+).pipe(Command.withSubcommands([similar, concepts, compare, report, projectFacts]));
 
 /** @internal */
 export const runCli = (): void => {

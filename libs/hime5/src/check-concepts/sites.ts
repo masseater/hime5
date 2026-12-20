@@ -220,7 +220,7 @@ const unionValuesOf =
       ),
     );
 
-const isExpressionSite = (
+export const isExpressionSite = (
   node: Node,
 ): node is ArrayLiteralExpression | ObjectLiteralExpression | CallExpression =>
   isArrayLiteralExpression(node) || isObjectLiteralExpression(node) || isCallExpression(node);

@@ -1,6 +1,8 @@
 export { declarationKey, describeLibraryType, isObjectType, locationOf } from "./library.ts";
 export type { DeclarationLocation, LibraryShape, LibraryVocabulary } from "./library.ts";
 export { installedPackages, workspaceClosure } from "./inputs.ts";
+export { prefetchOf } from "./memo-checker.ts";
+export type { Prefetch } from "./memo-checker.ts";
 export { implementationFingerprint } from "./implementation.ts";
 export {
   listConfigFiles,
