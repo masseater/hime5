@@ -5,7 +5,7 @@
   "description": "Reads a repository for the checks that msch and the concept checker run: the files git lists, problems at a position, and the TypeScript projects of each tsconfig.json with the vocabularies of their dependencies.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masseater/ecosystems.git",
+    "url": "git+https://github.com/masseater/hime5.git",
     "directory": "libs/repo-kit"
   },
   "type": "module",
@@ -31,8 +31,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/vitest": "catalog:",
-    "@r_masseater/node-repo": "workspace:*",
-    "@r_masseater/workers-otel": "workspace:*",
+    "@r_masseater/node-repo": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "pathe": "catalog:",
@@ -43,7 +42,7 @@
   "peerDependencies": {
     "@effect/platform-node": "^4.1.0",
     "@effect/platform-node-shared": "^4.1.0",
-    "@r_masseater/node-repo": "workspace:*",
+    "@r_masseater/node-repo": "catalog:",
     "effect": "^4.1.0",
     "pathe": "^2.0.3",
     "tsrs": ">=7.1.0-beta.tsrs7"
