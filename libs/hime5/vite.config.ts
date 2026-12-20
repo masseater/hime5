@@ -1,11 +1,13 @@
 import { library } from "@r_masseater/msch/library";
 import { LOCKED } from "@r_masseater/msch/locked-inputs";
-import { otlp } from "@r_masseater/workers-otel/vitest-otlp";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  plugins: [otlp()],
-  pack: await library({ directory: import.meta.dirname, tsconfig: "tsconfig.build.json" }),
+  pack: await library({
+    directory: import.meta.dirname,
+    tsconfig: "tsconfig.build.json",
+    dts: true,
+  }),
   test: {
     include: ["src/**/*.test.ts"],
     isolate: false,

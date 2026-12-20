@@ -1,0 +1,182 @@
+import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
+import { assert, layer } from "@effect/vitest";
+import type { Outcome, ToolError, ToolServices } from "@r_masseater/vpa";
+import { checkTool } from "@r_masseater/vpa/run";
+import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
+import type { Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { TestClock } from "effect/testing";
+
+import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
+import { linter } from "./linter.ts";
+import type { Hime5Settings } from "./types.ts";
+
+/** @hime5 hime5.test.boundary.fixture-services */
+type FixtureServices = ToolServices | Scope.Scope;
+
+/** @hime5 hime5.test.boundary.files */
+const FILES = {
+  "package.json": '{ "name": "@acme/shop", "type": "module" }\n',
+  "tsconfig.json":
+    '{ "compilerOptions": { "strict": true, "module": "nodenext", "moduleResolution": "nodenext", "target": "esnext", "noEmit": true, "allowImportingTsExtensions": true }, "include": ["src"] }\n',
+  "src/status.ts": `/** @hime5 shop.status.order-status */
+export const ORDER_STATUS = ["draft", "paid"] as const;
+
+export const UNTAGGED = 1;
+`,
+  "src/skipped.ts": "export const SKIPPED = 2;\n",
+};
+
+/** @hime5 hime5.test.boundary.native-plugin */
+const NATIVE = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
+
+/** @hime5 hime5.test.boundary.native-timeout */
+const NATIVE_TIMEOUT = 600_000;
+
+/** @hime5 hime5.test.boundary.plugin */
+const local = definePlugin({
+  rules: {
+    "concept-tag": defineRule({
+      meta: { description: "Reports every concept-tag problem" },
+      check: ({ problems }) =>
+        pipe(
+          problems,
+          Arr.filter(({ rule }) => rule === "concept-tag"),
+        ),
+    }),
+    "owner-count": defineRule({
+      meta: { description: "Reports the number of owners" },
+      check: ({ owners }) =>
+        pipe(
+          owners,
+          Arr.map(({ file, line, column, id }) => ({
+            rule: "owner-count",
+            file,
+            line,
+            column,
+            message: id,
+          })),
+        ),
+    }),
+  },
+});
+
+const repository = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "hime5-" }).pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, content]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, content)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
+
+const checked = (
+  root: string,
+  settings: Hime5Settings,
+  given: readonly string[] = [],
+): Effect.Effect<Outcome, ToolError, ToolServices> =>
+  TestClock.withLive(
+    linter.check({ key: "hime5", root, configFiles: [], settings, arguments: given }),
+  );
+
+const pairsOf = (outcome: Outcome): readonly string[] =>
+  pipe(
+    outcome.findings,
+    Arr.map(({ rule, file, line }) => `${rule} ${file}:${String(line)}`),
+    Arr.sortBy(Str.Order),
+  );
+
+/** @hime5 hime5.test.boundary.refuses-no-rules */
+const refusesNoRules = Effect.gen(function* refusesNoRules() {
+  const root = yield* repository({
+    ...FILES,
+    "vite.config.ts": "export default { hime5: {} };\n",
+  });
+  const failure = yield* checkTool(hime5, root).pipe(TestClock.withLive, Effect.flip);
+  assert.isTrue(Str.includes("有効なルールが 0 個")(failure.message));
+});
+
+/** @hime5 hime5.test.boundary.runs-typescript-and-rust */
+const runsTypeScriptAndRust = Effect.gen(function* runsTypeScriptAndRust() {
+  const root = yield* repository(FILES);
+  const outcome = yield* checked(root, {
+    plugins: { local, rs: nativePlugin(NATIVE) },
+    rules: {
+      "local/concept-tag": "error",
+      "local/owner-count": "error",
+      "rs/small-owner": "error",
+    },
+  });
+  assert.deepStrictEqual(pairsOf(outcome), [
+    "local/concept-tag src/skipped.ts:1",
+    "local/concept-tag src/status.ts:4",
+    "local/owner-count src/status.ts:2",
+    "rs/small-owner src/status.ts:2",
+  ]);
+});
+
+/** @hime5 hime5.test.boundary.turns-one-rule-off */
+const turnsOneRuleOff = Effect.gen(function* turnsOneRuleOff() {
+  const root = yield* repository(FILES);
+  const outcome = yield* checked(root, {
+    plugins: { local, rs: nativePlugin(NATIVE) },
+    rules: {
+      "local/concept-tag": "off",
+      "local/owner-count": "error",
+      "rs/small-owner": ["error", { minimum: 2 }],
+    },
+  });
+  assert.deepStrictEqual(pairsOf(outcome), ["local/owner-count src/status.ts:2"]);
+});
+
+/** @hime5 hime5.test.boundary.ignores-and-arguments */
+const ignoresAndArguments = Effect.gen(function* ignoresAndArguments() {
+  const root = yield* repository(FILES);
+  const settings: Hime5Settings = {
+    plugins: { local },
+    rules: { "local/concept-tag": "error" },
+    ignores: ["src/skipped.ts"],
+  };
+  const ignored = yield* checked(root, settings);
+  assert.deepStrictEqual(pairsOf(ignored), ["local/concept-tag src/status.ts:4"]);
+  const given = yield* checked(root, { ...settings, ignores: [] }, ["src/skipped.ts"]);
+  assert.deepStrictEqual(pairsOf(given), ["local/concept-tag src/skipped.ts:1"]);
+});
+
+layer(fixtureLayer)("hime5", (it) => {
+  it.effect("refuses to run without a rule", () => refusesNoRules);
+
+  it.effect(
+    "runs a rule written in Rust next to one written in TypeScript",
+    () => runsTypeScriptAndRust,
+    { timeout: NATIVE_TIMEOUT },
+  );
+
+  it.effect(
+    "runs a rule written in Rust with options and leaves a rule turned off",
+    () => turnsOneRuleOff,
+    {
+      timeout: NATIVE_TIMEOUT,
+    },
+  );
+
+  it.effect(
+    "keeps findings to the files that are not ignored and that are given",
+    () => ignoresAndArguments,
+  );
+});

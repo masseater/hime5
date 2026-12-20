@@ -1,25 +1,85 @@
 # @r_masseater/hime5
 
-Keeps every concept of a TypeScript repository in one place.
+![Logo](https://raw.githubusercontent.com/masseater/hime5/main/logo.svg)
+
+A concept linter for TypeScript repositories, configured in the `hime5` key of the `vite.config.ts` of a [Vite+](https://viteplus.dev) repository. It reads every `tsconfig.json` project with [tsrs](https://github.com/oxc-project/tsrs) and runs rules written in TypeScript or Rust, and it has no rules of its own: the official ones are in [`@r_masseater/hime5-rules`](https://www.npmjs.com/package/@r_masseater/hime5-rules).
 
 - Every module-scope constant that holds a value names its concept: `/** @hime5 retry.limit */`.
 - Every module-scope type that no value derives names its concept the same way. A type derived with `typeof` takes no tag.
 - One concept id is defined once in the repository.
 - A finite value set or an object shape is written only by the constant that owns it, and every other place derives from that owner.
 
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+
 ```sh
-hime5 .
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width tsrs
 ```
 
-`hime5 .` reads the TypeScript projects of the repository in as many worker processes as there are idle cores and memory for them, and reports the same problems as reading them one after another.
+```ts
+import { hime5 } from "@r_masseater/hime5";
+import { recommended } from "@r_masseater/hime5-rules";
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
 
-`hime5 . --tag-missing` adds the missing tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. Run `hime5 .` and `hime5 report` after it to fix what remains.
+export default defineConfig({
+  hime5: {
+    extends: [recommended()],
+    rules: { "concepts/library-shape": "off" },
+    ignores: ["**/*.test.ts"],
+  },
+  run: { tasks: { hime5: hime5.task } },
+});
+```
 
-`hime5 report` outputs similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances. It never fails.
+```sh
+vp run hime5
+```
 
-## Agent skills
+Without a rule turned on, the run fails with `0 enabled rules`. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads the projects in as many worker processes as there are idle cores and memory for them.
 
-The package ships agent skills in `skills/`. Add `permissions: { "@r_masseater/hime5": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
+## Commands
+
+```sh
+vp exec hime5 tag
+vp exec hime5 report
+vp exec hime5 similar
+vp exec hime5 concepts --json
+vp exec hime5 compare a.json b.json
+```
+
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
+
+## Write a rule
+
+A rule receives the concepts and owners that the linter found, and the problems it found, each named by rule.
+
+```ts
+import { definePlugin, defineRule } from "@r_masseater/hime5";
+
+const smallOwner = defineRule({
+  meta: { description: "An owner holds at least three values" },
+  check: ({ owners }) =>
+    owners
+      .filter(({ values }) => values.length < 3)
+      .map(({ file, line, column, id }) => ({
+        rule: "small-owner",
+        file,
+        line,
+        column,
+        message: `${id} holds fewer than three values`,
+      })),
+});
+
+export const local = definePlugin({ rules: { "small-owner": smallOwner } });
+```
+
+Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list: depend on the `hime5-core` crate in the `crate` directory of this package and export the plugin with `nativePlugin`.
+
+## Skills
+
+- [adopt-concept-checks](skills/adopt-concept-checks/SKILL.md)
 
 ## License
 

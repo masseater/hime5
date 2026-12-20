@@ -16,7 +16,7 @@ import {
   pipe,
 } from "effect";
 
-import { checkRepository } from "./check.ts";
+import { repositoryFactsOf } from "./check.ts";
 import { projectFactsJson } from "./facts.ts";
 import { factsFileOf } from "./record.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
@@ -184,7 +184,7 @@ export interface WorkerRun {
 }
 
 /** @internal */
-export const checkInWorkers = Effect.fn(function* checkInWorkers({
+export const factsInWorkers = Effect.fn(function* factsInWorkers({
   root,
   configs,
   self,
@@ -201,20 +201,31 @@ export const checkInWorkers = Effect.fn(function* checkInWorkers({
       }),
     { concurrency: "unbounded", discard: true },
   );
-  const facts = yield* Effect.forEach(configs, (config) => readFacts(root, config), {
+  return yield* Effect.forEach(configs, (config) => readFacts(root, config), {
     concurrency: 1,
   });
-  return yield* repositoryProblemsAt(root, facts);
+});
+
+/** @internal */
+export const checkInWorkers = Effect.fn(function* checkInWorkers(run: WorkerRun) {
+  const facts = yield* factsInWorkers(run);
+  return yield* repositoryProblemsAt(run.root, facts);
+});
+
+/** @internal */
+export const projectFactsInParallel = Effect.fn(function* projectFactsInParallel(root: string) {
+  const configs = yield* listConfigFiles(root);
+  const workers = yield* workersFor(Num.max(ONE, configs.length));
+  if (workers === ONE) {
+    return yield* repositoryFactsOf(root);
+  }
+  return yield* factsInWorkers({ root, configs, self: currentCommand(), workers });
 });
 
 /** @internal */
 export const checkRepositoryInParallel = Effect.fn(function* checkRepositoryInParallel(
   root: string,
 ) {
-  const configs = yield* listConfigFiles(root);
-  const workers = yield* workersFor(Num.max(ONE, configs.length));
-  if (workers === ONE) {
-    return yield* checkRepository(root);
-  }
-  return yield* checkInWorkers({ root, configs, self: currentCommand(), workers });
+  const facts = yield* projectFactsInParallel(root);
+  return yield* repositoryProblemsAt(root, facts);
 });

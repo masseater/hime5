@@ -1,6 +1,6 @@
 ---
 name: fix-concept-findings
-description: Use when the hime5 concept check (run as `hime5 .` or through msch) fails on a TypeScript repository and its findings must be fixed - concept-tag, owner-annotation, owner-value-set, owner-extension, duplicate-value-set, owned-literal, hand-written-names, library-value-set or library-shape - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with adopt-concept-checks.
+description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
 ---
 
 # fix-concept-findings
@@ -9,17 +9,17 @@ hime5 keeps each concept of a TypeScript repository in one place. Every finding 
 
 ## Setup
 
-Run the check from the repository root:
+The rules of this package run when `hime5` in `vite.config.ts` extends `recommended()` of `@r_masseater/hime5-rules`; a rule that does not apply to the repository is turned off one by one, such as `rules: { "concepts/library-shape": "off" }`. Run the check from the repository root:
 
 ```sh
-hime5 .
+vp run hime5
 ```
 
-- It prints one line per finding, `file:line:column [rule] message`, and exits with `hime5: N problem(s) found` and code 1. With no findings it prints nothing and exits 0.
+- It prints one line per finding with its rule id (`concepts/concept-tag`, `concepts/owner-value-set` and so on) and exits with code 1. With no findings it exits 0.
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository, or for a file that `.gitignore` excludes or that no `tsconfig.json` includes, it reports nothing and still exits 0, so a clean result there proves nothing.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's, and every `@hime5-distinct` allowance with its reason.
+After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's, and every `@hime5-distinct` allowance with its reason.
 
 ## Core Patterns
 
@@ -121,7 +121,7 @@ A union of two owners, or a new tagged object that spreads the owner (`{ ...ORDE
 export type CssMediaScheme = "light" | "dark" | "no-preference";
 ```
 
-It must sit in the same JSDoc block as a valid `@hime5` id, once, on one line, with a reason. It is rejected on a derived declaration, on a scalar and on a set that overlaps no owner. Every allowance appears under `Distinct value sets` in `hime5 report`, so a reviewer reads each reason. Sets of numbers that merely coincide across different concept ids fail nothing and need no allowance; `hime5 report` still lists them under `Equal value sets`.
+It must sit in the same JSDoc block as a valid `@hime5` id, once, on one line, with a reason. It is rejected on a derived declaration, on a scalar and on a set that overlaps no owner. Every allowance appears under `Distinct value sets` in `vp exec hime5 report`, so a reviewer reads each reason. Sets of numbers that merely coincide across different concept ids fail nothing and need no allowance; `vp exec hime5 report` still lists them under `Equal value sets`.
 
 ### Dependency types and hand-written name lists
 
@@ -140,11 +140,11 @@ The id does not make it a new concept: identity is judged by the values, so this
 
 ### HIGH: Silencing a restated set with @hime5-distinct
 
-A made-up reason such as `Open statuses are their own concept` makes `hime5 .` pass, but the set is still a copy that will drift from the owner, and `hime5 report` lists it. Keep `@hime5-distinct` for sets whose meaning is independent of the owner.
+A made-up reason such as `Open statuses are their own concept` makes `vp run hime5` pass, but the set is still a copy that will drift from the owner, and `vp exec hime5 report` lists it. Keep `@hime5-distinct` for sets whose meaning is independent of the owner.
 
 ### HIGH: Widening the type to escape the check
 
-`export const OPEN: readonly string[] = ["draft", "paid"]` is not reported by `hime5 .` because `string` is not the owner's type, but `hime5 report` lists both values under `Owner literals in non-owner positions`. Type it with the owner's type and write the values through the owner.
+`export const OPEN: readonly string[] = ["draft", "paid"]` is not reported by `vp run hime5` because `string` is not the owner's type, but `vp exec hime5 report` lists both values under `Owner literals in non-owner positions`. Type it with the owner's type and write the values through the owner.
 
 ### MEDIUM: Writing a description after the id
 
@@ -152,7 +152,7 @@ A made-up reason such as `Open statuses are their own concept` makes `hime5 .` p
 
 ### MEDIUM: Splitting tags across blocks
 
-`/** @internal */` followed by `/** @hime5 page.limit */` is a `concept-tag` finding, and `hime5 . --tag-missing` skips such a declaration. Merge them into one block.
+`/** @internal */` followed by `/** @hime5 page.limit */` is a `concept-tag` finding, and `vp exec hime5 tag` skips such a declaration. Merge them into one block.
 
 ### MEDIUM: Tagging a derived type or constant
 
@@ -160,8 +160,8 @@ A made-up reason such as `Open statuses are their own concept` makes `hime5 .` p
 
 ## Completion
 
-1. `hime5 .` prints nothing and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
+1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
+2. `vp exec hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.
@@ -169,6 +169,5 @@ If a finding persists after a fix, read its message again: it names the owner (`
 ## 出典
 
 - [README](../../README.md)
-- [concept tags](../../src/check-concepts/concept-tags.ts), [distinct tags](../../src/check-concepts/distinct-tags.ts), [owners](../../src/check-concepts/owners.ts), [value checks](../../src/check-concepts/value-checks.ts), [owned literals](../../src/check-concepts/owner-lookup.ts)
-- [owner tests](../../src/check-concepts/owners.test.ts)
-- [inspection report](../../src/report-concepts/report.ts)
+- [the rules](../../src/rules.ts)
+- [the task check](../../src/skill-tasks/fix-concept-findings.test.ts)

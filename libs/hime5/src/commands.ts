@@ -1,18 +1,12 @@
-import manifest from "@r_masseater/hime5/package.json" with { type: "json" };
-import { runMainWith } from "@r_masseater/node-repo/node-main";
-import { nodeRepositoryFiles } from "@r_masseater/repo-kit/node-repository-files";
-import { formatProblem } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, Console, Effect, Path, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
 import {
-  checkRepositoryInParallel,
   FACTS_COMMAND,
   formatTagMissing,
   recordProjectFacts,
   similarShapes,
   tagMissing,
-  TOOL_NAME,
 } from "#/check-concepts/index.ts";
 import {
   compareConceptFiles,
@@ -29,31 +23,13 @@ import {
   formatInspectionReport,
   reportRepository,
 } from "#/report-concepts/index.ts";
+import { withRepositoryFiles } from "#/repository-files.ts";
 
 /** @hime5 hime5.cli.minimum-compare-files */
 const MINIMUM_COMPARE_FILES = 2;
 
 /** @hime5 hime5.cli.minimum-projects */
 const MINIMUM_PROJECTS = 1;
-
-const failWhenAny = (problems: readonly unknown[]): Effect.Effect<void, string> => {
-  if (Arr.isReadonlyArrayNonEmpty(problems)) {
-    return Effect.fail(`${problems.length} problem(s) found`);
-  }
-  return Effect.void;
-};
-
-const check = Effect.fn(function* check(directory: string) {
-  const path = yield* Path.Path;
-  const root = path.resolve(directory);
-  const problems = yield* checkRepositoryInParallel(root);
-  yield* Effect.forEach(
-    problems,
-    (problem) => Console.log(formatProblem((file) => path.relative(root, file))(problem)),
-    { concurrency: 1, discard: true },
-  );
-  return yield* failWhenAny(problems);
-});
 
 const runProjectFacts = Effect.fn(function* runProjectFacts(
   directory: string,
@@ -71,7 +47,7 @@ const runProjectFacts = Effect.fn(function* runProjectFacts(
   });
 });
 
-const runTagMissing = Effect.fn(function* runTagMissing(directory: string) {
+const runTag = Effect.fn(function* runTag(directory: string) {
   const path = yield* Path.Path;
   const root = path.resolve(directory);
   const result = yield* tagMissing(root);
@@ -128,14 +104,6 @@ const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDefault(false),
 );
 
-/** @hime5 hime5.cli.tag-missing-flag */
-const tagMissingFlag = Flag.Boolean("tag-missing").pipe(
-  Flag.withDescription(
-    "Insert missing @hime5 tags using deterministic ids without modifying existing tags or resolving duplicates",
-  ),
-  Flag.withDefault(false),
-);
-
 /** @hime5 hime5.cli.project-root */
 const projectRoot = Argument.String("directory").pipe(
   Argument.withDescription("Repository the project belongs to"),
@@ -155,7 +123,7 @@ const compareFiles = Argument.String("file").pipe(
 
 /** @hime5 hime5.cli.similar */
 const similar = Command.make("similar", { directory }, (input) =>
-  listSimilar(input.directory),
+  withRepositoryFiles(listSimilar(input.directory)),
 ).pipe(
   Command.withDescription(
     "List pairs of types whose own properties are nearly the same, as candidates for one concept.",
@@ -164,7 +132,7 @@ const similar = Command.make("similar", { directory }, (input) =>
 
 /** @hime5 hime5.cli.concepts */
 const concepts = Command.make("concepts", { directory, json: jsonFlag }, (input) =>
-  runConcepts(input.directory, input.json),
+  withRepositoryFiles(runConcepts(input.directory, input.json)),
 ).pipe(
   Command.withDescription(
     "List every concept in the repository with export paths, usage breakdown, and similarity clusters.",
@@ -173,7 +141,7 @@ const concepts = Command.make("concepts", { directory, json: jsonFlag }, (input)
 
 /** @hime5 hime5.cli.compare */
 const compare = Command.make("compare", { files: compareFiles, json: jsonFlag }, (input) =>
-  runCompare(input.files, input.json),
+  withRepositoryFiles(runCompare(input.files, input.json)),
 ).pipe(
   Command.withDescription(
     "Compare multiple `hime5 concepts --json` reports across repositories for duplicates and overlaps.",
@@ -182,7 +150,7 @@ const compare = Command.make("compare", { files: compareFiles, json: jsonFlag },
 
 /** @hime5 hime5.cli.report */
 const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
-  runReport(input.directory, input.json),
+  withRepositoryFiles(runReport(input.directory, input.json)),
 ).pipe(
   Command.withDescription(
     "Report similar shapes, equal value sets across concept ids, owner literals in non-owner positions, and @hime5-distinct allowances without failing.",
@@ -191,29 +159,21 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
 
 /** @hime5 hime5.cli.project-facts */
 const projectFacts = Command.make(FACTS_COMMAND, { directory: projectRoot, tsconfigs }, (input) =>
-  runProjectFacts(input.directory, input.tsconfigs),
+  withRepositoryFiles(runProjectFacts(input.directory, input.tsconfigs)),
 ).pipe(
   Command.withDescription(
     "Write the concept facts of some TypeScript projects under node_modules/.cache/hime5, which is how hime5 runs the projects of a repository in parallel.",
   ),
 );
 
-/** @hime5 hime5.cli.command */
-const command = Command.make(
-  TOOL_NAME,
-  { directory, tagMissing: tagMissingFlag },
-  (input): ReturnType<typeof check> | ReturnType<typeof runTagMissing> => {
-    if (input.tagMissing) {
-      return runTagMissing(input.directory);
-    }
-    return check(input.directory);
-  },
-).pipe(Command.withSubcommands([similar, concepts, compare, report, projectFacts]));
+/** @hime5 hime5.cli.tag */
+const tag = Command.make("tag", { directory }, (input) =>
+  withRepositoryFiles(runTag(input.directory)),
+).pipe(
+  Command.withDescription(
+    "Insert the missing @hime5 tags with generated ids, skipping every declaration that needs a decision.",
+  ),
+);
 
-/** @internal */
-export const runCli = (): void => {
-  command.pipe(
-    Command.run({ version: manifest.version }),
-    runMainWith({ serviceName: TOOL_NAME, services: nodeRepositoryFiles }),
-  );
-};
+/** @hime5 hime5.cli.commands */
+export const nonCheckCommands = [tag, similar, concepts, compare, report, projectFacts];

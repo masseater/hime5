@@ -32,14 +32,21 @@ export const projectFactsAt = (
     );
 };
 
-export const checkRepository = Effect.fn(function* checkRepository(
+export const repositoryFactsOf = Effect.fn(function* repositoryFactsOf(
   root: string,
   sourceChecks: readonly SourceCheck[] = [],
 ) {
   const workspace = yield* openWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
-  const facts = yield* Effect.forEach(configPaths, projectFactsAt(workspace, sourceChecks), {
+  return yield* Effect.forEach(configPaths, projectFactsAt(workspace, sourceChecks), {
     concurrency: 1,
   });
-  return yield* repositoryProblemsAt(root, facts);
 }, Effect.scoped);
+
+export const checkRepository = Effect.fn(function* checkRepository(
+  root: string,
+  sourceChecks: readonly SourceCheck[] = [],
+) {
+  const facts = yield* repositoryFactsOf(root, sourceChecks);
+  return yield* repositoryProblemsAt(root, facts);
+});

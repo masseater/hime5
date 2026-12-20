@@ -1,3 +1,18 @@
+export { linter } from "#/linter.ts";
+export { definePlugin, defineRule, hime5, nativePlugin } from "#/hime5.ts";
+export type {
+  ConceptEntry,
+  ConceptList,
+  ConceptProblem,
+  ConceptValue,
+  Concepts,
+  Hime5Settings,
+  OwnerEntry,
+  Plugin,
+  Rule,
+  RuleEntry,
+  RuleOptions,
+} from "#/types.ts";
 export {
   checkRepository,
   projectFactsAt,

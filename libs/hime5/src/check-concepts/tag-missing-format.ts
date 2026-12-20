@@ -28,7 +28,7 @@ export const formatTagMissing =
         ...skippedLines,
         "",
         "Next, finish both steps before you stop:",
-        `1. Run \`${TOOL_NAME} .\` and fix every finding it reports, including the skipped declarations above.`,
+        `1. Run \`vp run ${TOOL_NAME}\` and fix every finding it reports, including the skipped declarations above.`,
         `2. Run \`${TOOL_NAME} report\` and merge the similar shapes, equal value sets and owner literals in non-owner positions that it lists, or rename a concept whose id does not name what it means.`,
       ],
       "\n",
