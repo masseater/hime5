@@ -127,10 +127,10 @@ export const isDerivedValueConst =
     return Option.fromUndefinedOr(declaration.initializer).pipe(
       Option.map(unwrapValueExpression),
       Option.exists((init) =>
-        Option.match(containerValuesOf(checker)(checker.getTypeAtLocation(declaration.name)), {
-          onNone: () => false,
-          onSome: (values) => derivesInitializerValues(checker, program, declaration)(init, values),
-        }),
+        Option.exists(
+          containerValuesOf(checker)(checker.getTypeAtLocation(declaration.name)),
+          (values) => derivesInitializerValues(checker, program, declaration)(init, values),
+        ),
       ),
     );
   };
