@@ -1,6 +1,7 @@
 import { valueKey } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Order, pipe } from "effect";
 
+import { hasStringValue } from "#/check-concepts/index.ts";
 import { MINIMUM_SHARED_PROPERTIES, sharedShapeProperties } from "#/concept-report.ts";
 import type {
   ClusterConcept,
@@ -13,6 +14,9 @@ import type {
 
 /** @hime5 hime5.list-clusters.minimum-cluster-size */
 const MINIMUM_CLUSTER_SIZE = 2;
+
+/** @hime5 hime5.list-clusters.single-value */
+const SINGLE_VALUE = 1;
 
 /** @hime5 hime5.list-clusters.next-offset */
 const NEXT_OFFSET = 1;
@@ -54,7 +58,11 @@ const groupByValueKey = (
   const groups = new Map<string, ConceptDefinition[]>();
   const finite = pipe(
     concepts,
-    Arr.filter((concept) => concept.values.length >= MINIMUM_CLUSTER_SIZE),
+    Arr.filter(
+      (concept) =>
+        concept.values.length >= MINIMUM_CLUSTER_SIZE ||
+        (concept.values.length === SINGLE_VALUE && hasStringValue(concept.values)),
+    ),
   );
   for (const concept of finite) {
     const key = canonicalValueSetKey(concept);

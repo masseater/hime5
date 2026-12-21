@@ -214,6 +214,74 @@ const ignoresSameSourcePairs = Effect.sync(() => {
   expect(comparison.matchingShapes).toStrictEqual([]);
 });
 
+const skillFileIn = (
+  repository: string,
+  conceptId: string,
+  value: string | number,
+): ConceptsReport =>
+  makeReport(repository, [
+    makeConcept({
+      conceptId,
+      name: "SKILL_FILE",
+      kind: "const",
+      file: "src/skill.ts",
+      values: [value],
+    }),
+  ]);
+
+/** @hime5 hime5.test.compare-concepts.matches-single-values */
+const matchesSingleValues = Effect.sync(() => {
+  const comparison = compareConceptReports([
+    { source: "a.json", report: skillFileIn("repo-a", "a.skill-file", "SKILL.md") },
+    { source: "b.json", report: skillFileIn("repo-b", "b.skill-file", "SKILL.md") },
+    { source: "c.json", report: skillFileIn("repo-c", "c.skill-file", "AGENTS.md") },
+    { source: "d.json", report: skillFileIn("repo-d", "d.limit", 100) },
+    { source: "e.json", report: skillFileIn("repo-e", "e.limit", 100) },
+  ]);
+
+  expect(
+    pipe(
+      comparison.matchingValues,
+      Arr.map((pair) => [pair.left.conceptId, pair.right.conceptId, pair.sharedValues] as const),
+    ),
+  ).toStrictEqual([["a.skill-file", "b.skill-file", ["SKILL.md"]]]);
+});
+
+/** @hime5 hime5.test.compare-concepts.lists-glossary-candidates */
+const listsGlossaryCandidates = Effect.sync(() => {
+  const comparison = compareConceptReports([
+    { source: "a.json", report: skillFileIn("repo-a", "a.skill-file", "SKILL.md") },
+    { source: "b.json", report: skillFileIn("repo-b", "b.skill-file", "SKILL.md") },
+    { source: "c.json", report: skillFileIn("repo-c", "c.skill-file", "SKILL.md") },
+    { source: "c2.json", report: skillFileIn("repo-c", "c.other", "SKILL.md") },
+    { source: "d.json", report: skillFileIn("repo-a", "a.separator", "/") },
+    { source: "e.json", report: skillFileIn("repo-b", "b.separator", "/") },
+    { source: "f.json", report: skillFileIn("repo-c", "c.separator", "/") },
+    { source: "g.json", report: skillFileIn("repo-a", "a.two", "two.md") },
+    { source: "h.json", report: skillFileIn("repo-b", "b.two", "two.md") },
+  ]);
+
+  expect(
+    pipe(
+      comparison.glossaryCandidates,
+      Arr.map((candidate) => [candidate.value, candidate.repositoryCount] as const),
+    ),
+  ).toStrictEqual([["SKILL.md", 3]]);
+  expect(
+    pipe(
+      comparison.glossaryCandidates,
+      Arr.flatMap((candidate) => candidate.constants),
+      Arr.map((ref) => `${ref.repository}:${ref.conceptId}`),
+    ),
+  ).toStrictEqual([
+    "repo-a:a.skill-file",
+    "repo-b:b.skill-file",
+    "repo-c:c.skill-file",
+    "repo-c:c.other",
+  ]);
+  expect(formatCompareReport(comparison)).toContain("Glossary candidates (1):");
+});
+
 layer(fixtureLayer)("compareConceptFiles", (it) => {
   it.effect(
     "detects duplicate conceptIds, matching/overlapping values and shapes, and round-trips JSON",
@@ -223,4 +291,14 @@ layer(fixtureLayer)("compareConceptFiles", (it) => {
   it.effect("rejects invalid JSON via Effect Schema decoding", () => rejectsInvalidReportJson);
 
   it.effect("does not pair concepts from the same source report", () => ignoresSameSourcePairs);
+
+  it.effect(
+    "matches equal single non-numeric values across concept ids",
+    () => matchesSingleValues,
+  );
+
+  it.effect(
+    "lists values that constants define in three repositories",
+    () => listsGlossaryCandidates,
+  );
 });

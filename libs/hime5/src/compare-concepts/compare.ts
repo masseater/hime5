@@ -1,8 +1,23 @@
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { valueKey } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Effect, Number as Num, Option, Order, Schema, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Number as Num,
+  Option,
+  Order,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 
-import { ConceptsReportJson, ConceptValueSchema, sharedShapeProperties } from "#/concept-report.ts";
+import { hasStringValue } from "#/check-concepts/index.ts";
+import {
+  ConceptKindSchema,
+  ConceptsReportJson,
+  ConceptValueSchema,
+  sharedShapeProperties,
+} from "#/concept-report.ts";
 import type { ConceptDefinition, ConceptsReport, ConceptValue } from "#/concept-report.ts";
 
 /** @hime5 hime5.compare-concepts.match-kind */
@@ -64,12 +79,22 @@ export const ShapeMatchPairSchema = Schema.Struct({
 
 export type ShapeMatchPair = typeof ShapeMatchPairSchema.Type;
 
+/** @hime5 hime5.compare-concepts.glossary-candidate-schema */
+export const GlossaryCandidateSchema = Schema.Struct({
+  value: Schema.String,
+  repositoryCount: Schema.Finite,
+  constants: Schema.Array(ComparedConceptRefSchema),
+});
+
+export type GlossaryCandidate = typeof GlossaryCandidateSchema.Type;
+
 /** @hime5 hime5.compare-concepts.compare-report-schema */
 export const CompareReportSchema = Schema.Struct({
   sources: Schema.Array(CompareSourceSchema),
   duplicateConceptIds: Schema.Array(DuplicateConceptSchema),
   matchingValues: Schema.Array(ValueMatchPairSchema),
   matchingShapes: Schema.Array(ShapeMatchPairSchema),
+  glossaryCandidates: Schema.Array(GlossaryCandidateSchema),
 });
 
 export type CompareReport = typeof CompareReportSchema.Type;
@@ -99,6 +124,12 @@ interface OrderedPair {
 
 /** @hime5 hime5.compare-concepts.minimum-shared-values */
 const MINIMUM_SHARED_VALUES = 2;
+
+/** @hime5 hime5.compare-concepts.single-shared-value */
+const SINGLE_SHARED_VALUE = 1;
+
+/** @hime5 hime5.compare-concepts.minimum-glossary-repositories */
+const MINIMUM_GLOSSARY_REPOSITORIES = 3;
 
 /** @hime5 hime5.compare-concepts.minimum-value-overlap */
 const MINIMUM_VALUE_OVERLAP = 0.75;
@@ -196,6 +227,17 @@ const hasValueOverlap = (leftCount: number, rightCount: number, sharedCount: num
   return sharedCount >= smaller || sharedCount / union >= MINIMUM_VALUE_OVERLAP;
 };
 
+const isSingleValueMatch = (
+  left: IndexedConcept,
+  right: IndexedConcept,
+  shared: readonly ConceptValue[],
+): boolean =>
+  shared.length === SINGLE_SHARED_VALUE &&
+  hasStringValue(shared) &&
+  left.concept.values.length === SINGLE_SHARED_VALUE &&
+  right.concept.values.length === SINGLE_SHARED_VALUE &&
+  left.concept.conceptId !== right.concept.conceptId;
+
 const valueMatchOf = (
   left: IndexedConcept,
   right: IndexedConcept,
@@ -211,8 +253,9 @@ const valueMatchOf = (
   return Option.liftPredicate(
     sharedValues,
     (shared) =>
-      shared.length >= MINIMUM_SHARED_VALUES &&
-      hasValueOverlap(leftValues.length, rightValues.length, shared.length),
+      isSingleValueMatch(left, right, shared) ||
+      (shared.length >= MINIMUM_SHARED_VALUES &&
+        hasValueOverlap(leftValues.length, rightValues.length, shared.length)),
   ).pipe(
     Option.map((shared) => ({
       left: toRef(left),
@@ -246,6 +289,58 @@ const orderedPairOrder: Order.Order<OrderedPair> = Order.combine(
     Order.mapInput(Order.String, (pair: OrderedPair) => pair.right.conceptId),
   ),
 );
+
+const hasLetter = (value: string): boolean => Str.toLowerCase(value) !== Str.toUpperCase(value);
+
+const glossaryCandidateOf = (
+  value: string,
+  entries: readonly IndexedConcept[],
+): Option.Option<GlossaryCandidate> => {
+  const repositories = new Set(
+    pipe(
+      entries,
+      Arr.map((entry) => entry.repository),
+    ),
+  );
+  return Option.liftPredicate(
+    {
+      value,
+      repositoryCount: repositories.size,
+      constants: Arr.sort(pipe(entries, Arr.map(toRef)), refOrder),
+    },
+    () => repositories.size >= MINIMUM_GLOSSARY_REPOSITORIES,
+  );
+};
+
+const glossaryCandidateOrder: Order.Order<GlossaryCandidate> = Order.combine(
+  Order.mapInput(Order.Number, (candidate: GlossaryCandidate) => -candidate.repositoryCount),
+  Order.mapInput(Order.String, (candidate: GlossaryCandidate) => candidate.value),
+);
+
+const glossaryCandidatesOf = (entries: readonly IndexedConcept[]): readonly GlossaryCandidate[] => {
+  const byValue = new Map<string, IndexedConcept[]>();
+  for (const entry of entries) {
+    if (entry.concept.kind === ConceptKindSchema.enums.const) {
+      const values = pipe(
+        entry.concept.values,
+        Arr.filter((value): value is string => typeof value === "string" && hasLetter(value)),
+        Arr.dedupe,
+      );
+      for (const value of values) {
+        byValue.getOrInsert(value, []).push(entry);
+      }
+    }
+  }
+  return Arr.sort(
+    Arr.getSomes(
+      pipe(
+        [...byValue.entries()],
+        Arr.map(([value, group]) => glossaryCandidateOf(value, group)),
+      ),
+    ),
+    glossaryCandidateOrder,
+  );
+};
 
 const crossSourcePairsOf = (
   indexed: readonly IndexedConcept[],
@@ -297,6 +392,7 @@ export const compareConceptReports = (reports: readonly LabeledReport[]): Compar
     duplicateConceptIds: duplicateConceptIdsOf(indexed),
     matchingValues: Arr.sort(matchingValues, orderedPairOrder),
     matchingShapes: Arr.sort(matchingShapes, orderedPairOrder),
+    glossaryCandidates: glossaryCandidatesOf(indexed),
   };
 };
 

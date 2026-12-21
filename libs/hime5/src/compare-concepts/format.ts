@@ -7,6 +7,7 @@ import type {
   CompareReport,
   ComparedConceptRef,
   DuplicateConcept,
+  GlossaryCandidate,
   ShapeMatchPair,
   ValueMatchPair,
 } from "./compare.ts";
@@ -54,6 +55,22 @@ const shapeMatchLines = (matches: readonly ShapeMatchPair[]): readonly string[] 
   ),
 ];
 
+const glossaryCandidateLines = (candidates: readonly GlossaryCandidate[]): readonly string[] => [
+  "",
+  `Glossary candidates (${String(candidates.length)}):`,
+  ...pipe(
+    candidates,
+    Arr.map((candidate) => {
+      const constants = pipe(
+        candidate.constants,
+        Arr.map((ref) => `${ref.repository}:${ref.conceptId} (${ref.location})`),
+        Arr.join(", "),
+      );
+      return `- ${formatValues([candidate.value])} in ${String(candidate.repositoryCount)} repositories: ${constants}`;
+    }),
+  ),
+];
+
 export const formatCompareReport = (report: CompareReport): string =>
   Arr.join(
     [
@@ -68,6 +85,7 @@ export const formatCompareReport = (report: CompareReport): string =>
       ...duplicateLines(report.duplicateConceptIds),
       ...valueMatchLines(report.matchingValues),
       ...shapeMatchLines(report.matchingShapes),
+      ...glossaryCandidateLines(report.glossaryCandidates),
     ],
     "\n",
   );

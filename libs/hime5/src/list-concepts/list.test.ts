@@ -246,7 +246,7 @@ const reportsDefinitionsExportsAndUsage = Effect.gen(function* reportsDefinition
   expectStatusesConcept(statuses);
 
   expect(internalCode.exportPaths).toStrictEqual([]);
-  expect(internalCode.values).toStrictEqual([]);
+  expect(internalCode.values).toStrictEqual(["secret"]);
   expect(roundTripped).toStrictEqual(report);
   expect(formatConceptsReport(report)).toContain("exports=[., ./extra]");
 });
@@ -285,7 +285,60 @@ const readsDestructuringDeclarations = Effect.gen(function* readsDestructuringDe
   });
 });
 
+/** @hime5 hime5.test.list-concepts.single-value-source */
+const SINGLE_VALUE_SOURCE = pipe(
+  [
+    "/** @hime5 s.skill-file */",
+    'export const SKILL_FILE = "SKILL.md";',
+    "/** @hime5 s.skill-document */",
+    'export const SKILL_DOCUMENT = "SKILL.md";',
+    "/** @hime5 s.suffixes */",
+    'export const SUFFIXES: readonly string[] = [".test.ts", ".test.tsx"];',
+    "/** @hime5 s.names */",
+    'export const NAMES = new Set(["alpha", "beta"]);',
+    "/** @hime5 s.agent-documents */",
+    'export const AGENT_DOCUMENTS = { skill: "SKILL.md", agents: "AGENTS.md" } as const;',
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.list-concepts.reads-single-and-widened-values */
+const readsSingleAndWidenedValues = Effect.gen(function* readsSingleAndWidenedValues() {
+  const tsconfig = yield* encodeJson(TSCONFIG);
+  const pkg = yield* encodeJson({ name: "@fixture/single" });
+  const root = yield* fixtureWorkspace({
+    "package.json": pkg,
+    "tsconfig.json": tsconfig,
+    "src/values.ts": SINGLE_VALUE_SOURCE,
+  });
+  const report = yield* listConcepts(root);
+  const valuesOf = (conceptId: string): readonly (string | number)[] =>
+    findConcept(report.concepts, conceptId).values;
+
+  expect(valuesOf("s.skill-file")).toStrictEqual(["SKILL.md"]);
+  expect(valuesOf("s.suffixes")).toStrictEqual([".test.ts", ".test.tsx"]);
+  expect(valuesOf("s.names")).toStrictEqual(["alpha", "beta"]);
+  expect(
+    pipe(
+      report.clusters.equalValues,
+      Arr.map((cluster) =>
+        pipe(
+          cluster.concepts,
+          Arr.map((concept) => concept.conceptId),
+        ),
+      ),
+    ),
+  ).toStrictEqual([["s.skill-document", "s.skill-file"]]);
+  expect(valuesOf("s.agent-documents")).toStrictEqual(["SKILL.md", "AGENTS.md"]);
+});
+
 layer(fixtureLayer)("listConcepts", (it) => {
+  it.effect(
+    "reads the values of single-literal constants and of collections typed wider than their contents",
+    () => readsSingleAndWidenedValues,
+  );
+
   it.effect(
     "reports definitions, exportPaths, usage breakdown by scope, and deterministic JSON",
     () => reportsDefinitionsExportsAndUsage,

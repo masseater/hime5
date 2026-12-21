@@ -8,8 +8,15 @@ export {
   openConceptWorkspace,
   OWNER_MARKER,
 } from "./concept-tags.ts";
-export { declaredConstValuesOf, literalValueAt } from "./const-values.ts";
+export {
+  declarationLiteralEntriesOf,
+  declaredConstValuesOf,
+  literalConstValuesOf,
+  literalValueAt,
+} from "./const-values.ts";
+export type { ValueEntry } from "./const-values.ts";
 export { isDerivedValueConst } from "./derived-consts.ts";
+export { hasStringValue } from "./duplicates.ts";
 export { overlapsOfCandidate } from "./distinct-candidates.ts";
 export type { RawDistinctCandidate, ValueHolder } from "./distinct-candidates.ts";
 export { projectFactsJson } from "./facts.ts";

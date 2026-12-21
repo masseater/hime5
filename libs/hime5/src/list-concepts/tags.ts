@@ -23,7 +23,7 @@ import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 
 import {
   annotationsOf,
-  declaredConstValuesOf,
+  literalConstValuesOf,
   isDerivedType,
   isDerivedValueConst,
   moduleDeclarationsIn,
@@ -76,7 +76,7 @@ const valuesOfDeclaration =
       const type = checker.getTypeAtLocation(node.name);
       return Option.getOrElse(finiteValuesOf(checker)(type), () => []);
     }
-    return Option.getOrElse(declaredConstValuesOf(checker)(node), () => []);
+    return Option.getOrElse(literalConstValuesOf(checker)(node), () => []);
   };
 
 const isDeclaredInside =
