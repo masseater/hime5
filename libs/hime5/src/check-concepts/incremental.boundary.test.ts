@@ -232,10 +232,16 @@ const CASES: readonly ChangeCase[] = [
     computed: SHARED_READERS,
   },
   {
-    name: "(d) reads every project again after a file was added",
+    name: "(d) reads again only the project whose include gains an added file",
     change: rewritten("projects/leaf/src/added.ts", "export const added = 4;\n"),
     salt: [],
-    computed: EVERYTHING,
+    computed: LEAF_ONLY,
+  },
+  {
+    name: "(d) reads no project again after a file that no tsconfig includes was added",
+    change: rewritten("projects/leaf/notes.md", "# Notes\n"),
+    salt: [],
+    computed: [],
   },
   {
     name: "(e) reads again the project that held a removed file",

@@ -25,7 +25,7 @@ catalog:
   publint: 0.3.25
   string-width: 9.0.0
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
-  "@r_masseater/repo-kit": 0.2.0
+  "@r_masseater/repo-kit": 0.3.0
 catalogs:
   stack:
     "@effect/tsgo": 0.79.0
