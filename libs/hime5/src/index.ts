@@ -15,6 +15,7 @@ export type {
 } from "#/types.ts";
 export {
   checkRepository,
+  openConceptWorkspace,
   projectFactsAt,
   projectFactsJson,
   repositoryProblemsAt,

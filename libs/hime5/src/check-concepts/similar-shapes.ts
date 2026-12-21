@@ -9,7 +9,6 @@ import {
   isObjectType,
   listConfigFiles,
   mentions,
-  openWorkspace,
   withProject,
 } from "@r_masseater/repo-kit/project";
 import type { Project } from "@r_masseater/repo-kit/project";
@@ -24,7 +23,13 @@ import {
   sharedShapeProperties,
 } from "#/concept-report.ts";
 
-import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
+import {
+  annotationsOf,
+  isModuleConst,
+  isModuleType,
+  openConceptWorkspace,
+  OWNER_TAG,
+} from "./concept-tags.ts";
 import type { Concept } from "./owners.ts";
 import { isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
@@ -151,7 +156,7 @@ const describePair =
 
 export const similarShapes = Effect.fn(function* similarShapes(root: string) {
   const files = yield* RepositoryFiles;
-  const workspace = yield* openWorkspace(root);
+  const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const tagged = yield* pipe(
     configPaths,

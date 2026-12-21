@@ -1,7 +1,13 @@
 export { checkRepository, projectFactsAt } from "./check.ts";
-export { FACTS_COMMAND, projectFactsInParallel } from "./parallel.ts";
+export { projectFactsInParallel } from "./incremental.ts";
+export { FACTS_COMMAND } from "./parallel.ts";
 export { recordProjectFacts } from "./record.ts";
-export { annotationsOf, moduleDeclarationsIn } from "./concept-tags.ts";
+export {
+  annotationsOf,
+  moduleDeclarationsIn,
+  openConceptWorkspace,
+  OWNER_MARKER,
+} from "./concept-tags.ts";
 export { declaredConstValuesOf, literalValueAt } from "./const-values.ts";
 export { isDerivedValueConst } from "./derived-consts.ts";
 export { overlapsOfCandidate } from "./distinct-candidates.ts";

@@ -8,7 +8,7 @@ import type {
 import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import type { Project } from "@r_masseater/repo-kit/project";
-import { columnOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
+import { columnOf, descendantsOf, lineOf, uniqueByKey } from "@r_masseater/repo-kit/syntax";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
@@ -51,9 +51,6 @@ export interface OwnerScan {
   readonly valueHolders: readonly ValueHolder[];
   readonly problems: readonly Problem[];
 }
-
-/** @hime5 hime5.owners.first-owner-count */
-const FIRST_OWNER_COUNT = 1;
 
 export const hasOwnerTag = (text: string): boolean => Str.includes(`@${OWNER_TAG}`)(text);
 
@@ -181,25 +178,28 @@ const isPublishedCopyOf =
     other.upstream === true &&
     Option.exists(concept.packageName, (name) => Option.contains(other.packageName, name));
 
-const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] =>
-  pipe(
-    concepts,
-    Arr.flatMap((concept, index) => {
-      if (concept.upstream === true) {
-        return [];
-      }
-      return pipe(
-        Arr.take(concepts, index),
-        Arr.filter(
-          (other) => other.conceptId === concept.conceptId && !isPublishedCopyOf(concept)(other),
-        ),
-        Arr.take(FIRST_OWNER_COUNT),
-        Arr.map(() =>
-          conceptProblem(`The concept ${concept.conceptId} is already defined.`)(concept),
-        ),
-      );
-    }),
-  );
+const conflictProblemOf =
+  (sameIds: ReadonlyMap<string, readonly Concept[]>) =>
+  (concept: Concept): readonly Problem[] => {
+    const conflicting = pipe(
+      Option.fromUndefinedOr(sameIds.get(concept.conceptId)),
+      Option.getOrElse((): readonly Concept[] => []),
+      Arr.takeWhile((other) => other !== concept),
+      Arr.some((other) => !isPublishedCopyOf(concept)(other)),
+    );
+    if (concept.upstream === true || !conflicting) {
+      return [];
+    }
+    return [conceptProblem(`The concept ${concept.conceptId} is already defined.`)(concept)];
+  };
+
+const conflictProblems = (concepts: readonly Concept[]): readonly Problem[] => {
+  const byId = new Map<string, Concept[]>();
+  for (const concept of concepts) {
+    byId.getOrInsert(concept.conceptId, []).push(concept);
+  }
+  return pipe(concepts, Arr.flatMap(conflictProblemOf(byId)));
+};
 
 export const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
   concepts: pipe(
@@ -241,12 +241,9 @@ export const localOwnersIn =
     );
   };
 
-const sameKey = <Item extends { readonly key: string }>(left: Item, right: Item): boolean =>
-  left.key === right.key;
-
 const dedupeByKey = <Item extends { readonly key: string }>(
   items: readonly Item[],
-): readonly Item[] => Arr.dedupeWith(items, sameKey);
+): readonly Item[] => uniqueByKey((item: Item) => item.key)(items);
 
 const ownerToHolder = (owner: Owner): ValueHolder => ({
   key: owner.key,

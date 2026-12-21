@@ -153,7 +153,7 @@ const candidatePathsOf = (
       (fileName: string): boolean =>
         tagged.has(fileName),
   });
-  return pipe(project.program.getSourceFileNames(), Arr.filter(predicate));
+  return pipe(project.programFiles, Arr.filter(predicate));
 };
 
 const isTaggedExternalFile =

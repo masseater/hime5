@@ -1,18 +1,13 @@
 import { isVariableDeclaration, isVariableDeclarationList } from "@r_masseater/repo-kit/compiler";
 import type { SourceFile } from "@r_masseater/repo-kit/compiler";
-import {
-  listConfigFiles,
-  openWorkspace,
-  packageDirectoryOf,
-  withProject,
-} from "@r_masseater/repo-kit/project";
+import { listConfigFiles, packageDirectoryOf, withProject } from "@r_masseater/repo-kit/project";
 import type { Project, Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { lineOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Effect, Option, Order, Record as Rec, pipe } from "effect";
 
 import { conceptIdOf } from "./concept-ids.ts";
-import { hasSplitJsDocBlocks, missingConceptTagsIn } from "./concept-tags.ts";
+import { hasSplitJsDocBlocks, missingConceptTagsIn, openConceptWorkspace } from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
 import { scanOwners } from "./owner-scan.ts";
 import { applyEdits, tagEditOf } from "./tag-edits.ts";
@@ -217,7 +212,7 @@ const writeTagged = (tagged: readonly Candidate[]): Effect.Effect<void, never, R
   });
 
 export const tagMissing = Effect.fn(function* tagMissing(root: string) {
-  const workspace = yield* openWorkspace(root);
+  const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
   const taken: ReadonlySet<string> = new Set(

@@ -127,7 +127,7 @@ const propertySlot =
     }
     return Option.fromUndefinedOr(checker.getContextualType(assignment.parent)).pipe(
       Option.flatMap((objectType) =>
-        Option.fromUndefinedOr(objectType.getProperty(assignment.name.getText())),
+        Option.fromUndefinedOr(checker.getPropertyOfType(objectType, assignment.name.getText())),
       ),
       Option.flatMap((property) => Arr.head(declarationsOf(property))),
     );

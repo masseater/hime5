@@ -49,9 +49,6 @@ const SINGLE_DISTINCT_TAG = 1;
 /** @hime5 hime5.distinct-tags.distinct-marker */
 export const DISTINCT_MARKER = `@${DISTINCT_TAG}`;
 
-/** @hime5 hime5.distinct-tags.owner-marker */
-export const OWNER_MARKER = `@${OWNER_TAG}`;
-
 /** @hime5 hime5.distinct-tags.annotatable-kinds */
 export const ANNOTATABLE_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.VariableDeclaration,

@@ -1,5 +1,5 @@
 import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { Project, SourceCheck } from "@r_masseater/repo-kit/project";
+import type { IndexedProject, Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
 
 import { conceptTagProblemsIn } from "./concept-tags.ts";
@@ -7,7 +7,7 @@ import { outsideNameProblemsIn } from "./outside-names.ts";
 import { shapeProblemsIn } from "./shapes.ts";
 
 const fileChecksOf = (
-  project: Project,
+  project: IndexedProject,
   sourceChecks: readonly SourceCheck[],
 ): readonly ReturnType<SourceCheck>[] => [
   shapeProblemsIn({
@@ -32,7 +32,7 @@ const runChecks =
     );
 
 export const projectFileProblemsOf = (
-  project: Project,
+  project: IndexedProject,
   sourceChecks: readonly SourceCheck[],
 ): readonly Problem[] => {
   const checks = fileChecksOf(project, sourceChecks);

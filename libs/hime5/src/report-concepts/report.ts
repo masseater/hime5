@@ -1,10 +1,10 @@
-import { listConfigFiles, openWorkspace } from "@r_masseater/repo-kit/project";
+import { listConfigFiles } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
-import { overlapsOfCandidate, scanOwners } from "#/check-concepts/index.ts";
+import { openConceptWorkspace, overlapsOfCandidate, scanOwners } from "#/check-concepts/index.ts";
 import type { OwnerScan, RawDistinctCandidate, ValueHolder } from "#/check-concepts/index.ts";
 import { isTestFilePath } from "#/concept-report.ts";
 import { scanConceptClusters } from "#/list-concepts/index.ts";
@@ -84,7 +84,7 @@ const collectDistinctValueSets = (
 
 export const reportRepository = Effect.fn(function* reportRepository(root: string) {
   const files = yield* RepositoryFiles;
-  const workspace = yield* openWorkspace(root);
+  const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
   const clusters = yield* scanConceptClusters(workspace, configPaths);

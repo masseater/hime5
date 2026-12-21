@@ -102,10 +102,7 @@ const projectScannerOf = (
   const checkExternal = externalTagChecker(tag);
   return (project) =>
     Effect.gen(function* scanProjectOwners() {
-      const tagged = yield* taggedExternalFilesIn(
-        project.program.getSourceFileNames(),
-        checkExternal,
-      );
+      const tagged = yield* taggedExternalFilesIn(project.programFiles, checkExternal);
       return ownersIn(project, tagged);
     });
 };
