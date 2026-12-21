@@ -1,6 +1,6 @@
 ---
 name: fix-concept-findings
-description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
+description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/glossary-literal-only`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
 ---
 
 # fix-concept-findings
@@ -19,7 +19,7 @@ vp run hime5
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository, or for a file that `.gitignore` excludes or that no `tsconfig.json` includes, it reports nothing and still exits 0, so a clean result there proves nothing.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's, and every `@hime5-distinct` allowance with its reason.
+After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, and every `@hime5-distinct` allowance with its reason.
 
 ## Core Patterns
 
@@ -76,7 +76,7 @@ hime5 compares sets across the whole repository, so a finding can name a place i
 
 ### Write an owner's value through its binding
 
-`owned-literal` means a literal such as `"paid"` stands where the expected type comes from an owner: a comparison, a `switch` case, `satisfies`, a declared return type, a call argument or the initializer of an annotated constant. Name the value through the owner:
+`owned-literal` means a string literal such as `"paid"` equals a value that an owner holds, wherever it is written as a value: a comparison, a `switch` case, `satisfies`, a return, a call argument, an array element or the initializer of a constant, typed by the owner or not. The owner may be in this repository, in a dependency or in the glossary, and the message names it and how to read the value (`ORDER_STATUS.paid`). Name the value through the owner:
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";
@@ -86,7 +86,11 @@ export const isClosed = (status: OrderStatus): boolean =>
   status === ORDER_STATUS.shipped || status === ORDER_STATUS.cancelled;
 ```
 
-A `Schema.Enum` owner is read as `OrderStatus.enums.paid`. An array owner can be indexed (`ORDER_STATUSES[1]`), but when code names single values, an object owner (`{ paid: "paid", ... } as const`) or `Schema.Enum` reads better.
+A constant that only restates the value (`const PAID = "paid"`) is reported the same way. Purely numeric values, test files, module specifiers, the owner's own declaration, `@hime5-distinct` ranges and the files of the glossary package are not reported. A `Schema.Enum` owner is read as `OrderStatus.enums.paid`. An array owner can be indexed (`ORDER_STATUSES[1]`), but when code names single values, an object owner (`{ paid: "paid", ... } as const`) or `Schema.Enum` reads better.
+
+### Read a glossary value and keep the glossary to literals
+
+When `hime5` sets `glossary: "@r_masseater/<name>"`, every exported literal constant of that package is an owner, single values included, so a file name such as `"SKILL.md"` written anywhere else is `owned-literal`: import the glossary constant and read the value through it (`AGENT_DOCUMENTS.skill`). `glossary-literal-only` fails a file of that package that holds anything but exported constants of literals (also under `as const` or `satisfies`), exported types of literal types or derived from those constants, and relative imports of its own files: move functions, calls, regular expressions, spreads, computed keys and `let` out of it. Put a value into the glossary when the same concept is defined in three or more repositories (`hime5 compare` lists those as `glossaryCandidates`), not for every duplicate, so that the glossary stays small.
 
 ### Widen a set by moving the widest set into the owner
 
@@ -144,7 +148,7 @@ A made-up reason such as `Open statuses are their own concept` makes `vp run him
 
 ### HIGH: Widening the type to escape the check
 
-`export const OPEN: readonly string[] = ["draft", "paid"]` is not reported by `vp run hime5` because `string` is not the owner's type, but `vp exec hime5 report` lists both values under `Owner literals in non-owner positions`. Type it with the owner's type and write the values through the owner.
+`export const OPEN: readonly string[] = ["draft", "paid"]` is reported as `owned-literal` for both values although `string` is not the owner's type. Type it with the owner's type and write the values through the owner.
 
 ### MEDIUM: Writing a description after the id
 
@@ -161,7 +165,7 @@ A made-up reason such as `Open statuses are their own concept` makes `vp run him
 ## Completion
 
 1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `vp exec hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
+2. `vp exec hime5 report` lists under `Equal value sets` only entries that are merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.

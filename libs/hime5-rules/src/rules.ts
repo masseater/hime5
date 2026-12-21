@@ -65,3 +65,9 @@ export const libraryShape = reporting(
   "library-shape",
   "An object shape that a dependency already defines is taken from the dependency",
 );
+
+/** @hime5 hime5-rules.rules.glossary-literal-only */
+export const glossaryLiteralOnly = reporting(
+  "glossary-literal-only",
+  "The glossary package holds only exported literal constants and types made of literals",
+);

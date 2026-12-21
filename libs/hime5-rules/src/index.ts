@@ -6,6 +6,7 @@ export { concepts, conceptsPlugin } from "#/concepts.ts";
 export {
   conceptTag,
   duplicateValueSet,
+  glossaryLiteralOnly,
   handWrittenNames,
   libraryShape,
   libraryValueSet,

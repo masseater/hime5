@@ -4,6 +4,7 @@ import type { Hime5Settings, Plugin } from "@r_masseater/hime5";
 import {
   conceptTag,
   duplicateValueSet,
+  glossaryLiteralOnly,
   handWrittenNames,
   libraryShape,
   libraryValueSet,
@@ -25,6 +26,7 @@ export const conceptsPlugin: Plugin = definePlugin({
     "hand-written-names": handWrittenNames,
     "library-value-set": libraryValueSet,
     "library-shape": libraryShape,
+    "glossary-literal-only": glossaryLiteralOnly,
   },
 });
 
@@ -40,5 +42,6 @@ export const concepts = (): Hime5Settings => ({
     "concepts/hand-written-names": "error",
     "concepts/library-value-set": "error",
     "concepts/library-shape": "error",
+    "concepts/glossary-literal-only": "error",
   },
 });
