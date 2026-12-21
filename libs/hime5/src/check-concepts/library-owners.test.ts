@@ -851,6 +851,36 @@ const acceptsThePublishedCopyOfTheSamePackage = Effect.gen(
   },
 );
 
+/** @hime5 hime5.test.upstream-owners.stale-published-copy */
+const ignoresOwnersOfAStalePublishedCopy = Effect.gen(
+  function* ignoresOwnersOfAStalePublishedCopy() {
+    const manifest = yield* UPSTREAM_MANIFEST;
+    const packageJson = yield* stringifyUnknown({
+      name: "@r_masseater/upstream-pkg",
+      dependencies: { "@r_masseater/upstream-pkg": "1.0.0" },
+    });
+    const findings = yield* findingsIn({
+      ...upstreamWith(manifest),
+      "package.json": packageJson,
+      "src/local.ts": pipe(
+        [
+          "/** @hime5 upstream.status-by-name */",
+          'export const STATUS = { open: "open", closed: "closed", archived: "archived" } as const;',
+          "export const UPSTREAM_STATUSES = [STATUS.open, STATUS.closed] as const;",
+          "/** @hime5 upstream.record */",
+          "export interface UpstreamRecord {",
+          "  readonly status: (typeof UPSTREAM_STATUSES)[number];",
+          "}",
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+    });
+
+    expect(findings).toStrictEqual([]);
+  },
+);
+
 /** @hime5 hime5.test.upstream-owners.value-and-literal */
 const enforcesUpstreamDtsValueSetsAndOwnedLiterals = Effect.gen(
   function* enforcesUpstreamDtsValueSetsAndOwnedLiterals() {
@@ -883,6 +913,11 @@ layer(fixtureLayer)("upstream .d.ts owners", (it) => {
   it.effect(
     "accepts the published copy of the package that defines the concepts",
     () => acceptsThePublishedCopyOfTheSamePackage,
+  );
+
+  it.effect(
+    "ignores the owners of a published copy older than the package that defines them",
+    () => ignoresOwnersOfAStalePublishedCopy,
   );
 
   it.effect(

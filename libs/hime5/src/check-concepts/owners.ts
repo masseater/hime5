@@ -10,7 +10,7 @@ import type { Problem } from "@r_masseater/repo-kit/problem";
 import type { Project } from "@r_masseater/repo-kit/project";
 import { columnOf, descendantsOf, lineOf, uniqueByKey } from "@r_masseater/repo-kit/syntax";
 import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
+import { Array as Arr, Option, Predicate, String as Str, pipe } from "effect";
 
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
 import type { Annotated, ConceptTargetNode } from "./concept-tags.ts";
@@ -280,10 +280,26 @@ const orderConcepts = (allConcepts: readonly Concept[]): readonly Concept[] => [
   ),
 ];
 
+const localPackagesOf = (concepts: readonly Concept[]): ReadonlySet<string> =>
+  new Set(
+    pipe(
+      concepts,
+      Arr.filter((concept) => concept.upstream !== true),
+      Arr.map((concept) => concept.packageName),
+      Arr.getSomes,
+    ),
+  );
+
+const isCopyOfLocalPackage =
+  (localPackages: ReadonlySet<string>) =>
+  (owner: Owner): boolean =>
+    owner.upstream === true && Option.exists(owner.packageName, (name) => localPackages.has(name));
+
 export const combineOwnerScans = (scans: readonly OwnerScan[]): OwnerScan => {
   const merged = mergeScans(scans);
   const concepts = orderConcepts(dedupeByKey(merged.concepts));
-  const owners = dedupeByKey(merged.owners);
+  const isLocalCopy = isCopyOfLocalPackage(localPackagesOf(merged.concepts));
+  const owners = pipe(dedupeByKey(merged.owners), Arr.filter(Predicate.not(isLocalCopy)));
   const distinctCandidates = dedupeByKey(merged.distinctCandidates);
   const valueHolders = dedupeByKey([
     ...pipe(owners, Arr.map(ownerToHolder)),
