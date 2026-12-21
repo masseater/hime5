@@ -17,6 +17,7 @@ export interface ProjectFacts {
   readonly sites: readonly SiteOutcome[];
   readonly literals: readonly FileFacts[];
   readonly packageName: Option.Option<string>;
+  readonly dependencyNames: readonly string[];
   readonly literalSites: readonly LiteralSite[];
 }
 
@@ -34,6 +35,7 @@ export const NO_FACTS: ProjectFacts = {
   sites: [],
   literals: [],
   packageName: Option.none(),
+  dependencyNames: [],
   literalSites: [],
 };
 
@@ -165,6 +167,7 @@ const ProjectFactsSchema = Schema.Struct({
   sites: Schema.Array(SiteOutcomeSchema),
   literals: Schema.Array(Schema.Struct({ file: Schema.String, values: Strings, imports: Strings })),
   packageName: MaybeString,
+  dependencyNames: Strings,
   literalSites: Schema.Array(LiteralSiteSchema),
 });
 
@@ -271,6 +274,7 @@ const movedFacts =
       })),
     ),
     packageName: facts.packageName,
+    dependencyNames: facts.dependencyNames,
     literalSites: pipe(facts.literalSites, Arr.map(movedLiteralSite(move))),
   });
 

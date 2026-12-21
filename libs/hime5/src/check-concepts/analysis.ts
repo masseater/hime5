@@ -46,5 +46,12 @@ export const projectFactsOf =
         distinctRanges: ownerScan.distinctCandidates,
       }),
       packageName: project.packageName,
+      dependencyNames: [
+        ...pipe(
+          project.dependencies,
+          Arr.map((entry) => entry.packageName),
+        ),
+        ...project.workspaceDependencies,
+      ],
     };
   };

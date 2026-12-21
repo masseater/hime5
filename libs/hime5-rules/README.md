@@ -7,7 +7,7 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 - `concept-tag`: every constant that holds a value and every type that no value derives names its concept with one `@hime5` tag.
 - `owner-annotation`: a concept id is defined once, and a `@hime5-distinct` allowance carries a reason.
 - `owner-value-set` and `owner-extension`: a finite value set is written only by the constant that owns it, and a set that extends an owner is built from it.
-- `owned-literal`: a string literal that an owner holds is written through the owner wherever it appears in a value position, not only where the expected type is the owner's.
+- `owned-literal`: a string literal that an owner holds is written through the owner wherever it appears in a value position, not only where the expected type is the owner's. It applies only in the owner's own package and in the packages that depend on it.
 - `glossary-literal-only`: the package named by `glossary` holds only exported constants and types made of literals.
 - `duplicate-value-set` and `hand-written-names`: two places do not write the same set, and a list of names is derived from the declarations that hold them.
 - `library-value-set` and `library-shape`: a value set or an object shape that a dependency defines is taken from the dependency.

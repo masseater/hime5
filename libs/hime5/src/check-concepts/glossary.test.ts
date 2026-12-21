@@ -67,8 +67,13 @@ const workspaceFiles = Effect.fn(function* workspaceFiles(
     "packages/glossary/package.json": yield* stringify({ name: GLOSSARY_PACKAGE }),
     "packages/glossary/tsconfig.json": tsconfig,
     "packages/glossary/src/index.ts": GLOSSARY_SOURCE,
-    "packages/app/package.json": yield* stringify({ name: "@fixture/app" }),
+    "packages/app/package.json": yield* stringify({
+      name: "@fixture/app",
+      dependencies: { [GLOSSARY_PACKAGE]: "workspace:*" },
+    }),
     "packages/app/tsconfig.json": tsconfig,
+    "packages/other/package.json": yield* stringify({ name: "@fixture/other" }),
+    "packages/other/tsconfig.json": tsconfig,
     ...consumer,
   };
 });
@@ -184,6 +189,30 @@ const exemptsTestsNumbersSpecifiersDistinctRangesAndTheGlossary = Effect.gen(
     expect(placesOf(found)).toStrictEqual([]);
   },
 );
+
+/** @hime5 hime5.test.glossary.limits-owners-to-reachable-packages */
+const limitsOwnersToReachablePackages = Effect.gen(function* limitsOwnersToReachablePackages() {
+  const found = yield* problemsOf(
+    {
+      "packages/app/src/own.ts": pipe(
+        [
+          "/** @hime5 app.modes */",
+          'export const MODES = ["fast", "slow"] as const;',
+          'export const mode = (): string => "fast";',
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+      "packages/other/src/use.ts": pipe(
+        ['export const documents = (): readonly string[] => ["SKILL.md", "fast", "LICENSE"];', ""],
+        Arr.join("\n"),
+      ),
+    },
+    WITH_GLOSSARY,
+  );
+
+  expect(placesOf(found)).toStrictEqual(["packages/app/src/own.ts:3"]);
+});
 
 /** @hime5 hime5.test.glossary.published-glossary */
 const PUBLISHED_GLOSSARY = "published-glossary";
@@ -333,6 +362,11 @@ layer(fixtureLayer)("glossary", (it) => {
   it.effect(
     "keeps two values as the rule for owners outside the glossary",
     () => repositoryOwnersNeedTwoValues,
+  );
+
+  it.effect(
+    "applies owners only in their own package and in the packages that depend on it",
+    () => limitsOwnersToReachablePackages,
   );
 
   it.effect(

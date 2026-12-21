@@ -121,10 +121,25 @@ const messageOf = (
   return `${formatValues([site.value])} is a value of ${describeHolders(holders)}. Read it as ${access} instead of writing the literal.`;
 };
 
+const isReachable =
+  (found: ProjectFacts) =>
+  (owner: Owner): boolean =>
+    Option.exists(
+      owner.packageName,
+      (name) => Option.contains(found.packageName, name) || found.dependencyNames.includes(name),
+    );
+
 const problemOf =
-  (context: LiteralContext) =>
+  (context: LiteralContext, found: ProjectFacts) =>
   (site: LiteralSite): readonly Problem[] =>
     Option.fromUndefinedOr(context.byValue.get(site.value)).pipe(
+      Option.map((holders) =>
+        pipe(
+          holders,
+          Arr.filter((owner) => isReachable(found)(owner)),
+        ),
+      ),
+      Option.filter((holders) => Arr.isReadonlyArrayNonEmpty(holders)),
       Option.map((holders) => messageOf(context, site, holders)),
       Option.map((message) => problemAtPosition(OWNED_LITERAL_RULE)(site.file, site, message)),
       Option.toArray,
@@ -148,8 +163,12 @@ export const ownedLiteralSiteProblems = ({
   return pipe(
     facts,
     Arr.filter((found) => !isGlossaryPackage(settings)(found.packageName)),
-    Arr.flatMap((found) => found.literalSites),
-    Arr.filter(isReportable(context)),
-    Arr.flatMap(problemOf(context)),
+    Arr.flatMap((found) =>
+      pipe(
+        found.literalSites,
+        Arr.filter(isReportable(context)),
+        Arr.flatMap(problemOf(context, found)),
+      ),
+    ),
   );
 };

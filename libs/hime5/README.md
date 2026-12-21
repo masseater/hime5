@@ -59,7 +59,7 @@ vp exec hime5 compare a.json b.json
 hime5: { extends: [recommended()], glossary: "@r_masseater/<name>" }
 ```
 
-Every exported literal constant of that package is an owner even when it holds one value, and `owned-literal` fails any string literal that equals a value of an owner, in a value position outside tests, module specifiers and `@hime5-distinct` ranges. `glossary-literal-only` keeps the package to exported literal constants and literal types. Move a value there when the same concept is defined in three or more repositories, not for every duplicate.
+Every exported literal constant of that package is an owner even when it holds one value, and `owned-literal` fails any string literal that equals a value of an owner, in a value position outside tests, module specifiers and `@hime5-distinct` ranges, but only in the owner's own package and in packages that list the owner's package in `dependencies`, `devDependencies` or `peerDependencies`. Equal strings in packages that cannot import the owner are other concepts; `hime5 compare` lists them. `glossary-literal-only` keeps the package to exported literal constants and literal types. Move a value there when the same concept is defined in three or more repositories, not for every duplicate.
 
 ## Write a rule
 

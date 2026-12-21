@@ -76,7 +76,7 @@ hime5 compares sets across the whole repository, so a finding can name a place i
 
 ### Write an owner's value through its binding
 
-`owned-literal` means a string literal such as `"paid"` equals a value that an owner holds, wherever it is written as a value: a comparison, a `switch` case, `satisfies`, a return, a call argument, an array element or the initializer of a constant, typed by the owner or not. The owner may be in this repository, in a dependency or in the glossary, and the message names it and how to read the value (`ORDER_STATUS.paid`). Name the value through the owner:
+`owned-literal` means a string literal such as `"paid"` equals a value that an owner holds, wherever it is written as a value: a comparison, a `switch` case, `satisfies`, a return, a call argument, an array element or the initializer of a constant, typed by the owner or not. The owner may be in this repository, in a dependency or in the glossary, but it counts only in its own package and in packages that list its package in `dependencies`, `devDependencies` or `peerDependencies`: the same string in a package that cannot import the owner is another concept and is not reported, so never add a dependency only to silence or to trigger the finding. The message names it and how to read the value (`ORDER_STATUS.paid`). Name the value through the owner:
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";
@@ -90,7 +90,7 @@ A constant that only restates the value (`const PAID = "paid"`) is reported the 
 
 ### Read a glossary value and keep the glossary to literals
 
-When `hime5` sets `glossary: "@r_masseater/<name>"`, every exported literal constant of that package is an owner, single values included, so a file name such as `"SKILL.md"` written anywhere else is `owned-literal`: import the glossary constant and read the value through it (`AGENT_DOCUMENTS.skill`). `glossary-literal-only` fails a file of that package that holds anything but exported constants of literals (also under `as const` or `satisfies`), exported types of literal types or derived from those constants, and relative imports of its own files: move functions, calls, regular expressions, spreads, computed keys and `let` out of it. Put a value into the glossary when the same concept is defined in three or more repositories (`hime5 compare` lists those as `glossaryCandidates`), not for every duplicate, so that the glossary stays small.
+When `hime5` sets `glossary: "@r_masseater/<name>"`, every exported literal constant of that package is an owner, single values included, so a file name such as `"SKILL.md"` written in any package that depends on the glossary is `owned-literal`: import the glossary constant and read the value through it (`AGENT_DOCUMENTS.skill`). `glossary-literal-only` fails a file of that package that holds anything but exported constants of literals (also under `as const` or `satisfies`), exported types of literal types or derived from those constants, and relative imports of its own files: move functions, calls, regular expressions, spreads, computed keys and `let` out of it. Put a value into the glossary when the same concept is defined in three or more repositories (`hime5 compare` lists those as `glossaryCandidates`), not for every duplicate, so that the glossary stays small.
 
 ### Widen a set by moving the widest set into the owner
 
