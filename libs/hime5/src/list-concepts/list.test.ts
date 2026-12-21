@@ -112,6 +112,22 @@ const CLUSTER_B_SOURCE = pipe(
   Arr.join("\n"),
 );
 
+/** @hime5 hime5.test.list-concepts.destructuring-source */
+const DESTRUCTURING_SOURCE = pipe(
+  [
+    'import type { SchemaAST } from "effect";',
+    "/** @hime5 d.levels */",
+    'export const LEVELS = ["low", "high"] as const;',
+    "export const levelCount = LEVELS.length;",
+    "export const hasAnnotations = (ast: SchemaAST.AST): boolean => {",
+    "  const { annotations } = ast;",
+    "  return annotations !== undefined;",
+    "};",
+    "",
+  ],
+  Arr.join("\n"),
+);
+
 const findConcept = (
   concepts: readonly ConceptDefinition[],
   conceptId: string,
@@ -250,6 +266,25 @@ const buildsValueAndShapeClusters = Effect.gen(function* buildsValueAndShapeClus
   expectClustersReport(report.clusters);
 });
 
+/** @hime5 hime5.test.list-concepts.reads-destructuring-declarations */
+const readsDestructuringDeclarations = Effect.gen(function* readsDestructuringDeclarations() {
+  const tsconfig = yield* encodeJson(TSCONFIG);
+  const pkg = yield* encodeJson({ name: "@fixture/destructuring" });
+  const root = yield* fixtureWorkspace({
+    "package.json": pkg,
+    "tsconfig.json": tsconfig,
+    "src/levels.ts": DESTRUCTURING_SOURCE,
+  });
+  const report = yield* listConcepts(root);
+  const levels = findConcept(report.concepts, "d.levels");
+
+  expect(levels.usage.valueRefs).toStrictEqual({
+    sameFile: 1,
+    samePackage: 0,
+    otherWorkspaces: 0,
+  });
+});
+
 layer(fixtureLayer)("listConcepts", (it) => {
   it.effect(
     "reports definitions, exportPaths, usage breakdown by scope, and deterministic JSON",
@@ -259,5 +294,10 @@ layer(fixtureLayer)("listConcepts", (it) => {
   it.effect(
     "clusters concepts with equal value sets and similar property shapes including Schema.Struct",
     () => buildsValueAndShapeClusters,
+  );
+
+  it.effect(
+    "lists concepts of a file that destructures a parameter typed by a dependency, without comparing nodes structurally",
+    () => readsDestructuringDeclarations,
   );
 });

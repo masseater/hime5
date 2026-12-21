@@ -73,7 +73,7 @@ export const isDeclarationNameNode = (node: Node): boolean => {
     isPropertyDeclaration(parent) ||
     isSignatureDeclaration(parent)
   ) {
-    return Option.contains(Option.fromUndefinedOr(getNameOfDeclaration(parent)), node);
+    return getNameOfDeclaration(parent) === node;
   }
   return false;
 };
