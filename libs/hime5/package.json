@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/hime5",
-  "version": "0.17.2",
+  "version": "0.19.0",
   "description": "A concept linter for TypeScript repositories, configured in the hime5 key of vite.config.ts: it reads the concepts of a repository with the TypeScript compiler, hands them to rules written in TypeScript or Rust, and has no rules of its own. Its official rules are in @r_masseater/hime5-rules.",
   "keywords": [
     "jsdoc",
