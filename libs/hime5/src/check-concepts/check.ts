@@ -12,6 +12,7 @@ import type { ProjectFacts } from "./facts.ts";
 import { ownerScannerOf } from "./owner-scan.ts";
 import { prefetchProject } from "./prefetch.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
+import type { RepositoryOptions } from "./repository-problems.ts";
 
 const collectedFacts =
   (scanOwners: ReturnType<typeof ownerScannerOf>, sourceChecks: readonly SourceCheck[]) =>
@@ -59,11 +60,12 @@ export const recordedFactsAt = (
 export const checkRepository = Effect.fn(function* checkRepository(
   root: string,
   sourceChecks: readonly SourceCheck[] = [],
+  options: RepositoryOptions = {},
 ) {
   const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const facts = yield* Effect.forEach(configPaths, projectFactsAt(workspace, sourceChecks), {
     concurrency: 1,
   });
-  return yield* repositoryProblemsAt(root, facts);
+  return yield* repositoryProblemsAt(root, facts, options);
 }, Effect.scoped);

@@ -90,7 +90,12 @@ const ownersIn = (project: Project, taggedFiles: ReadonlySet<string>): OwnerScan
   const upstream = upstreamOwnersIn(project, taggedFiles);
   const local = pipe(project.sourceFiles, Arr.flatMap(ownerScansIn(project)));
   return mergeScans([
-    { ...NOTHING_SCANNED, concepts: upstream.concepts, owners: upstream.owners },
+    {
+      ...NOTHING_SCANNED,
+      concepts: upstream.concepts,
+      owners: upstream.owners,
+      constants: upstream.constants,
+    },
     ...local,
     { ...NOTHING_SCANNED, ...distinctProjectScanIn(project) },
   ]);

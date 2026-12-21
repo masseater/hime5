@@ -1,25 +1,11 @@
 import { Schema } from "effect";
 
 import {
-  ClusterConceptSchema,
   ConceptKindSchema,
   ConceptValueSchema,
   EqualValuesClusterSchema,
   SimilarShapeClusterSchema,
 } from "#/concept-report.ts";
-
-/** @hime5 hime5.report-schema.non-owner-literal-site */
-export const NonOwnerLiteralSiteSchema = Schema.Struct({
-  file: Schema.String,
-  line: Schema.Finite,
-  column: Schema.Finite,
-  location: Schema.String,
-  value: ConceptValueSchema,
-  expectedType: Schema.String,
-  owners: Schema.Array(ClusterConceptSchema),
-});
-
-export type NonOwnerLiteralSite = typeof NonOwnerLiteralSiteSchema.Type;
 
 /** @hime5 hime5.report-schema.distinct-overlap-relation */
 export const DistinctOverlapRelationSchema = Schema.Enum({
@@ -63,7 +49,6 @@ export const InspectionReportSchema = Schema.Struct({
   repository: Schema.String,
   similarShapes: Schema.Array(SimilarShapeClusterSchema),
   equalValues: Schema.Array(EqualValuesClusterSchema),
-  nonOwnerLiterals: Schema.Array(NonOwnerLiteralSiteSchema),
   distinctValueSets: Schema.Array(DistinctValueSetSchema),
 });
 

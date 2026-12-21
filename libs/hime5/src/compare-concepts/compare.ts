@@ -1,15 +1,6 @@
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { valueKey } from "@r_masseater/repo-kit/values";
-import {
-  Array as Arr,
-  Effect,
-  Number as Num,
-  Option,
-  Order,
-  Schema,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, Number as Num, Option, Order, Schema, pipe } from "effect";
 
 import { hasStringValue } from "#/check-concepts/index.ts";
 import {
@@ -290,7 +281,7 @@ const orderedPairOrder: Order.Order<OrderedPair> = Order.combine(
   ),
 );
 
-const hasLetter = (value: string): boolean => Str.toLowerCase(value) !== Str.toUpperCase(value);
+const hasLetter = (value: string): boolean => value.toLowerCase() !== value.toUpperCase();
 
 const glossaryCandidateOf = (
   value: string,

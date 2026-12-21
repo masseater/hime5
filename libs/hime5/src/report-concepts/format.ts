@@ -5,12 +5,7 @@ import type { Effect } from "effect";
 import type { ClusterConcept, EqualValuesCluster, SimilarShapeCluster } from "#/concept-report.ts";
 
 import { InspectionReportJson } from "./schema.ts";
-import type {
-  DistinctOverlap,
-  DistinctValueSet,
-  InspectionReport,
-  NonOwnerLiteralSite,
-} from "./schema.ts";
+import type { DistinctOverlap, DistinctValueSet, InspectionReport } from "./schema.ts";
 
 const formatMembers = (concepts: readonly ClusterConcept[]): string =>
   pipe(
@@ -45,19 +40,6 @@ const formatEqualValuesSection = (clusters: readonly EqualValuesCluster[]): read
   ),
 ];
 
-const formatNonOwnerLiteralsSection = (
-  sites: readonly NonOwnerLiteralSite[],
-): readonly string[] => [
-  `Owner literals in non-owner positions (${String(sites.length)}):`,
-  ...pipe(
-    sites,
-    Arr.map(
-      (site) =>
-        `- ${site.location} ${formatValues([site.value])} (expected ${site.expectedType}) -> ${formatMembers(site.owners)}`,
-    ),
-  ),
-];
-
 const formatDistinctSection = (entries: readonly DistinctValueSet[]): readonly string[] => [
   `Distinct value sets (${String(entries.length)}):`,
   ...pipe(
@@ -75,8 +57,6 @@ export const formatInspectionReport = (report: InspectionReport): string =>
       ...formatSimilarSection(report.similarShapes),
       "",
       ...formatEqualValuesSection(report.equalValues),
-      "",
-      ...formatNonOwnerLiteralsSection(report.nonOwnerLiterals),
       "",
       ...formatDistinctSection(report.distinctValueSets),
     ],

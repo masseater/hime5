@@ -9,6 +9,7 @@ import {
   isNumericLiteral,
   isObjectLiteralExpression,
   isParenthesizedExpression,
+  isPropertyAssignment,
   isSatisfiesExpression,
   isSignatureDeclaration,
   isSourceFile,

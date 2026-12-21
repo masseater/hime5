@@ -28,6 +28,8 @@ import {
   OWNER_TAG,
 } from "./concept-tags.ts";
 import type { Annotated } from "./concept-tags.ts";
+import { declarationLiteralEntriesOf, literalConstValuesOf } from "./const-values.ts";
+import type { ValueEntry } from "./const-values.ts";
 import { isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
 
@@ -52,6 +54,14 @@ export interface UpstreamOwner extends UpstreamConcept {
 export interface UpstreamScan {
   readonly concepts: readonly UpstreamConcept[];
   readonly owners: readonly UpstreamOwner[];
+  readonly constants: readonly UpstreamConstant[];
+}
+
+/** @hime5 hime5.upstream-owners.upstream-constant */
+export interface UpstreamConstant extends UpstreamConcept {
+  readonly values: readonly Value[];
+  readonly exported: boolean;
+  readonly entries: readonly ValueEntry[];
 }
 
 /** @hime5 hime5.upstream-owners.declaration-kinds */
@@ -62,7 +72,7 @@ const DECLARATION_KINDS: ReadonlySet<SyntaxKind> = new Set([
 ]);
 
 /** @hime5 hime5.upstream-owners.empty */
-const EMPTY: UpstreamScan = { concepts: [], owners: [] };
+const EMPTY: UpstreamScan = { concepts: [], owners: [], constants: [] };
 
 const upstreamConceptOf = (
   node: VariableDeclaration | InterfaceDeclaration | TypeAliasDeclaration,
@@ -86,7 +96,7 @@ const upstreamTypeOf =
       return EMPTY;
     }
     const key = `${node.getSourceFile().fileName}#${node.name.text}`;
-    return { concepts: [upstreamConceptOf(node, conceptId, key)], owners: [] };
+    return { concepts: [upstreamConceptOf(node, conceptId, key)], owners: [], constants: [] };
   };
 
 const upstreamConstOf =
@@ -106,6 +116,16 @@ const upstreamConstOf =
         onNone: () => [],
         onSome: (found) => [{ ...concept, values: found }],
       }),
+      constants: pipe(
+        literalConstValuesOf(project.checker)(node),
+        Option.map((found): UpstreamConstant => ({
+          ...concept,
+          values: found,
+          exported: true,
+          entries: declarationLiteralEntriesOf(project.checker)(node),
+        })),
+        Option.toArray,
+      ),
     };
   };
 
@@ -191,6 +211,10 @@ const upstreamScanOf =
         results,
         Arr.flatMap((result) => result.owners),
       ),
+      constants: pipe(
+        results,
+        Arr.flatMap((result) => result.constants),
+      ),
     };
   };
 
@@ -207,6 +231,10 @@ export const upstreamOwnersIn = (
     owners: pipe(
       scans,
       Arr.flatMap((scan) => scan.owners),
+    ),
+    constants: pipe(
+      scans,
+      Arr.flatMap((scan) => scan.constants),
     ),
   };
 };

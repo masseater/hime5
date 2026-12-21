@@ -258,7 +258,7 @@ const judgesDuplicatesByConceptAlone = Effect.gen(function* judgesDuplicatesByCo
     ),
   });
 
-  expect(findings).toStrictEqual(["src/a.ts:9 owner-annotation"]);
+  expect(findings).toStrictEqual(["src/a.ts:9 owner-annotation", "src/a.ts:9 owned-literal"]);
 });
 
 /** @hime5 hime5.test.owners.reports-the-same-unregistered-set-declared-twice */
@@ -859,6 +859,7 @@ const detectsOwnedLiteralsInComparisonsSwitchSatisfiesAndReturns = Effect.gen(
       "src/use.ts:17 owned-literal",
       "src/use.ts:19 owned-literal",
       "src/use.ts:21 owned-literal",
+      "src/use.ts:22 owned-literal",
     ]);
   },
 );

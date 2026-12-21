@@ -76,10 +76,6 @@ const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
         Arr.flatMap((cluster) => locationsOf(cluster.concepts)),
         Arr.map((location) => `equal ${location}`),
       ),
-      ...pipe(
-        locationsOf(report.nonOwnerLiterals),
-        Arr.map((location) => `literal ${location}`),
-      ),
     ],
   };
 });

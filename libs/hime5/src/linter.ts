@@ -5,7 +5,7 @@ import { lint } from "#/lint.ts";
 import type { Hime5Settings, Rule } from "#/types.ts";
 
 /** @hime5 hime5.linter.own-schema */
-const OwnSchema = Schema.Struct({});
+const OwnSchema = Schema.Struct({ glossary: Schema.optionalKey(Schema.String) });
 
 /**
  * @hime5 hime5.linter.linter

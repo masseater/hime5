@@ -17,18 +17,6 @@ import type { InspectionReport } from "./schema.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** @hime5 hime5.test.report.dark-call-line */
-const DARK_CALL_LINE = 5;
-
-/** @hime5 hime5.test.report.light-compare-line */
-const LIGHT_COMPARE_LINE = 6;
-
-/** @hime5 hime5.test.report.step-compare-line */
-const STEP_COMPARE_LINE = 7;
-
-/** @hime5 hime5.test.report.matched-step-value */
-const MATCHED_STEP_VALUE = 2;
-
 /** @hime5 hime5.test.report.tsconfig */
 const TSCONFIG = {
   compilerOptions: {
@@ -87,18 +75,8 @@ const USAGE_SOURCE = pipe(
     'import { THEME_MODES, type ThemeMode } from "./domain.ts";',
     "export const acceptTheme = (mode: ThemeMode): ThemeMode => mode;",
     "acceptTheme(THEME_MODES[0]);",
-    "export const logPlainText = (label: string): string => label;",
-    'logPlainText("dark");',
-    'export const isRawLight = (raw: string): boolean => raw === "light";',
-    "export const checkStep = (step: number): boolean => step === 2;",
     "",
   ],
-  Arr.join("\n"),
-);
-
-/** @hime5 hime5.test.report.test-file-source */
-const TEST_FILE_SOURCE = pipe(
-  ['import { logPlainText } from "./usage.ts";', 'logPlainText("light");', ""],
   Arr.join("\n"),
 );
 
@@ -114,7 +92,6 @@ const buildFixture = Effect.gen(function* buildFixture() {
     "tsconfig.json": yield* encodeJson(TSCONFIG),
     "src/domain.ts": DOMAIN_SOURCE,
     "src/usage.ts": USAGE_SOURCE,
-    "src/usage.test.ts": TEST_FILE_SOURCE,
   });
   yield* fixtures.symlink(
     repositoryFiles.resolve(import.meta.dirname, "..", "..", "node_modules", "effect"),
@@ -153,18 +130,7 @@ const assertClusterSections = (report: InspectionReport): void => {
   ]);
 };
 
-const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
-  expect(
-    pipe(
-      report.nonOwnerLiterals,
-      Arr.map((site) => [site.file, site.line, site.value, site.expectedType] as const),
-    ),
-  ).toStrictEqual([
-    ["src/usage.ts", DARK_CALL_LINE, "dark", "string"],
-    ["src/usage.ts", LIGHT_COMPARE_LINE, "light", "string"],
-    ["src/usage.ts", STEP_COMPARE_LINE, MATCHED_STEP_VALUE, "number"],
-  ]);
-
+const assertDistinctSection = (report: InspectionReport): void => {
   expect(
     pipe(
       report.distinctValueSets,
@@ -197,7 +163,6 @@ const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
 const assertFormattedSummary = (formatted: string): void => {
   expect(formatted).toContain("Similar shapes (1):");
   expect(formatted).toContain("Equal value sets (2):");
-  expect(formatted).toContain("Owner literals in non-owner positions (3):");
   expect(formatted).toContain("Distinct value sets (2):");
 };
 
@@ -211,7 +176,7 @@ const reportsAllFourSectionsOnACleanRepository = Effect.gen(
     const decoded = yield* Schema.decodeEffect(InspectionReportJson)(encoded);
 
     assertClusterSections(report);
-    assertLiteralAndDistinctSections(report);
+    assertDistinctSection(report);
     assertFormattedSummary(formatInspectionReport(report));
 
     expect(blocking).toStrictEqual([]);
@@ -221,7 +186,7 @@ const reportsAllFourSectionsOnACleanRepository = Effect.gen(
 
 layer(fixtureLayer)("reportRepository", (it) => {
   it.effect(
-    "outputs similar shapes, equal value sets including numeric coincidences, non-owner literals, and @hime5-distinct rationales without blocking",
+    "outputs similar shapes, equal value sets including numeric coincidences, and @hime5-distinct rationales without blocking",
     () => reportsAllFourSectionsOnACleanRepository,
   );
 });

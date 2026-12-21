@@ -7,9 +7,11 @@ import { Array as Arr, Effect, Order, Path, pipe } from "effect";
 
 import {
   combineOwnerScans,
+  ownersWithGlossary,
   projectFactsInParallel,
   repositoryProblemsAt,
 } from "#/check-concepts/index.ts";
+import type { RepositoryOptions } from "#/check-concepts/index.ts";
 import { conceptListOf } from "#/concept-list.ts";
 import { withRepositoryFiles } from "#/repository-files.ts";
 import type { Concepts, Own, Rule } from "#/types.ts";
@@ -40,9 +42,10 @@ const findingOf =
 const conceptsOf = Effect.fn(function* conceptsOf(
   root: string,
   relative: (file: string) => string,
+  options: RepositoryOptions,
 ) {
   const facts = yield* projectFactsInParallel(root);
-  const found = yield* repositoryProblemsAt(root, facts);
+  const found = yield* repositoryProblemsAt(root, facts, options);
   const scan = combineOwnerScans(
     pipe(
       facts,
@@ -51,7 +54,7 @@ const conceptsOf = Effect.fn(function* conceptsOf(
   );
   return {
     root,
-    ...conceptListOf(scan, relative),
+    ...conceptListOf({ ...scan, owners: ownersWithGlossary(scan, options) }, relative),
     problems: pipe(
       found,
       Arr.map((problem) => ({ ...problem, file: relative(problem.file) })),
@@ -95,10 +98,10 @@ const inGroups = (
 };
 
 /** @internal */
-export const lint: Lint<Rule, Own> = ({ root, groups }) =>
+export const lint: Lint<Rule, Own> = ({ root, groups, settings }) =>
   Effect.gen(function* lintConcepts() {
     const path = yield* Path.Path;
-    const concepts = yield* conceptsOf(root, (file) => path.relative(root, file));
+    const concepts = yield* conceptsOf(root, (file) => path.relative(root, file), settings);
     const input = yield* encodeInput({
       root,
       files: [],

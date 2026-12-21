@@ -51,7 +51,9 @@ export interface Rule extends RuleMeta {
 export type Plugin = FramePlugin<Rule>;
 
 /** @hime5 hime5.types.own */
-export type Own = unknown;
+export interface Own {
+  readonly glossary?: string;
+}
 
 /** @hime5 hime5.types.settings */
 export type Hime5Settings = LintSettings<Rule, Own>;

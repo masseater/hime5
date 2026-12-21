@@ -20,7 +20,7 @@ export {
   projectFactsJson,
   repositoryProblemsAt,
 } from "#/check-concepts/index.ts";
-export type { ProjectFacts } from "#/check-concepts/index.ts";
+export type { ProjectFacts, RepositoryOptions } from "#/check-concepts/index.ts";
 export {
   CompareReportJson,
   CompareReportSchema,
@@ -41,5 +41,4 @@ export type {
   DistinctOverlapRelation,
   DistinctValueSet,
   InspectionReport,
-  NonOwnerLiteralSite,
 } from "#/report-concepts/index.ts";

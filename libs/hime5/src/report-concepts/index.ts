@@ -6,5 +6,4 @@ export type {
   DistinctOverlapRelation,
   DistinctValueSet,
   InspectionReport,
-  NonOwnerLiteralSite,
 } from "./schema.ts";

@@ -6,6 +6,7 @@ import { Array as Arr, Effect, Option, Schema, SchemaGetter, String as Str, pipe
 import { ConceptKindSchema } from "#/concept-report.ts";
 
 import type { FileFacts } from "./free-literals.ts";
+import type { LiteralSite } from "./literal-sites.ts";
 import type { Settled, SiteOutcome } from "./overlaps.ts";
 import type { Owner, OwnerScan } from "./owners.ts";
 
@@ -15,14 +16,25 @@ export interface ProjectFacts {
   readonly problems: readonly Problem[];
   readonly sites: readonly SiteOutcome[];
   readonly literals: readonly FileFacts[];
+  readonly packageName: Option.Option<string>;
+  readonly literalSites: readonly LiteralSite[];
 }
 
 /** @hime5 hime5.facts.no-facts */
 export const NO_FACTS: ProjectFacts = {
-  ownerScan: { concepts: [], owners: [], distinctCandidates: [], valueHolders: [], problems: [] },
+  ownerScan: {
+    concepts: [],
+    owners: [],
+    constants: [],
+    distinctCandidates: [],
+    valueHolders: [],
+    problems: [],
+  },
   problems: [],
   sites: [],
   literals: [],
+  packageName: Option.none(),
+  literalSites: [],
 };
 
 /** @hime5 hime5.facts.key-separator */
@@ -64,6 +76,27 @@ const OwnerSchema = Schema.Struct({
   values: Values,
   distinctReason: Schema.optionalKey(Schema.String),
   derivedFrom: Schema.optionalKey(Strings),
+});
+
+/** @hime5 hime5.facts.literal-constant-schema */
+const LiteralConstantSchema = Schema.Struct({
+  ...placedFields,
+  upstream: Schema.optionalKey(Schema.Boolean),
+  values: Values,
+  exported: Schema.Boolean,
+  entries: Schema.Array(Schema.Struct({ value: ValueSchema, path: Schema.String })),
+});
+
+/** @hime5 hime5.facts.literal-site-schema */
+const LiteralSiteSchema = Schema.Struct({
+  file: Schema.String,
+  line: Schema.Int,
+  column: Schema.Int,
+  value: Schema.String,
+  declarationKey: MaybeString,
+  enclosingSets: Schema.Array(
+    Schema.Struct({ file: Schema.String, line: Schema.Int, column: Schema.Int }),
+  ),
 });
 
 /** @hime5 hime5.facts.value-holder-schema */
@@ -118,6 +151,7 @@ const ProjectFactsSchema = Schema.Struct({
   ownerScan: Schema.Struct({
     concepts: Schema.Array(ConceptSchema),
     owners: Schema.Array(OwnerSchema),
+    constants: Schema.Array(LiteralConstantSchema),
     distinctCandidates: Schema.Array(DistinctCandidateSchema),
     valueHolders: Schema.Array(ValueHolderSchema),
     problems: ProblemList,
@@ -125,6 +159,8 @@ const ProjectFactsSchema = Schema.Struct({
   problems: ProblemList,
   sites: Schema.Array(SiteOutcomeSchema),
   literals: Schema.Array(Schema.Struct({ file: Schema.String, values: Strings, imports: Strings })),
+  packageName: MaybeString,
+  literalSites: Schema.Array(LiteralSiteSchema),
 });
 
 /** @hime5 hime5.facts.move */
@@ -203,6 +239,7 @@ const movedFacts =
     ownerScan: {
       concepts: pipe(facts.ownerScan.concepts, Arr.map(movedPlaced(move))),
       owners: pipe(facts.ownerScan.owners, Arr.map(movedOwner(move))),
+      constants: pipe(facts.ownerScan.constants, Arr.map(movedPlaced(move))),
       distinctCandidates: pipe(facts.ownerScan.distinctCandidates, Arr.map(movedPlaced(move))),
       valueHolders: pipe(facts.ownerScan.valueHolders, Arr.map(movedPlaced(move))),
       problems: pipe(facts.ownerScan.problems, Arr.map(movedFile(move))),
@@ -215,6 +252,15 @@ const movedFacts =
         file: move(found.file),
         values: found.values,
         imports: pipe(found.imports, Arr.map(move)),
+      })),
+    ),
+    packageName: facts.packageName,
+    literalSites: pipe(
+      facts.literalSites,
+      Arr.map((site) => ({
+        ...movedFile(move)(site),
+        declarationKey: pipe(site.declarationKey, Option.map(movedKey(move))),
+        enclosingSets: pipe(site.enclosingSets, Arr.map(movedFile(move))),
       })),
     ),
   });

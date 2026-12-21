@@ -9,7 +9,6 @@ import type { OwnerScan, RawDistinctCandidate, ValueHolder } from "#/check-conce
 import { isTestFilePath } from "#/concept-report.ts";
 import { scanConceptClusters } from "#/list-concepts/index.ts";
 
-import { collectNonOwnerLiterals } from "./non-owner-literals.ts";
 import { DistinctOverlapRelationSchema } from "./schema.ts";
 import type {
   DistinctOverlap,
@@ -88,14 +87,12 @@ export const reportRepository = Effect.fn(function* reportRepository(root: strin
   const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
   const clusters = yield* scanConceptClusters(workspace, configPaths);
-  const nonOwnerLiterals = yield* collectNonOwnerLiterals(workspace, configPaths, ownerScan);
   const relative = (file: string): string => files.relative(root, file);
   const distinctValueSets = collectDistinctValueSets(ownerScan, relative);
   return {
     repository: files.basename(root),
     similarShapes: clusters.similarShapes,
     equalValues: clusters.equalValues,
-    nonOwnerLiterals,
     distinctValueSets,
   } satisfies InspectionReport;
 }, Effect.scoped);

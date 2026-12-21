@@ -30,7 +30,11 @@ import {
   OWNER_TAG,
 } from "./concept-tags.ts";
 import type { ConceptTargetNode, DistinctAnnotation } from "./concept-tags.ts";
-import { declaredConstValuesOf, symbolSourceValuesOf } from "./const-values.ts";
+import {
+  declaredConstValuesOf,
+  literalConstValuesOf,
+  symbolSourceValuesOf,
+} from "./const-values.ts";
 import { isDerivedValueConst } from "./derived-consts.ts";
 import { isContractedConst, isDerivedType } from "./type-derivation.ts";
 
@@ -91,22 +95,33 @@ export const validDistinctReasonOf = (declaration: ConceptTargetNode): Option.Op
   );
 };
 
-export const constOwnerValuesOf =
+const isOwnerCandidate =
   (checker: Checker, program: Program) =>
-  (declaration: VariableDeclaration): Option.Option<readonly Value[]> => {
+  (declaration: VariableDeclaration): boolean => {
     const hasMalformedDistinct =
       Arr.isReadonlyArrayNonEmpty(distinctAnnotationsOf(declaration)) &&
       Option.isNone(validDistinctReasonOf(declaration));
-    if (
+    return !(
       isTestFilePath(declaration.getSourceFile().fileName) ||
       isContractedConst(checker, program)(declaration) ||
       isDerivedValueConst(checker, program)(declaration) ||
       hasMalformedDistinct
-    ) {
-      return Option.none();
-    }
-    return declaredConstValuesOf(checker)(declaration);
+    );
   };
+
+export const constOwnerValuesOf =
+  (checker: Checker, program: Program) =>
+  (declaration: VariableDeclaration): Option.Option<readonly Value[]> =>
+    Option.liftPredicate(declaration, isOwnerCandidate(checker, program)).pipe(
+      Option.flatMap(declaredConstValuesOf(checker)),
+    );
+
+export const constLiteralValuesOf =
+  (checker: Checker, program: Program) =>
+  (declaration: VariableDeclaration): Option.Option<readonly Value[]> =>
+    Option.liftPredicate(declaration, isOwnerCandidate(checker, program)).pipe(
+      Option.flatMap(literalConstValuesOf(checker)),
+    );
 
 const hasNoValueSources =
   (checker: Checker) =>

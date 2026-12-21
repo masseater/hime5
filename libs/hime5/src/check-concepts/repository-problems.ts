@@ -6,12 +6,17 @@ import { duplicateProblems } from "./duplicates.ts";
 import type { ProjectFacts } from "./facts.ts";
 import { handWrittenNameProblems } from "./hand-lists.ts";
 import { settleSites } from "./overlaps.ts";
+import { ownedLiteralSiteProblems, ownersWithGlossary } from "./owned-literals.ts";
+import type { GlossarySettings } from "./owned-literals.ts";
 import { combineOwnerScans } from "./owners.ts";
 import { repositoryNamesOf } from "./repository-names.ts";
 import type { RepositoryNames } from "./repository-names.ts";
 
+/** @hime5 hime5.repository-problems.options */
+export type RepositoryOptions = GlossarySettings;
+
 const repositoryProblems =
-  (repository: RepositoryNames) =>
+  (repository: RepositoryNames, options: RepositoryOptions) =>
   (facts: readonly ProjectFacts[]): readonly Problem[] => {
     const ownerScan = combineOwnerScans(
       pipe(
@@ -19,8 +24,9 @@ const repositoryProblems =
         Arr.map((found) => found.ownerScan),
       ),
     );
+    const owners = ownersWithGlossary(ownerScan, options);
     const settled = settleSites(
-      ownerScan.owners,
+      owners,
       pipe(
         facts,
         Arr.flatMap((found) => found.sites),
@@ -36,6 +42,7 @@ const repositoryProblems =
         facts,
         Arr.flatMap((found) => found.problems),
       ),
+      ...ownedLiteralSiteProblems(facts, owners, options, settled.problems),
       ...settled.problems,
       ...duplicateProblems(repository.relative)(settled.unowned),
       ...handWrittenNameProblems({ repository, literals })(settled.unowned),
@@ -45,7 +52,8 @@ const repositoryProblems =
 export const repositoryProblemsAt = Effect.fn(function* repositoryProblemsAt(
   root: string,
   facts: readonly ProjectFacts[],
+  options: RepositoryOptions = {},
 ) {
   const repository = yield* repositoryNamesOf(root);
-  return repositoryProblems(repository)(facts);
+  return repositoryProblems(repository, options)(facts);
 });

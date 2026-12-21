@@ -154,7 +154,7 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
   withRepositoryFiles(runReport(input.directory, input.json)),
 ).pipe(
   Command.withDescription(
-    "Report similar shapes, equal value sets across concept ids, owner literals in non-owner positions, and @hime5-distinct allowances without failing.",
+    "Report similar shapes, equal value sets across concept ids, and @hime5-distinct allowances without failing.",
   ),
 );
 

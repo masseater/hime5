@@ -6,6 +6,7 @@ import { isTestFilePath } from "#/concept-report.ts";
 import type { ProjectFacts } from "./facts.ts";
 import { projectFileProblemsOf } from "./file-checks.ts";
 import { fileFactsIn } from "./free-literals.ts";
+import { literalSitesOf } from "./literal-sites.ts";
 import { ownerLookupOf } from "./lookup-context.ts";
 import { ownedLiteralProblems } from "./owner-lookup.ts";
 import { ownerDeclarationsIn } from "./owners.ts";
@@ -41,5 +42,7 @@ export const projectFactsOf =
       ],
       sites: sites.outcomes,
       literals: fileFactsIn(project.checker)(project.sourceFiles, excluded),
+      packageName: project.packageName,
+      literalSites: literalSitesOf(ownerScan.distinctCandidates, sites.nodes)(project),
     };
   };

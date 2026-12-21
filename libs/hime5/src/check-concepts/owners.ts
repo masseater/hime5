@@ -1,4 +1,10 @@
-import { isIdentifier, isVariableDeclaration } from "@r_masseater/repo-kit/compiler";
+import {
+  isExportDeclaration,
+  isIdentifier,
+  isVariableDeclaration,
+  isVariableStatement,
+  SyntaxKind,
+} from "@r_masseater/repo-kit/compiler";
 import type {
   Declaration,
   Node,
@@ -11,14 +17,18 @@ import type { Project } from "@r_masseater/repo-kit/project";
 import { columnOf, descendantsOf, lineOf, uniqueByKey } from "@r_masseater/repo-kit/syntax";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
+import { isNamedExports } from "tsrs/ast/is";
 
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
 import type { Annotated, ConceptTargetNode } from "./concept-tags.ts";
+import { declarationLiteralEntriesOf } from "./const-values.ts";
+import type { ValueEntry } from "./const-values.ts";
 import { derivationSourcesOf } from "./derivation.ts";
 import { unusedDistinctProblems } from "./distinct-candidates.ts";
 import type { RawDistinctCandidate, ValueHolder } from "./distinct-candidates.ts";
 import {
   ANNOTATABLE_KINDS,
+  constLiteralValuesOf,
   constOwnerValuesOf,
   isDerivedConceptTarget,
   validDistinctReasonOf,
@@ -43,10 +53,18 @@ export interface Owner extends Concept {
   readonly derivedFrom?: readonly string[];
 }
 
+/** @hime5 hime5.owners.literal-constant */
+export interface LiteralConstant extends Concept {
+  readonly values: readonly Value[];
+  readonly exported: boolean;
+  readonly entries: readonly ValueEntry[];
+}
+
 /** @hime5 hime5.owners.owner-scan */
 export interface OwnerScan {
   readonly concepts: readonly Concept[];
   readonly owners: readonly Owner[];
+  readonly constants: readonly LiteralConstant[];
   readonly distinctCandidates: readonly RawDistinctCandidate[];
   readonly valueHolders: readonly ValueHolder[];
   readonly problems: readonly Problem[];
@@ -68,6 +86,7 @@ const annotationProblem = (message: string): ((node: Node) => Problem) =>
 export const NOTHING_SCANNED: OwnerScan = {
   concepts: [],
   owners: [],
+  constants: [],
   distinctCandidates: [],
   valueHolders: [],
   problems: [],
@@ -99,6 +118,47 @@ const typeConceptOf =
     const key = `${node.getSourceFile().fileName}#${node.name.getText()}`;
     return { ...NOTHING_SCANNED, concepts: [conceptOf(project)(node, conceptId, key)] };
   };
+
+export const isExportedConst = (declaration: VariableDeclaration): boolean => {
+  const { name } = declaration;
+  const statement = declaration.parent.parent;
+  const modifiers = isVariableStatement(statement)
+    ? Arr.fromIterable(statement.modifiers ?? [])
+    : [];
+  return (
+    pipe(
+      modifiers,
+      Arr.some((modifier) => modifier.kind === SyntaxKind.ExportKeyword),
+    ) ||
+    (isIdentifier(name) &&
+      pipe(
+        Arr.fromIterable(declaration.getSourceFile().statements),
+        Arr.filter(isExportDeclaration),
+        Arr.flatMap((statement) =>
+          Option.fromUndefinedOr(statement.exportClause).pipe(
+            Option.filter(isNamedExports),
+            Option.map((clause) => Arr.fromIterable(clause.elements)),
+            Option.getOrElse((): readonly never[] => []),
+          ),
+        ),
+        Arr.some((specifier) => (specifier.propertyName ?? specifier.name).text === name.text),
+      ))
+  );
+};
+
+const literalConstantsOf =
+  (project: Project) =>
+  (node: VariableDeclaration, concept: Concept): readonly LiteralConstant[] =>
+    pipe(
+      constLiteralValuesOf(project.checker, project.program)(node),
+      Option.map((values): LiteralConstant => ({
+        ...concept,
+        values,
+        exported: isExportedConst(node),
+        entries: declarationLiteralEntriesOf(project.checker)(node),
+      })),
+      Option.toArray,
+    );
 
 const withDistinctReason = (owner: Owner, reason: Option.Option<string>): Owner =>
   Option.match(reason, {
@@ -141,6 +201,7 @@ const ownerOf =
         return {
           ...NOTHING_SCANNED,
           concepts: [concept],
+          constants: literalConstantsOf(project)(node, concept),
           owners: Option.match(constOwnerValuesOf(project.checker, project.program)(node), {
             onNone: () => [],
             onSome: (values) => [
@@ -209,6 +270,10 @@ export const mergeScans = (results: readonly OwnerScan[]): OwnerScan => ({
   owners: pipe(
     results,
     Arr.flatMap((result) => result.owners),
+  ),
+  constants: pipe(
+    results,
+    Arr.flatMap((result) => result.constants),
   ),
   distinctCandidates: pipe(
     results,
@@ -281,7 +346,8 @@ export const combineOwnerScans = (scans: readonly OwnerScan[]): OwnerScan => {
     ...conflictProblems(concepts),
     ...unusedDistinctProblems(distinctCandidates, valueHolders),
   ];
-  return { concepts, owners, distinctCandidates, valueHolders, problems };
+  const constants = dedupeByKey(merged.constants);
+  return { concepts, owners, constants, distinctCandidates, valueHolders, problems };
 };
 
 export const ownerDeclarationsIn =
