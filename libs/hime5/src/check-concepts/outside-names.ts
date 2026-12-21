@@ -5,7 +5,7 @@ import {
 } from "@r_masseater/repo-kit/compiler";
 import type { ArrayLiteralExpression, SourceFile } from "@r_masseater/repo-kit/compiler";
 import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { Project } from "@r_masseater/repo-kit/project";
+import type { IndexedProject } from "@r_masseater/repo-kit/project";
 import {
   columnOf,
   carriesTag,
@@ -28,7 +28,7 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 /** @hime5 hime5.outside-names.half */
 const HALF = 2;
 
-const outsideTypeIn = (project: Project): ((name: string) => boolean) => {
+const outsideTypeIn = (project: IndexedProject): ((name: string) => boolean) => {
   const exported = HashSet.fromIterable(project.library.typeNames);
   const values = HashSet.fromIterable([
     ...project.library.tagNames,
@@ -87,7 +87,7 @@ const problemIn =
   };
 
 export const outsideNameProblemsIn = (
-  project: Project,
+  project: IndexedProject,
 ): ((sourceFile: SourceFile) => readonly Problem[]) => {
   const problemOfList = problemIn(outsideTypeIn(project));
   return (sourceFile) => {

@@ -118,8 +118,8 @@ export const spelledValueKeysIn = (root: Node): ReadonlySet<string> => {
   return new Set(keys);
 };
 
-const hasProperty = (type: Type, name: string): boolean =>
-  Option.isSome(Option.fromUndefinedOr(type.getProperty(name)));
+const hasProperty = (checker: Checker, type: Type, name: string): boolean =>
+  Option.isSome(Option.fromUndefinedOr(checker.getPropertyOfType(type, name)));
 
 const setElementValuesOf =
   (checker: Checker) =>
@@ -127,12 +127,12 @@ const setElementValuesOf =
     if (
       type.isUnionType() ||
       checker.isArrayLikeType(type) ||
-      !hasProperty(type, SIZE_PROPERTY) ||
-      hasProperty(type, GET_METHOD)
+      !hasProperty(checker, type, SIZE_PROPERTY) ||
+      hasProperty(checker, type, GET_METHOD)
     ) {
       return Option.none();
     }
-    return Option.fromUndefinedOr(type.getProperty(HAS_METHOD)).pipe(
+    return Option.fromUndefinedOr(checker.getPropertyOfType(type, HAS_METHOD)).pipe(
       Option.flatMap((hasSymbol) =>
         Arr.head(
           checker.getSignaturesOfType(checker.getTypeOfSymbol(hasSymbol), SignatureKind.Call),

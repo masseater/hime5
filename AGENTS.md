@@ -23,4 +23,3 @@ The base stack is TypeScript 7, Effect, Rust and Vite+.
 - Build every check of the repository into msch. Do not create checks anywhere else.
 - A directory under `libs/` is named after its npm package, so `libs/<name>` is `@r_masseater/<name>`.
 - Rust crates depend on the lintframe crate of masseater/vpa by its git tag, never by a path.
-- The workspace that holds the shared reading of a repository is private and published only inside the linter's bundle. Do not publish it on its own.

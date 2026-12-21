@@ -1,3 +1,4 @@
+import type { Problem } from "@r_masseater/repo-kit/problem";
 import type { Finding, ToolError } from "@r_masseater/vpa";
 import { isNativeRule } from "@r_masseater/vpa-lintframe";
 import type { ActiveRule, Lint, LintGroup, NativeRule } from "@r_masseater/vpa-lintframe";
@@ -11,7 +12,7 @@ import {
 } from "#/check-concepts/index.ts";
 import { conceptListOf } from "#/concept-list.ts";
 import { withRepositoryFiles } from "#/repository-files.ts";
-import type { ConceptProblem, Concepts, Own, Rule } from "#/types.ts";
+import type { Concepts, Own, Rule } from "#/types.ts";
 
 /** @hime5 hime5.lint.no-position */
 const NO_POSITION = 0;
@@ -28,7 +29,7 @@ const byPlace: Order.Order<Finding> = Order.combineAll([
 
 const findingOf =
   (id: string) =>
-  (problem: ConceptProblem): Finding => ({
+  (problem: Problem): Finding => ({
     rule: id,
     file: problem.file,
     line: problem.line,

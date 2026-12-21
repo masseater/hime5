@@ -187,15 +187,59 @@ const shapeTypeOf =
     );
   };
 
+/** @hime5 hime5.shapes.property-name-sets */
+const PROPERTY_NAME_SETS = new WeakMap<LibraryShape, ReadonlySet<string>>();
+
+const propertyNamesOf = (shape: LibraryShape): ReadonlySet<string> =>
+  PROPERTY_NAME_SETS.getOrInsertComputed(shape, () => new Set(shape.propertyNames));
+
 const hasEveryName =
   (locals: readonly LocalProperty[]) =>
   (shape: LibraryShape): boolean => {
-    const names: ReadonlySet<string> = new Set(shape.propertyNames);
+    const names = propertyNamesOf(shape);
     return pipe(
       locals,
       Arr.every((local) => names.has(local.name)),
     );
   };
+
+/** @hime5 hime5.shapes.shapes-by-name */
+const SHAPES_BY_NAME = new WeakMap<
+  readonly LibraryShape[],
+  ReadonlyMap<string, readonly LibraryShape[]>
+>();
+
+const shapesByNameOf = (
+  shapes: readonly LibraryShape[],
+): ReadonlyMap<string, readonly LibraryShape[]> =>
+  SHAPES_BY_NAME.getOrInsertComputed(shapes, () => {
+    const byName = new Map<string, LibraryShape[]>();
+    for (const shape of shapes) {
+      for (const name of propertyNamesOf(shape)) {
+        byName.getOrInsert(name, []).push(shape);
+      }
+    }
+    return byName;
+  });
+
+const bySize = Order.mapInput(Order.Number, (shapes: readonly LibraryShape[]) => shapes.length);
+
+const namedShapesOf = (
+  shapes: readonly LibraryShape[],
+  locals: readonly LocalProperty[],
+): readonly LibraryShape[] => {
+  const byName = shapesByNameOf(shapes);
+  const narrowest = Arr.match(locals, {
+    onEmpty: () => shapes,
+    onNonEmpty: (present) =>
+      pipe(
+        present,
+        Arr.map((local) => byName.get(local.name) ?? []),
+        Arr.min(bySize),
+      ),
+  });
+  return pipe(narrowest, Arr.filter(hasEveryName(locals)));
+};
 
 const matchOf =
   (context: ShapeContext, open: OpenTypeIds) =>
@@ -256,7 +300,7 @@ const candidatesOf =
   (context: ShapeContext, open: OpenTypeIds) =>
   (site: ShapeSite, locals: readonly LocalProperty[]): readonly ShapeMatch[] => {
     const derived = derivedDeclarationsOf(context.checker)(site.node);
-    const named = pipe(context.shapes, Arr.filter(hasEveryName(locals)));
+    const named = namedShapesOf(context.shapes, locals);
     if (
       pipe(
         named,

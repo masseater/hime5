@@ -1,4 +1,4 @@
-import type { Project, SourceCheck } from "@r_masseater/repo-kit/project";
+import type { IndexedProject, Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
@@ -26,7 +26,7 @@ const productionFilesOf = (project: Project): Project["sourceFiles"] =>
 
 export const projectFactsOf =
   ({ ownerScan, sourceChecks }: ProjectChecks) =>
-  (project: Project): ProjectFacts => {
+  (project: IndexedProject): ProjectFacts => {
     const lookup = ownerLookupOf(project, ownerScan.owners);
     const sites = projectSitesOf(lookup)(project);
     const excluded = [...ownerDeclarationsIn(ownerScan.owners)(project), ...sites.nodes];

@@ -1,16 +1,11 @@
-import {
-  listConfigFiles,
-  mentions,
-  openWorkspace,
-  withProject,
-} from "@r_masseater/repo-kit/project";
+import { listConfigFiles, mentions, withProject } from "@r_masseater/repo-kit/project";
 import type { Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
+import { openConceptWorkspace, OWNER_MARKER } from "#/check-concepts/index.ts";
 import { isTestFilePath } from "#/concept-report.ts";
 import type { ConceptDefinition, ConceptUsage, ConceptsReport } from "#/concept-report.ts";
-import { CONCEPT_TAG } from "#/tool-name.ts";
 
 import { clustersOf } from "./clusters.ts";
 import { exportIndexForProject, mergeExportPaths } from "./exports.ts";
@@ -131,7 +126,7 @@ const scanRepositoryConcepts = Effect.fn(function* scanRepositoryConcepts(
 ) {
   const taggedConfigs = yield* pipe(
     configPaths,
-    Effect.filter(mentions(`@${CONCEPT_TAG}`)(workspace.compiler)),
+    Effect.filter(mentions(OWNER_MARKER)(workspace.compiler)),
   );
   const scanned = yield* Effect.forEach(
     taggedConfigs,
@@ -153,7 +148,7 @@ export const scanConceptClusters = Effect.fn(function* scanConceptClusters(
 
 export const listConcepts = Effect.fn(function* listConcepts(root: string) {
   const files = yield* RepositoryFiles;
-  const workspace = yield* openWorkspace(root);
+  const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const collected = yield* scanRepositoryConcepts(workspace, configPaths);
   const usageByConceptId = yield* collectUsageAcrossConfigs(workspace, configPaths, collected);

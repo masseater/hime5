@@ -1,4 +1,4 @@
-import type { Project } from "@r_masseater/repo-kit/project";
+import type { IndexedProject } from "@r_masseater/repo-kit/project";
 import { Array as Arr, Option, pipe } from "effect";
 
 import { flowsIn } from "./flows.ts";
@@ -21,7 +21,7 @@ const leavesTrace = (outcome: SiteOutcome): boolean =>
 
 export const projectSitesOf =
   (lookup: OwnerLookupContext) =>
-  (project: Project): ProjectSites => {
+  (project: IndexedProject): ProjectSites => {
     const { checker } = project;
     const sites = sitesIn(checker)(project);
     const flowContext = { checker, program: project.program, sites };

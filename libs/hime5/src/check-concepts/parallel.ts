@@ -1,24 +1,12 @@
-import { argv, availableMemory, execArgv, execPath } from "node:process";
+import { availableParallelism } from "node:os";
+import { argv, availableMemory, cpuUsage, execArgv, execPath } from "node:process";
 
 import { mustSucceed } from "@r_masseater/node-repo/process";
 import { idleCoresBetween, sampleCpu } from "@r_masseater/repo-kit/load";
-import { listConfigFiles } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import {
-  Array as Arr,
-  Duration,
-  Effect,
-  Number as Num,
-  Option,
-  Order,
-  Record as Rec,
-  Schema,
-  pipe,
-} from "effect";
+import { Array as Arr, Duration, Effect, Option, Order, Record as Rec, pipe } from "effect";
 
-import { repositoryFactsOf } from "./check.ts";
-import { projectFactsJson } from "./facts.ts";
-import { factsFileOf } from "./record.ts";
+import { readOutputs } from "./record.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
 
 /** @hime5 hime5.parallel.none */
@@ -32,6 +20,9 @@ const SCRIPT_INDEX = 1;
 
 /** @hime5 hime5.parallel.sample-seconds */
 const SAMPLE_SECONDS = 1;
+
+/** @hime5 hime5.parallel.microseconds-per-second */
+const MICROSECONDS_PER_SECOND = 1_000_000;
 
 /** @hime5 hime5.parallel.sample-interval */
 const SAMPLE_INTERVAL = Duration.seconds(SAMPLE_SECONDS);
@@ -158,22 +149,20 @@ const weightsOf = Effect.fn(function* weightsOf(root: string, configs: readonly 
   );
 });
 
-const workersFor = Effect.fn(function* workersFor(projects: number) {
+export const idleCores = Effect.fn(function* idleCores() {
   const before = sampleCpu();
+  const ownBefore = cpuUsage();
   yield* Effect.sleep(SAMPLE_INTERVAL);
-  const idle = Math.floor(idleCoresBetween(before, sampleCpu()));
-  const affordable = Math.floor(availableMemory() / WORKER_BYTES);
-  return Math.max(ONE, Math.min(projects, idle, affordable));
+  const own = cpuUsage(ownBefore);
+  const ownCores = (own.user + own.system) / MICROSECONDS_PER_SECOND / SAMPLE_SECONDS;
+  const idle = idleCoresBetween(before, sampleCpu()) + ownCores;
+  return Math.min(availableParallelism(), Math.ceil(idle));
 });
 
-const readFacts = Effect.fn(function* readFacts(root: string, config: string) {
-  const files = yield* RepositoryFiles;
-  const codec = yield* projectFactsJson(root);
-  const file = yield* factsFileOf(root, config);
-  const text = yield* Effect.flatMap(files.readFile(file), Effect.fromOption);
-  yield* files.removeFile(file);
-  return yield* Schema.decodeEffect(codec)(text);
-});
+export const workersFor = (projects: number, idle: number): number => {
+  const affordable = Math.floor(availableMemory() / WORKER_BYTES);
+  return Math.max(ONE, Math.min(projects, idle, affordable));
+};
 
 /** @hime5 hime5.parallel.worker-run */
 export interface WorkerRun {
@@ -184,48 +173,33 @@ export interface WorkerRun {
 }
 
 /** @internal */
-export const factsInWorkers = Effect.fn(function* factsInWorkers({
+export const runWorkers = Effect.fn(function* runWorkers({
   root,
   configs,
   self,
   workers,
 }: WorkerRun) {
   const weighted = yield* weightsOf(root, configs);
-  const partitions = partitionedBy(weighted, workers);
   yield* Effect.forEach(
-    partitions,
+    partitionedBy(weighted, workers),
     (assigned) =>
       mustSucceed({
         command: self.command,
         args: [...self.args, FACTS_COMMAND, root, ...assigned],
+        detached: false,
       }),
     { concurrency: "unbounded", discard: true },
   );
-  return yield* Effect.forEach(configs, (config) => readFacts(root, config), {
-    concurrency: 1,
-  });
 });
 
 /** @internal */
 export const checkInWorkers = Effect.fn(function* checkInWorkers(run: WorkerRun) {
-  const facts = yield* factsInWorkers(run);
+  yield* runWorkers(run);
+  const computed = yield* readOutputs(run.root, run.configs);
+  const facts = pipe(
+    run.configs,
+    Arr.flatMap((config) => Option.toArray(Option.fromUndefinedOr(computed.get(config)))),
+    Arr.map((each) => each.result),
+  );
   return yield* repositoryProblemsAt(run.root, facts);
-});
-
-/** @internal */
-export const projectFactsInParallel = Effect.fn(function* projectFactsInParallel(root: string) {
-  const configs = yield* listConfigFiles(root);
-  const workers = yield* workersFor(Num.max(ONE, configs.length));
-  if (workers === ONE) {
-    return yield* repositoryFactsOf(root);
-  }
-  return yield* factsInWorkers({ root, configs, self: currentCommand(), workers });
-});
-
-/** @internal */
-export const checkRepositoryInParallel = Effect.fn(function* checkRepositoryInParallel(
-  root: string,
-) {
-  const facts = yield* projectFactsInParallel(root);
-  return yield* repositoryProblemsAt(root, facts);
 });

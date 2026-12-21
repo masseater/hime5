@@ -17,12 +17,16 @@ import { Array as Arr, Option, String as Str, pipe } from "effect";
 import { ConceptKindSchema, isTestFilePath } from "#/concept-report.ts";
 import type { ConceptKind } from "#/concept-report.ts";
 
-import { DISTINCT_TAG, isEligibleTarget, moduleDeclarationsIn } from "./concept-tags.ts";
+import {
+  DISTINCT_TAG,
+  isEligibleTarget,
+  moduleDeclarationsIn,
+  OWNER_MARKER,
+} from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
 import {
   DISTINCT_MARKER,
   distinctSyntaxProblemsIn,
-  OWNER_MARKER,
   rawDeclarationValuesOf,
   validConceptIdOf,
   validDistinctReasonOf,

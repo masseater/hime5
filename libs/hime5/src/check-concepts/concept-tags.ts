@@ -22,7 +22,11 @@ import type {
 } from "@r_masseater/repo-kit/compiler";
 import { problemAt } from "@r_masseater/repo-kit/problem";
 import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
+import { openWorkspace } from "@r_masseater/repo-kit/project";
+import type { Workspace } from "@r_masseater/repo-kit/project";
+import type { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
+import type { Effect, Scope } from "effect";
 import type { Signature } from "tsrs/sync";
 
 import { CONCEPT_DISTINCT_TAG, CONCEPT_TAG } from "#/tool-name.ts";
@@ -50,6 +54,14 @@ export const OWNER_TAG = CONCEPT_TAG;
 
 /** @hime5 hime5.concept-tags.distinct-tag */
 export const DISTINCT_TAG = CONCEPT_DISTINCT_TAG;
+
+/** @hime5 hime5.concept-tags.owner-marker */
+export const OWNER_MARKER = `@${OWNER_TAG}`;
+
+export const openConceptWorkspace = (
+  root: string,
+): Effect.Effect<Workspace, never, RepositoryFiles | Scope.Scope> =>
+  openWorkspace(root, OWNER_MARKER);
 
 /** @hime5 hime5.concept-tags.rule */
 export const CONCEPT_TAG_RULE: RuleName = "concept-tag";
