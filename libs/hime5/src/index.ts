@@ -15,12 +15,13 @@ export type {
 } from "#/types.ts";
 export {
   checkRepository,
+  glossaryLiterals,
   openConceptWorkspace,
   projectFactsAt,
   projectFactsJson,
   repositoryProblemsAt,
 } from "#/check-concepts/index.ts";
-export type { ProjectFacts } from "#/check-concepts/index.ts";
+export type { Glossaries, ProjectFacts } from "#/check-concepts/index.ts";
 export {
   CompareReportJson,
   CompareReportSchema,
