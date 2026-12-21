@@ -15,6 +15,8 @@ export type { RawDistinctCandidate, ValueHolder } from "./distinct-candidates.ts
 export { projectFactsJson } from "./facts.ts";
 export type { ProjectFacts } from "./facts.ts";
 export { isModuleSpecifier } from "./free-literals.ts";
+export { glossaryLiterals } from "./glossary-literals.ts";
+export type { Glossaries } from "./glossary-literals.ts";
 export { ownerLookupOf } from "./lookup-context.ts";
 export { expectedOwnerMatchOf } from "./owner-lookup.ts";
 export type { OwnerLookupContext } from "./owner-lookup.ts";
