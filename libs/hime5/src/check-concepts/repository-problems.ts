@@ -1,9 +1,10 @@
 import { sortProblems } from "@r_masseater/repo-kit/problem";
 import type { Problem } from "@r_masseater/repo-kit/problem";
-import { Array as Arr, Effect, pipe } from "effect";
+import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { duplicateProblems } from "./duplicates.ts";
 import type { ProjectFacts } from "./facts.ts";
+import { glossaryLiteralProblems } from "./glossary-literals.ts";
 import { handWrittenNameProblems } from "./hand-lists.ts";
 import { settleSites } from "./overlaps.ts";
 import { ownedLiteralSiteProblems, ownersWithGlossary } from "./owned-literals.ts";
@@ -42,7 +43,12 @@ const repositoryProblems =
         facts,
         Arr.flatMap((found) => found.problems),
       ),
-      ...ownedLiteralSiteProblems(facts, owners, options, settled.problems),
+      ...ownedLiteralSiteProblems({
+        facts,
+        owners,
+        settings: options,
+        settled: settled.problems,
+      }),
       ...settled.problems,
       ...duplicateProblems(repository.relative)(settled.unowned),
       ...handWrittenNameProblems({ repository, literals })(settled.unowned),
@@ -55,5 +61,9 @@ export const repositoryProblemsAt = Effect.fn(function* repositoryProblemsAt(
   options: RepositoryOptions = {},
 ) {
   const repository = yield* repositoryNamesOf(root);
-  return repositoryProblems(repository, options)(facts);
+  const glossaryProblems = yield* glossaryLiteralProblems(
+    root,
+    Option.fromUndefinedOr(options.glossary),
+  );
+  return sortProblems([...repositoryProblems(repository, options)(facts), ...glossaryProblems]);
 });

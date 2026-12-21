@@ -15,7 +15,6 @@ import {
   packageOf,
 } from "@r_masseater/repo-kit/syntax";
 import { finiteOrObjectValuesOf } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { DECLARATION_SUFFIXES } from "#/declaration-files.ts";
@@ -29,7 +28,8 @@ import {
 } from "./concept-tags.ts";
 import type { Annotated } from "./concept-tags.ts";
 import { declarationLiteralEntriesOf, literalConstValuesOf } from "./const-values.ts";
-import type { ValueEntry } from "./const-values.ts";
+import { mergeScans, NOTHING_SCANNED } from "./owners.ts";
+import type { LiteralConstant, Owner, OwnerScan } from "./owners.ts";
 import { isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
 
@@ -45,24 +45,7 @@ export interface UpstreamConcept {
   readonly upstream: true;
 }
 
-/** @hime5 hime5.upstream-owners.upstream-owner */
-export interface UpstreamOwner extends UpstreamConcept {
-  readonly values: readonly Value[];
-}
-
-/** @hime5 hime5.upstream-owners.upstream-scan */
-export interface UpstreamScan {
-  readonly concepts: readonly UpstreamConcept[];
-  readonly owners: readonly UpstreamOwner[];
-  readonly constants: readonly UpstreamConstant[];
-}
-
-/** @hime5 hime5.upstream-owners.upstream-constant */
-export interface UpstreamConstant extends UpstreamConcept {
-  readonly values: readonly Value[];
-  readonly exported: boolean;
-  readonly entries: readonly ValueEntry[];
-}
+export type UpstreamScan = Pick<OwnerScan, "concepts" | "owners" | "constants">;
 
 /** @hime5 hime5.upstream-owners.declaration-kinds */
 const DECLARATION_KINDS: ReadonlySet<SyntaxKind> = new Set([
@@ -118,7 +101,7 @@ const upstreamConstOf =
       }),
       constants: pipe(
         literalConstValuesOf(project.checker)(node),
-        Option.map((found): UpstreamConstant => ({
+        Option.map((found): LiteralConstant => ({
           ...concept,
           values: found,
           exported: true,
@@ -195,53 +178,37 @@ const externalTaggedFilesOf = (
     Arr.filter(isTaggedExternalFile(project)),
   );
 
+const mergedUpstream = (scans: readonly UpstreamScan[]): UpstreamScan => {
+  const merged = mergeScans(
+    pipe(
+      scans,
+      Arr.map((scan) => ({ ...NOTHING_SCANNED, ...scan })),
+    ),
+  );
+  return { concepts: merged.concepts, owners: merged.owners, constants: merged.constants };
+};
+
 const upstreamScanOf =
   (project: Project) =>
-  (sourceFile: SourceFile): UpstreamScan => {
-    const results = pipe(
-      annotatedIn(sourceFile),
-      Arr.map((annotated) => upstreamOwnerOf(project)(annotated)),
+  (sourceFile: SourceFile): UpstreamScan =>
+    mergedUpstream(
+      pipe(
+        annotatedIn(sourceFile),
+        Arr.map((annotated) => upstreamOwnerOf(project)(annotated)),
+      ),
     );
-    return {
-      concepts: pipe(
-        results,
-        Arr.flatMap((result) => result.concepts),
-      ),
-      owners: pipe(
-        results,
-        Arr.flatMap((result) => result.owners),
-      ),
-      constants: pipe(
-        results,
-        Arr.flatMap((result) => result.constants),
-      ),
-    };
-  };
 
 export const upstreamOwnersIn = (
   project: Project,
   taggedFiles?: ReadonlySet<string>,
 ): UpstreamScan => {
   const scans = pipe(externalTaggedFilesOf(project, taggedFiles), Arr.map(upstreamScanOf(project)));
-  return {
-    concepts: pipe(
-      scans,
-      Arr.flatMap((scan) => scan.concepts),
-    ),
-    owners: pipe(
-      scans,
-      Arr.flatMap((scan) => scan.owners),
-    ),
-    constants: pipe(
-      scans,
-      Arr.flatMap((scan) => scan.constants),
-    ),
-  };
+  return mergedUpstream(scans);
 };
 
 export const upstreamOwnersOfFile =
   (project: Project) =>
-  (sourceFile: SourceFile): readonly UpstreamOwner[] => {
+  (sourceFile: SourceFile): readonly Owner[] => {
     if (
       !isExternalDeclarationPath(sourceFile.fileName) ||
       !isTaggedExternalFile(project)(sourceFile)

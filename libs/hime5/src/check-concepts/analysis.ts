@@ -5,12 +5,11 @@ import { isTestFilePath } from "#/concept-report.ts";
 
 import type { ProjectFacts } from "./facts.ts";
 import { projectFileProblemsOf } from "./file-checks.ts";
-import { fileFactsIn } from "./free-literals.ts";
-import { literalSitesOf } from "./literal-sites.ts";
 import { ownerLookupOf } from "./lookup-context.ts";
 import { ownedLiteralProblems } from "./owner-lookup.ts";
 import { ownerDeclarationsIn } from "./owners.ts";
 import type { OwnerScan } from "./owners.ts";
+import { projectLiteralsOf } from "./project-literals.ts";
 import { projectSitesOf } from "./site-outcomes.ts";
 
 /** @hime5 hime5.analysis.project-checks */
@@ -41,8 +40,11 @@ export const projectFactsOf =
         ...projectFileProblemsOf(project, sourceChecks),
       ],
       sites: sites.outcomes,
-      literals: fileFactsIn(project.checker)(project.sourceFiles, excluded),
+      ...projectLiteralsOf(project, {
+        excluded,
+        setNodes: sites.nodes,
+        distinctRanges: ownerScan.distinctCandidates,
+      }),
       packageName: project.packageName,
-      literalSites: literalSitesOf(ownerScan.distinctCandidates, sites.nodes)(project),
     };
   };

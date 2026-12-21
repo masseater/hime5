@@ -95,7 +95,12 @@ const LiteralSiteSchema = Schema.Struct({
   value: Schema.String,
   declarationKey: MaybeString,
   enclosingSets: Schema.Array(
-    Schema.Struct({ file: Schema.String, line: Schema.Int, column: Schema.Int }),
+    Schema.Struct({
+      file: Schema.String,
+      line: Schema.Int,
+      column: Schema.Int,
+      pos: Schema.Int,
+    }),
   ),
 });
 
@@ -233,6 +238,17 @@ const movedSite =
     fallback: movedSettled(move)(outcome.fallback),
   });
 
+const movedLiteralSite =
+  (move: Move) =>
+  (site: LiteralSite): LiteralSite => ({
+    file: move(site.file),
+    line: site.line,
+    column: site.column,
+    value: site.value,
+    declarationKey: pipe(site.declarationKey, Option.map(movedKey(move))),
+    enclosingSets: pipe(site.enclosingSets, Arr.map(movedFile(move))),
+  });
+
 const movedFacts =
   (move: Move) =>
   (facts: ProjectFacts): ProjectFacts => ({
@@ -255,14 +271,7 @@ const movedFacts =
       })),
     ),
     packageName: facts.packageName,
-    literalSites: pipe(
-      facts.literalSites,
-      Arr.map((site) => ({
-        ...movedFile(move)(site),
-        declarationKey: pipe(site.declarationKey, Option.map(movedKey(move))),
-        enclosingSets: pipe(site.enclosingSets, Arr.map(movedFile(move))),
-      })),
-    ),
+    literalSites: pipe(facts.literalSites, Arr.map(movedLiteralSite(move))),
   });
 
 export const projectFactsJson = (

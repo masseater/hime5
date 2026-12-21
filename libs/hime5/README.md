@@ -49,7 +49,17 @@ vp exec hime5 concepts --json
 vp exec hime5 compare a.json b.json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. `report` lists similar shapes, equal finite value sets across different concept ids, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths, usage and values, single-literal constants included, and `compare` compares such lists across repositories, including equal single values and `glossaryCandidates`, the literal values that constants define in three or more repositories. The concepts lists do not carry the `glossary` setting, so a candidate that the glossary already owns is still listed.
+
+## Glossary
+
+`glossary` names the one package that holds literal values shared across repositories, as a canonical home for strings such as file names:
+
+```ts
+hime5: { extends: [recommended()], glossary: "@r_masseater/<name>" }
+```
+
+Every exported literal constant of that package is an owner even when it holds one value, and `owned-literal` fails any string literal that equals a value of an owner, in a value position outside tests, module specifiers and `@hime5-distinct` ranges. `glossary-literal-only` keeps the package to exported literal constants and literal types. Move a value there when the same concept is defined in three or more repositories, not for every duplicate.
 
 ## Write a rule
 

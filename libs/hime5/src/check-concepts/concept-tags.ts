@@ -131,7 +131,7 @@ export const distinctAnnotationsOf = (node: Node): readonly DistinctAnnotation[]
     }),
   );
 
-const isConstList = (list: VariableDeclarationList): boolean =>
+export const isConstList = (list: VariableDeclarationList): boolean =>
   Option.fromUndefinedOr(list.getFirstToken()).pipe(
     Option.exists((token) => token.kind === SyntaxKind.ConstKeyword),
   );

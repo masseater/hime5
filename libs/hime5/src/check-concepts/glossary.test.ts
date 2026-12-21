@@ -73,24 +73,31 @@ const workspaceFiles = Effect.fn(function* workspaceFiles(
   };
 });
 
-const problemsOf = Effect.fn(function* problemsOf(
+const problemsOfRule = Effect.fn(function* problemsOfRule(
+  rule: string,
   consumer: Readonly<Record<string, string>>,
   options: RepositoryOptions,
 ) {
   const fixtures = yield* FixtureFiles;
   const files = yield* RepositoryFiles;
-  const root = yield* directoryWith(yield* workspaceFiles(consumer));
+  const workspace = yield* workspaceFiles(consumer);
+  const root = yield* directoryWith(workspace);
   yield* fixtures.commitAll(root);
   const found = yield* checkRepository(root, [], options);
   return pipe(
     found,
-    Arr.filter((problem: Problem) => problem.rule === "owned-literal"),
+    Arr.filter((problem: Problem) => problem.rule === rule),
     Arr.map((problem) => ({
       place: `${files.relative(root, problem.file)}:${String(problem.line)}`,
       message: problem.message,
     })),
   );
 });
+
+const problemsOf = (
+  consumer: Readonly<Record<string, string>>,
+  options: RepositoryOptions,
+): ReturnType<typeof problemsOfRule> => problemsOfRule("owned-literal", consumer, options);
 
 const placesOf = (found: readonly { readonly place: string }[]): readonly string[] =>
   pipe(
@@ -109,9 +116,17 @@ const honoursSingleValueGlossaryConstants = Effect.gen(
       "packages/app/src/use.ts:5",
       "packages/app/src/use.ts:6",
     ]);
-    expect(found[0]?.message).toContain("AGENT_DOCUMENTS.skill");
-    expect(found[1]?.message).toContain("AGENT_DOCUMENTS.agents");
-    expect(found[3]?.message).toContain("LICENSE_FILE");
+    expect(
+      pipe(
+        found,
+        Arr.map(({ message }) => message),
+      ),
+    ).toStrictEqual([
+      '"SKILL.md" is a value of glossary.agent-documents (AGENT_DOCUMENTS). Read it as AGENT_DOCUMENTS.skill instead of writing the literal.',
+      '"AGENTS.md" is a value of glossary.agent-documents (AGENT_DOCUMENTS). Read it as AGENT_DOCUMENTS.agents instead of writing the literal.',
+      '"SKILL.md" is a value of glossary.agent-documents (AGENT_DOCUMENTS). Read it as AGENT_DOCUMENTS.skill instead of writing the literal.',
+      '"LICENSE" is a value of glossary.license-file (LICENSE_FILE). Read it as LICENSE_FILE instead of writing the literal.',
+    ]);
   },
 );
 
@@ -170,15 +185,6 @@ const exemptsTestsNumbersSpecifiersDistinctRangesAndTheGlossary = Effect.gen(
   },
 );
 
-/** @hime5 hime5.test.glossary.names-the-read-path */
-const namesTheOwnerAndTheReadPath = Effect.gen(function* namesTheOwnerAndTheReadPath() {
-  const found = yield* problemsOf({ "packages/app/src/use.ts": CONSUMER_SOURCE }, WITH_GLOSSARY);
-
-  expect(found[0]?.message).toBe(
-    '"SKILL.md" is a value of glossary.agent-documents (AGENT_DOCUMENTS). Read it as AGENT_DOCUMENTS.skill instead of writing the literal.',
-  );
-});
-
 /** @hime5 hime5.test.glossary.published-glossary */
 const PUBLISHED_GLOSSARY = "published-glossary";
 
@@ -231,7 +237,92 @@ const readsAPublishedGlossary = Effect.gen(function* readsAPublishedGlossary() {
   expect(without).toStrictEqual([]);
 });
 
+/** @hime5 hime5.test.glossary.literal-only-accepts */
+const LITERAL_ONLY_ACCEPTED = pipe(
+  [
+    'import type { Shape } from "./shape.ts";',
+    'export { SHAPES } from "./shape.ts";',
+    'export const FILE_NAMES = { skill: "SKILL.md", agents: "AGENTS.md", limit: -1, on: true, none: null } as const;',
+    "export const PATTERNS = [`a`, 'b'] satisfies readonly string[];",
+    "export type FileKey = keyof typeof FILE_NAMES;",
+    "export type FileName = (typeof FILE_NAMES)[FileKey];",
+    'export type Level = "low" | "high" | 3;',
+    "export interface Entry {",
+    "  readonly level: Level;",
+    '  readonly tuple: readonly [1, "a"];',
+    "}",
+    "export type Alias = Shape;",
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.glossary.literal-only-rejected */
+const LITERAL_ONLY_REJECTED = pipe(
+  [
+    'import { join } from "node:path";',
+    "export const joined = join('a', 'b');",
+    "export const pattern = /a+/u;",
+    "export function build(): string {",
+    '  return "a";',
+    "}",
+    "const BASE = { a: 1 };",
+    "export const COPY = { ...BASE };",
+    "export let counter = 0;",
+    'const key = "k";',
+    "export const COMPUTED = { [key]: 1 };",
+    'export const CONCATENATED = "a" + key;',
+    "export class Holder {}",
+    "export type Widened = string;",
+    "console.log(1);",
+    'export const FINE = "fine";',
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.glossary.literal-only */
+const keepsTheGlossaryToLiterals = Effect.gen(function* keepsTheGlossaryToLiterals() {
+  const found = yield* problemsOfRule(
+    "glossary-literal-only",
+    {
+      "packages/glossary/src/shape.ts":
+        'export type Shape = "round" | "square";\nexport const SHAPES = ["round", "square"] as const;\n',
+      "packages/glossary/src/accepted.ts": LITERAL_ONLY_ACCEPTED,
+      "packages/glossary/src/rejected.ts": LITERAL_ONLY_REJECTED,
+      "packages/glossary/src/rejected.test.ts": "export const run = () => 1;\n",
+      "packages/app/src/free.ts": "export const run = (): number => Math.max(1, 2);\n",
+    },
+    WITH_GLOSSARY,
+  );
+
+  expect(placesOf(found)).toStrictEqual([
+    "packages/glossary/src/rejected.ts:1",
+    "packages/glossary/src/rejected.ts:2",
+    "packages/glossary/src/rejected.ts:3",
+    "packages/glossary/src/rejected.ts:4",
+    "packages/glossary/src/rejected.ts:7",
+    "packages/glossary/src/rejected.ts:8",
+    "packages/glossary/src/rejected.ts:9",
+    "packages/glossary/src/rejected.ts:10",
+    "packages/glossary/src/rejected.ts:11",
+    "packages/glossary/src/rejected.ts:12",
+    "packages/glossary/src/rejected.ts:13",
+    "packages/glossary/src/rejected.ts:14",
+    "packages/glossary/src/rejected.ts:15",
+  ]);
+
+  const withoutGlossary = yield* problemsOfRule("glossary-literal-only", {}, {});
+
+  expect(withoutGlossary).toStrictEqual([]);
+});
+
 layer(fixtureLayer)("glossary", (it) => {
+  it.effect(
+    "keeps the files of the glossary package to literals",
+    () => keepsTheGlossaryToLiterals,
+  );
+
   it.effect("reads the constants of a published glossary package", () => readsAPublishedGlossary);
 
   it.effect(
@@ -247,10 +338,5 @@ layer(fixtureLayer)("glossary", (it) => {
   it.effect(
     "exempts tests, numbers, module specifiers, distinct ranges and the glossary's own files",
     () => exemptsTestsNumbersSpecifiersDistinctRangesAndTheGlossary,
-  );
-
-  it.effect(
-    "names the owner and the way to read the value through it",
-    () => namesTheOwnerAndTheReadPath,
   );
 });

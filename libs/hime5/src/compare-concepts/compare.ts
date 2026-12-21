@@ -1,6 +1,15 @@
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { valueKey } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Effect, Number as Num, Option, Order, Schema, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Number as Num,
+  Option,
+  Order,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { hasStringValue } from "#/check-concepts/index.ts";
 import {
@@ -281,7 +290,10 @@ const orderedPairOrder: Order.Order<OrderedPair> = Order.combine(
   ),
 );
 
-const hasLetter = (value: string): boolean => value.toLowerCase() !== value.toUpperCase();
+const hasLetter = (value: string): boolean => {
+  const lower: string = Str.toLowerCase(value);
+  return lower !== Str.toUpperCase(value);
+};
 
 const glossaryCandidateOf = (
   value: string,
@@ -293,12 +305,10 @@ const glossaryCandidateOf = (
       Arr.map((entry) => entry.repository),
     ),
   );
+  const refs = pipe(entries, Arr.map(toRef));
+  const constants = Arr.sort(refs, refOrder);
   return Option.liftPredicate(
-    {
-      value,
-      repositoryCount: repositories.size,
-      constants: Arr.sort(pipe(entries, Arr.map(toRef)), refOrder),
-    },
+    { value, repositoryCount: repositories.size, constants },
     () => repositories.size >= MINIMUM_GLOSSARY_REPOSITORIES,
   );
 };
@@ -322,15 +332,12 @@ const glossaryCandidatesOf = (entries: readonly IndexedConcept[]): readonly Glos
       }
     }
   }
-  return Arr.sort(
-    Arr.getSomes(
-      pipe(
-        [...byValue.entries()],
-        Arr.map(([value, group]) => glossaryCandidateOf(value, group)),
-      ),
-    ),
-    glossaryCandidateOrder,
+  const candidates = pipe(
+    [...byValue.entries()],
+    Arr.map(([value, group]) => glossaryCandidateOf(value, group)),
+    Arr.getSomes,
   );
+  return Arr.sort(candidates, glossaryCandidateOrder);
 };
 
 const crossSourcePairsOf = (

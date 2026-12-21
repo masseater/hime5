@@ -6,6 +6,7 @@ import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
 
 import { OWNER_TAG } from "./concept-tags.ts";
 import { distinctProjectScanIn } from "./distinct-candidates.ts";
+import { literalConstantsIn } from "./literal-constants.ts";
 import { combineOwnerScans, mergeScans, NOTHING_SCANNED, ownerScansIn } from "./owners.ts";
 import type { OwnerScan } from "./owners.ts";
 import { isExternalDeclarationPath, upstreamOwnersIn } from "./upstream-owners.ts";
@@ -89,6 +90,7 @@ const ownerConfigCheckOf = (
 const ownersIn = (project: Project, taggedFiles: ReadonlySet<string>): OwnerScan => {
   const upstream = upstreamOwnersIn(project, taggedFiles);
   const local = pipe(project.sourceFiles, Arr.flatMap(ownerScansIn(project)));
+  const constants = pipe(project.sourceFiles, Arr.flatMap(literalConstantsIn(project)));
   return mergeScans([
     {
       ...NOTHING_SCANNED,
@@ -97,6 +99,7 @@ const ownersIn = (project: Project, taggedFiles: ReadonlySet<string>): OwnerScan
       constants: upstream.constants,
     },
     ...local,
+    { ...NOTHING_SCANNED, constants },
     { ...NOTHING_SCANNED, ...distinctProjectScanIn(project) },
   ]);
 };

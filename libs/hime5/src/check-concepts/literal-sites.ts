@@ -17,6 +17,7 @@ export interface SetPlace {
   readonly file: string;
   readonly line: number;
   readonly column: number;
+  readonly pos: number;
 }
 
 /** @hime5 hime5.literal-sites.literal-site */
@@ -60,6 +61,7 @@ const placeOf = (node: Node): SetPlace => ({
   file: node.getSourceFile().fileName,
   line: lineOf(node),
   column: columnOf(node),
+  pos: node.pos,
 });
 
 const enclosingSetsOf = (setNodes: ReadonlyMap<string, Node>, node: Node): readonly SetPlace[] => {

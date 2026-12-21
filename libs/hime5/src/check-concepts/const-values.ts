@@ -44,6 +44,7 @@ import {
 } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
+import type { NewExpression } from "tsrs/ast";
 import {
   isAsExpression,
   isNoSubstitutionTemplateLiteral,
@@ -65,9 +66,6 @@ const GET_METHOD = "get";
 
 /** @hime5 hime5.const-values.set-constructor */
 const SET_CONSTRUCTOR = "Set";
-
-/** @hime5 hime5.const-values.first-argument */
-const FIRST_ARGUMENT = 0;
 
 /** @hime5 hime5.const-values.max-object-owner-properties */
 const MAX_OBJECT_OWNER_PROPERTIES = 64;
@@ -281,15 +279,19 @@ export interface ValueEntry {
   readonly path: string;
 }
 
-const scalarValueAt = (node: Node): Option.Option<Value> =>
-  isNoSubstitutionTemplateLiteral(node) ? Option.some(node.text) : literalValueAt(node);
+const scalarValueAt = (node: Node): Option.Option<Value> => {
+  if (isNoSubstitutionTemplateLiteral(node)) {
+    return Option.some(node.text);
+  }
+  return literalValueAt(node);
+};
 
 const propertyPathOf = (name: Node): Option.Option<string> => {
   if (isIdentifier(name)) {
     return Option.some(`.${name.text}`);
   }
   if (isStringLiteral(name)) {
-    return Option.some(`[${JSON.stringify(name.text)}]`);
+    return Option.some(`["${name.text}"]`);
   }
   return Option.none();
 };
@@ -306,15 +308,36 @@ const flattenedEntries = (
   parts: readonly Option.Option<readonly ValueEntry[]>[],
 ): Option.Option<readonly ValueEntry[]> => Option.all(parts).pipe(Option.map(Arr.flatten));
 
+const indexPathOf = (index: number): string => `[${String(index)}]`;
+
+const indexPrefixed = (
+  index: number,
+): ((entries: readonly ValueEntry[]) => readonly ValueEntry[]) =>
+  prefixedEntries(indexPathOf(index));
+
+const indexedEntriesOf =
+  (entriesOf: (expression: Expression) => Option.Option<readonly ValueEntry[]>) =>
+  (element: Expression, index: number): Option.Option<readonly ValueEntry[]> =>
+    entriesOf(element).pipe(Option.map(indexPrefixed(index)));
+
+const setEntriesOf =
+  (entriesOf: (expression: Expression) => Option.Option<readonly ValueEntry[]>) =>
+  (init: NewExpression): Option.Option<readonly ValueEntry[]> =>
+    Option.liftPredicate(init, () => init.expression.getText() === SET_CONSTRUCTOR).pipe(
+      Option.flatMap(() => Arr.head(Arr.fromIterable(init.arguments ?? []))),
+      Option.map(unwrapValueExpression),
+      Option.filter(isArrayLiteralExpression),
+      Option.flatMap(entriesOf),
+      Option.map(Arr.map(({ value }) => ({ value, path: "" }))),
+    );
+
 export const literalEntriesOf = (expression: Expression): Option.Option<readonly ValueEntry[]> => {
   const init = unwrapValueExpression(expression);
   if (isArrayLiteralExpression(init)) {
     return flattenedEntries(
       pipe(
         Arr.fromIterable(init.elements),
-        Arr.map((element, index) =>
-          literalEntriesOf(element).pipe(Option.map(prefixedEntries(`[${String(index)}]`))),
-        ),
+        Arr.map((element, index) => indexedEntriesOf(literalEntriesOf)(element, index)),
       ),
     );
   }
@@ -336,19 +359,7 @@ export const literalEntriesOf = (expression: Expression): Option.Option<readonly
     );
   }
   if (isNewExpression(init) && isIdentifier(init.expression)) {
-    return Option.liftPredicate(init, () => init.expression.getText() === SET_CONSTRUCTOR).pipe(
-      Option.flatMap(() => Option.fromUndefinedOr(init.arguments?.[FIRST_ARGUMENT])),
-      Option.flatMap((argument) => {
-        const unwrapped = unwrapValueExpression(argument);
-        return isArrayLiteralExpression(unwrapped) ? literalEntriesOf(unwrapped) : Option.none();
-      }),
-      Option.map((entries) =>
-        pipe(
-          entries,
-          Arr.map(({ value }) => ({ value, path: "" })),
-        ),
-      ),
-    );
+    return setEntriesOf(literalEntriesOf)(init);
   }
   return scalarValueAt(init).pipe(Option.map((value) => [{ value, path: "" }]));
 };
@@ -362,22 +373,26 @@ const entryValuesOf = (entries: readonly ValueEntry[]): readonly Value[] =>
     (left, right) => valueKey(left) === valueKey(right),
   );
 
+const declaredTypeLiteralOf =
+  (checker: Checker) =>
+  (declaration: VariableDeclaration): Option.Option<readonly Value[]> =>
+    Option.liftPredicate(declaration, (found) => found.getSourceFile().isDeclarationFile).pipe(
+      Option.flatMap(() => literalUnionOf(checker.getTypeAtLocation(declaration.name))),
+    );
+
+const initializerValuesOf = (declaration: VariableDeclaration): Option.Option<readonly Value[]> =>
+  Option.fromUndefinedOr(declaration.initializer).pipe(
+    Option.flatMap(literalEntriesOf),
+    Option.map(entryValuesOf),
+    Option.filter(Arr.isReadonlyArrayNonEmpty),
+  );
+
 export const literalConstValuesOf =
   (checker: Checker) =>
   (declaration: VariableDeclaration): Option.Option<readonly Value[]> =>
     declaredConstValuesOf(checker)(declaration).pipe(
-      Option.orElse(() =>
-        declaration.getSourceFile().isDeclarationFile
-          ? literalUnionOf(checker.getTypeAtLocation(declaration.name))
-          : Option.none(),
-      ),
-      Option.orElse(() =>
-        Option.fromUndefinedOr(declaration.initializer).pipe(
-          Option.flatMap(literalEntriesOf),
-          Option.map(entryValuesOf),
-          Option.filter(Arr.isReadonlyArrayNonEmpty),
-        ),
-      ),
+      Option.orElse(() => declaredTypeLiteralOf(checker)(declaration)),
+      Option.orElse(() => initializerValuesOf(declaration)),
     );
 
 export const declarationLiteralEntriesOf =

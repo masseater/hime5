@@ -1,11 +1,12 @@
 import { problemAtPosition } from "@r_masseater/repo-kit/problem";
 import type { Problem } from "@r_masseater/repo-kit/problem";
 import { uniqueByKey } from "@r_masseater/repo-kit/syntax";
-import { valueKey } from "@r_masseater/repo-kit/values";
+import { formatValues, valueKey } from "@r_masseater/repo-kit/values";
 import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
 
 import type { ProjectFacts } from "./facts.ts";
+import type { LiteralSite } from "./literal-sites.ts";
 import { describeHolders } from "./owner-lookup.ts";
 import type { LiteralConstant, Owner, OwnerScan } from "./owners.ts";
 
@@ -58,71 +59,97 @@ const ownersByStringValue = (owners: readonly Owner[]): ReadonlyMap<string, read
   return byValue;
 };
 
-const isSettled =
-  (places: ReadonlySet<string>) =>
-  (place: { readonly file: string; readonly line: number; readonly column: number }): boolean =>
-    places.has(placeKey(place));
+type Place = Pick<LiteralSite, "file" | "line" | "column">;
 
-const placeKey = (place: {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-}): string => `${place.file}:${String(place.line)}:${String(place.column)}`;
+const placeKey = (place: Place): string =>
+  `${place.file}:${String(place.line)}:${String(place.column)}`;
 
-export const ownedLiteralSiteProblems = (
+/** @hime5 hime5.owned-literals.literal-context */
+interface LiteralContext {
+  readonly byValue: ReadonlyMap<string, readonly Owner[]>;
+  readonly ownerKeys: ReadonlySet<string>;
+  readonly constants: ReadonlyMap<string, LiteralConstant>;
+  readonly skipped: ReadonlySet<string>;
+}
+
+const contextOf = (
   facts: readonly ProjectFacts[],
   owners: readonly Owner[],
-  settings: GlossarySettings,
   settled: readonly Problem[],
-): readonly Problem[] => {
-  const settledPlaces: ReadonlySet<string> = new Set(pipe(settled, Arr.map(placeKey)));
-  const byValue = ownersByStringValue(owners);
-  const ownerKeys: ReadonlySet<string> = new Set(
+): LiteralContext => ({
+  byValue: ownersByStringValue(owners),
+  ownerKeys: new Set(
     pipe(
       owners,
       Arr.map((owner) => owner.key),
     ),
-  );
-  const constants = new Map(
+  ),
+  constants: new Map(
     pipe(
       facts,
       Arr.flatMap((found) => found.ownerScan.constants),
       Arr.map((constant) => [constant.key, constant] as const),
     ),
-  );
-  const reported: ReadonlySet<string> = new Set(
+  ),
+  skipped: new Set(
     pipe(
       facts,
       Arr.flatMap((found) => found.problems),
       Arr.filter((problem) => problem.rule === OWNED_LITERAL_RULE),
+      Arr.appendAll(settled),
       Arr.map(placeKey),
     ),
-  );
+  ),
+});
+
+const isReportable =
+  (context: LiteralContext) =>
+  (site: LiteralSite): boolean =>
+    !Option.exists(site.declarationKey, (key) => context.ownerKeys.has(key)) &&
+    !context.skipped.has(placeKey(site)) &&
+    !pipe(
+      site.enclosingSets,
+      Arr.some((place) => context.skipped.has(placeKey(place))),
+    );
+
+const messageOf = (
+  context: LiteralContext,
+  site: LiteralSite,
+  holders: readonly Owner[],
+): string => {
+  const access = pipe(holders, Arr.map(accessOf(context.constants, site.value)), Arr.join(" or "));
+  return `${formatValues([site.value])} is a value of ${describeHolders(holders)}. Read it as ${access} instead of writing the literal.`;
+};
+
+const problemOf =
+  (context: LiteralContext) =>
+  (site: LiteralSite): readonly Problem[] =>
+    Option.fromUndefinedOr(context.byValue.get(site.value)).pipe(
+      Option.map((holders) => messageOf(context, site, holders)),
+      Option.map((message) => problemAtPosition(OWNED_LITERAL_RULE)(site.file, site, message)),
+      Option.toArray,
+    );
+
+/** @hime5 hime5.owned-literals.literal-check */
+export interface LiteralCheck {
+  readonly facts: readonly ProjectFacts[];
+  readonly owners: readonly Owner[];
+  readonly settings: GlossarySettings;
+  readonly settled: readonly Problem[];
+}
+
+export const ownedLiteralSiteProblems = ({
+  facts,
+  owners,
+  settings,
+  settled,
+}: LiteralCheck): readonly Problem[] => {
+  const context = contextOf(facts, owners, settled);
   return pipe(
     facts,
     Arr.filter((found) => !isGlossaryPackage(settings)(found.packageName)),
     Arr.flatMap((found) => found.literalSites),
-    Arr.filter(
-      (site) =>
-        !Option.exists(site.declarationKey, (key) => ownerKeys.has(key)) &&
-        !reported.has(placeKey(site)) &&
-        !pipe(site.enclosingSets, Arr.some(isSettled(settledPlaces))),
-    ),
-    Arr.flatMap((site) =>
-      Option.fromUndefinedOr(byValue.get(site.value)).pipe(
-        Option.map((holders) =>
-          problemAtPosition(OWNED_LITERAL_RULE)(
-            site.file,
-            site,
-            `${JSON.stringify(site.value)} is a value of ${describeHolders(holders)}. Read it as ${pipe(
-              holders,
-              Arr.map(accessOf(constants, site.value)),
-              Arr.join(" or "),
-            )} instead of writing the literal.`,
-          ),
-        ),
-        Option.toArray,
-      ),
-    ),
+    Arr.filter(isReportable(context)),
+    Arr.flatMap(problemOf(context)),
   );
 };

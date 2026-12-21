@@ -114,6 +114,12 @@ const REPO_B = makeReport("repo-b", [
   }),
 ]);
 
+/** @hime5 hime5.test.compare-concepts.limit */
+const LIMIT = 100;
+
+/** @hime5 hime5.test.compare-concepts.glossary-repositories */
+const GLOSSARY_REPOSITORIES = 3;
+
 /** @hime5 hime5.test.compare-concepts.no-occurrences */
 const NO_OCCURRENCES = 0;
 
@@ -235,8 +241,8 @@ const matchesSingleValues = Effect.sync(() => {
     { source: "a.json", report: skillFileIn("repo-a", "a.skill-file", "SKILL.md") },
     { source: "b.json", report: skillFileIn("repo-b", "b.skill-file", "SKILL.md") },
     { source: "c.json", report: skillFileIn("repo-c", "c.skill-file", "AGENTS.md") },
-    { source: "d.json", report: skillFileIn("repo-d", "d.limit", 100) },
-    { source: "e.json", report: skillFileIn("repo-e", "e.limit", 100) },
+    { source: "d.json", report: skillFileIn("repo-d", "d.limit", LIMIT) },
+    { source: "e.json", report: skillFileIn("repo-e", "e.limit", LIMIT) },
   ]);
 
   expect(
@@ -266,7 +272,7 @@ const listsGlossaryCandidates = Effect.sync(() => {
       comparison.glossaryCandidates,
       Arr.map((candidate) => [candidate.value, candidate.repositoryCount] as const),
     ),
-  ).toStrictEqual([["SKILL.md", 3]]);
+  ).toStrictEqual([["SKILL.md", GLOSSARY_REPOSITORIES]]);
   expect(
     pipe(
       comparison.glossaryCandidates,

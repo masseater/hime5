@@ -90,7 +90,7 @@ Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> descr
 vp exec hime5 report
 ```
 
-It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, and check the reason of every `Distinct value sets` entry. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
+It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept and check the reason of every `Distinct value sets` entry. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
 
 ### Gate CI on the check only
 
@@ -114,5 +114,5 @@ Running in a copy without `.git`, or on files that `.gitignore` excludes, finds 
 
 1. `git diff` shows only tags, split statements, merged JSDoc blocks and code that now derives from owners; behavior is unchanged.
 2. `vp run hime5` prints nothing and exits 0.
-3. `hime5 report` shows `(0)` for `Owner literals in non-owner positions`, and every other entry has been merged or kept on purpose.
+3. Every entry of `hime5 report` has been merged or kept on purpose.
 4. CI runs `vp run hime5`.
