@@ -42,6 +42,8 @@ overrides:
 allowBuilds:
   "@r_masseater/vite-plus-adopt": true
 permissions:
+  "@r_masseater/glossary":
+    skills: true
   "@r_masseater/hime5":
     skills: true
   "@r_masseater/hime5-rules":
