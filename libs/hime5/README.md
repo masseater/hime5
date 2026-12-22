@@ -9,6 +9,13 @@ A concept linter for TypeScript repositories, configured in the `hime5` key of t
 - One concept id is defined once in the repository.
 - A finite value set or an object shape is written only by the constant that owns it, and every other place derives from that owner.
 
+## Core Concepts
+
+- **Concept**: one idea of the codebase, named by an id in a `@hime5` tag on the constant or type that holds it.
+- **Owner**: the single declaration of a concept id. A value set or object shape is written only there.
+- **Derivation**: every other place builds from the owner instead of writing the value again.
+- **Rule**: a check over the concepts and owners. The package has none, so rules come from `extends` or your own plugins.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
