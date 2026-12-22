@@ -1,8 +1,8 @@
-import { exportEntriesOf, isSubpath, targetsIn } from "@r_masseater/node-repo/kestrion";
+import { publicEntriesOf } from "@r_masseater/kestrion";
 import { readManifest } from "@r_masseater/repo-kit/package-dependencies";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, resolvedSymbol } from "@r_masseater/repo-kit/syntax";
-import { Array as Arr, Effect, Option, Order, Predicate, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
 import { getNameOfDeclaration } from "#/compiler.ts";
 import type { Checker, Declaration } from "#/compiler.ts";
@@ -10,12 +10,6 @@ import { packageDirectoryOf } from "#/repo-kit/index.ts";
 import type { Project } from "#/repo-kit/index.ts";
 
 import { declarationPosKey, symbolConceptKey } from "./tags.ts";
-
-/** @hime5 hime5.list-exports.wildcard */
-const WILDCARD = "*";
-
-/** @hime5 hime5.list-exports.package-json-subpath */
-const PACKAGE_JSON_SUBPATH = "./package.json";
 
 /** @hime5 hime5.list-exports.export-index */
 export interface ExportIndex {
@@ -29,9 +23,6 @@ interface ExportRecord {
   readonly symbolKey: Option.Option<string>;
   readonly subpath: string;
 }
-
-const isPublicSubpath = ([subpath]: readonly [string, unknown]): boolean =>
-  isSubpath(subpath) && !Str.includes(WILDCARD)(subpath) && subpath !== PACKAGE_JSON_SUBPATH;
 
 const recordForDeclaration =
   (relative: (file: string) => string, subpath: string) =>
@@ -138,16 +129,13 @@ export const exportIndexForProject = Effect.fn(function* exportIndexForProject(
   const files = yield* RepositoryFiles;
   const packageDir = yield* packageDirectoryOf(root)(files.dirname(configPath));
   const manifest = yield* readManifest(packageDir);
-  if (Option.isNone(manifest) || !Predicate.isNotNullish(manifest.value.exports)) {
-    return buildExportIndex([]);
-  }
   const targets = pipe(
-    exportEntriesOf(manifest.value.exports),
-    Arr.filter(isPublicSubpath),
-    Arr.flatMap(([subpath, target]) =>
+    Option.toArray(manifest),
+    Arr.flatMap(publicEntriesOf),
+    Arr.flatMap((entry) =>
       pipe(
-        targetsIn(target),
-        Arr.map((candidate) => [subpath, candidate] as const),
+        entry.targets,
+        Arr.map(({ file }) => [entry.subpath, file] as const),
       ),
     ),
   );

@@ -1,7 +1,7 @@
 import { availableParallelism } from "node:os";
 import { argv, availableMemory, cpuUsage, execArgv, execPath } from "node:process";
 
-import { mustSucceed } from "@r_masseater/node-repo/process";
+import { run } from "@r_masseater/node-repo/process";
 import { idleCoresBetween, sampleCpu } from "@r_masseater/repo-kit/load";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Duration, Effect, Option, Order, Record as Rec, pipe } from "effect";
@@ -183,23 +183,19 @@ export const runWorkers = Effect.fn(function* runWorkers({
   yield* Effect.forEach(
     partitionedBy(weighted, workers),
     (assigned) =>
-      mustSucceed({
-        command: self.command,
-        args: [...self.args, FACTS_COMMAND, root, ...assigned],
-        detached: false,
-      }),
+      run(self.command, [...self.args, FACTS_COMMAND, root, ...assigned], { show: true }),
     { concurrency: "unbounded", discard: true },
   );
 });
 
 /** @internal */
-export const checkInWorkers = Effect.fn(function* checkInWorkers(run: WorkerRun) {
-  yield* runWorkers(run);
-  const computed = yield* readOutputs(run.root, run.configs);
+export const checkInWorkers = Effect.fn(function* checkInWorkers(given: WorkerRun) {
+  yield* runWorkers(given);
+  const computed = yield* readOutputs(given.root, given.configs);
   const facts = pipe(
-    run.configs,
+    given.configs,
     Arr.flatMap((config) => Option.toArray(Option.fromUndefinedOr(computed.get(config)))),
     Arr.map((each) => each.result),
   );
-  return yield* repositoryProblemsAt(run.root, facts);
+  return yield* repositoryProblemsAt(given.root, facts);
 });
