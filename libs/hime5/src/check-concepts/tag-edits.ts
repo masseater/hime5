@@ -1,4 +1,4 @@
-import { lineStartAt } from "@r_masseater/node-repo/text";
+import { lineStartAt } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 
 import type { Node, SourceFile } from "#/compiler.ts";

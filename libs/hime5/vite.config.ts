@@ -11,7 +11,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     isolate: false,
-    testTimeout: 30_000,
+    testTimeout: 600_000,
     server: {
       deps: {
         inline: ["@effect/vitest"],

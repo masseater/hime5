@@ -11,7 +11,7 @@
   ],
   "homepage": "https://github.com/masseater/hime5/tree/main/libs/hime5-rules#readme",
   "bugs": {
-    "url": "https://github.com/masseater/hime5/issues"
+    "url": "https://github.com/masseater/masseater.dev/issues"
   },
   "license": "MIT",
   "repository": {
@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/glossary": "catalog:",
     "@r_masseater/hime5": "workspace:*",
@@ -60,6 +61,7 @@
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": ">=4.1.5",
     "@r_masseater/hime5": "workspace:*",
     "@r_masseater/vpa": "catalog:",
     "@r_masseater/vpa-lintframe": "catalog:",
