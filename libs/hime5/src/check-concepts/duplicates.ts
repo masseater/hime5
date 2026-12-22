@@ -1,8 +1,8 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { columnOf, lineOf } from "@r_masseater/repo-kit/syntax";
-import { formatValues, valueKey } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Order, Record as Rec, pipe } from "effect";
+
+import { formatValues, valueKey } from "#/repo-kit/index.ts";
+import type { Problem, Value } from "#/repo-kit/index.ts";
 
 import { OWNER_TAG } from "./concept-tags.ts";
 import { ACROSS_PACKAGES } from "./owner-lookup.ts";

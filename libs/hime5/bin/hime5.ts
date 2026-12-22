@@ -7,4 +7,4 @@ setSourceMapsSupport(true, { nodeModules: true });
 const { runTool } = await import("@r_masseater/vpa/run");
 const { hime5 } = await import("#/index.ts");
 
-runTool(hime5);
+runTool(hime5());

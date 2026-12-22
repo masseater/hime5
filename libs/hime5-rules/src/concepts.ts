@@ -1,5 +1,5 @@
 import { definePlugin } from "@r_masseater/hime5";
-import type { Hime5Settings, Plugin } from "@r_masseater/hime5";
+import type { hime5 } from "@r_masseater/hime5";
 
 import {
   conceptTag,
@@ -13,8 +13,12 @@ import {
   ownerValueSet,
 } from "#/rules.ts";
 
+type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
+
+type Plugin = Parameters<typeof definePlugin>[0];
+
 /** @hime5 hime5-rules.concepts.concepts-plugin */
-export const conceptsPlugin: Plugin = definePlugin({
+const CONCEPTS: Plugin = definePlugin({
   rules: {
     "concept-tag": conceptTag,
     "owner-annotation": ownerAnnotation,
@@ -29,7 +33,7 @@ export const conceptsPlugin: Plugin = definePlugin({
 });
 
 export const concepts = (): Hime5Settings => ({
-  plugins: { concepts: conceptsPlugin },
+  plugins: { concepts: CONCEPTS },
   rules: {
     "concepts/concept-tag": "error",
     "concepts/owner-annotation": "error",

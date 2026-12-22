@@ -1,56 +1,54 @@
 import {
-  isArrayLiteralExpression,
-  isCallExpression,
-  isElementAccessExpression,
-  isEnumDeclaration,
-  isIdentifier,
-  isObjectLiteralExpression,
-  isParenthesizedExpression,
-  isPropertyAccessExpression,
-  isPropertyAssignment,
-  isSatisfiesExpression,
-  isSpreadElement,
-  isTypeAliasDeclaration,
-  isTypeReferenceNode,
-  isUnionTypeNode,
-  isVariableDeclaration,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
-import type {
-  ArrayLiteralExpression,
-  CallExpression,
-  Checker,
-  Expression,
-  Node,
-  TypeNode,
-  TypeSymbol,
-  UnionTypeNode,
-} from "@r_masseater/repo-kit/compiler";
-import type { Project } from "@r_masseater/repo-kit/project";
-import {
   childrenOf,
   declarationsOf,
   propertyNamesOf,
   referencedSymbols,
   symbolAtLocation,
 } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
+import {
+  SyntaxKind,
+  isArrayLiteralExpression,
+  isAsExpression,
+  isCallExpression,
+  isElementAccessExpression,
+  isEnumDeclaration,
+  isIdentifier,
+  isIndexedAccessTypeNode,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
+  isShorthandPropertyAssignment,
+  isSpreadAssignment,
+  isSpreadElement,
+  isTypeAliasDeclaration,
+  isTypeAssertion,
+  isTypeReferenceNode,
+  isUnionTypeNode,
+  isVariableDeclaration,
+} from "#/compiler.ts";
+import type {
+  ArrayLiteralExpression,
+  CallExpression,
+  Checker,
+  Expression,
+  Node,
+  ObjectLiteralExpression,
+  TypeNode,
+  TypeSymbol,
+  UnionTypeNode,
+} from "#/compiler.ts";
 import {
   finiteValuesOf,
   isSubsetOf,
   literalUnionOf,
   objectValuesOf,
   schemaTypeOf,
-} from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
-import type { ObjectLiteralExpression } from "tsrs/ast";
-import {
-  isAsExpression,
-  isIndexedAccessTypeNode,
-  isShorthandPropertyAssignment,
-  isSpreadAssignment,
-  isTypeAssertion,
-} from "tsrs/ast/is";
+} from "#/repo-kit/index.ts";
+import type { Project, Value } from "#/repo-kit/index.ts";
 
 import { annotationsOf, isModuleConst, isModuleType } from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";

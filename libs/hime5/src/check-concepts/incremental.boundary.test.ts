@@ -5,10 +5,11 @@ import {
   fixtureLayer,
   gitRepositoryWith,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { cachedResults } from "@r_masseater/repo-kit/results";
 import { Array as Arr, Effect, Ref, Schema, String as Str, pipe } from "effect";
 import type { Cause, Scope } from "effect";
 import { expect } from "vite-plus/test";
+
+import { cachedResults } from "#/repo-kit/index.ts";
 
 import { projectFactsAt } from "./check.ts";
 import { openConceptWorkspace } from "./concept-tags.ts";

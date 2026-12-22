@@ -1,9 +1,14 @@
-import { CANDIDATE_LIMIT, problemAt } from "@r_masseater/repo-kit/problem";
-import { describeLibraryType } from "@r_masseater/repo-kit/project";
-import type { LibraryVocabulary } from "@r_masseater/repo-kit/project";
 import { importedModulesOf } from "@r_masseater/repo-kit/syntax";
-import { formatValues, isSubsetOf } from "@r_masseater/repo-kit/values";
 import { Array as Arr, pipe } from "effect";
+
+import {
+  CANDIDATE_LIMIT,
+  describeLibraryType,
+  formatValues,
+  isSubsetOf,
+  problemAt,
+} from "#/repo-kit/index.ts";
+import type { LibraryVocabulary } from "#/repo-kit/index.ts";
 
 import { hasStringValue, unownedSiteOf } from "./duplicates.ts";
 import type { Flow } from "./flows.ts";

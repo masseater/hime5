@@ -1,6 +1,6 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import type { Outcome, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { checkTool } from "@r_masseater/vpa/run";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
@@ -9,7 +9,16 @@ import { TestClock } from "effect/testing";
 
 import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
 import { linter } from "./linter.ts";
-import type { Hime5Settings } from "./types.ts";
+
+type Hime5Settings = (typeof linter)["settings"]["Type"];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @hime5 hime5.test.boundary.fixture-services */
 type FixtureServices = ToolServices | Scope.Scope;
@@ -107,7 +116,7 @@ const refusesNoRules = Effect.gen(function* refusesNoRules() {
     ...FILES,
     "vite.config.ts": "export default { hime5: {} };\n",
   });
-  const failure = yield* checkTool(hime5, root).pipe(TestClock.withLive, Effect.flip);
+  const failure = yield* checkTool(hime5(), root).pipe(TestClock.withLive, Effect.flip);
   assert.isTrue(Str.includes("有効なルールが 0 個")(failure.message));
 });
 

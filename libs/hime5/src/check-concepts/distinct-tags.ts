@@ -1,9 +1,12 @@
+import { descendantsOf, referencedSymbols, symbolAt } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
 import {
+  SyntaxKind,
   isInterfaceDeclaration,
   isUnionTypeNode,
   isVariableDeclaration,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   Node,
@@ -11,15 +14,10 @@ import type {
   SourceFile,
   TypeAliasDeclaration,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { descendantsOf, referencedSymbols, symbolAt } from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
-
+} from "#/compiler.ts";
 import { isTestFilePath } from "#/concept-report.ts";
+import { finiteValuesOf, problemAt } from "#/repo-kit/index.ts";
+import type { Problem, Value } from "#/repo-kit/index.ts";
 
 import {
   annotationsOf,

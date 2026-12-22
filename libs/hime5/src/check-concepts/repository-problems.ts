@@ -1,6 +1,7 @@
-import { sortProblems } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, Effect, pipe } from "effect";
+
+import { sortProblems } from "#/repo-kit/index.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 
 import { duplicateProblems } from "./duplicates.ts";
 import type { ProjectFacts } from "./facts.ts";

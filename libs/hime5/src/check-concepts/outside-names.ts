@@ -1,12 +1,4 @@
 import {
-  SymbolFlags,
-  isArrayLiteralExpression,
-  isStringLiteral,
-} from "@r_masseater/repo-kit/compiler";
-import type { ArrayLiteralExpression, SourceFile } from "@r_masseater/repo-kit/compiler";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { IndexedProject } from "@r_masseater/repo-kit/project";
-import {
   columnOf,
   carriesTag,
   declarationsOf,
@@ -15,10 +7,13 @@ import {
   isOutsideDeclaration,
   lineOf,
 } from "@r_masseater/repo-kit/syntax";
-import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, HashSet, Option, pipe } from "effect";
 
+import { SymbolFlags, isArrayLiteralExpression, isStringLiteral } from "#/compiler.ts";
+import type { ArrayLiteralExpression, SourceFile } from "#/compiler.ts";
 import { isTestFilePath } from "#/concept-report.ts";
+import { formatValues } from "#/repo-kit/index.ts";
+import type { IndexedProject, Problem } from "#/repo-kit/index.ts";
 
 import { MINIMUM_NAMES, listedProblem } from "./name-lists.ts";
 

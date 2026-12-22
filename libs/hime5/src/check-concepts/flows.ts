@@ -1,4 +1,14 @@
 import {
+  contains,
+  declarationsOf,
+  descendantsOf,
+  isExternalDeclaration,
+  packageOf,
+  symbolAt,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
+import {
   getNameOfDeclaration,
   isClassDeclaration,
   isElementAccessExpression,
@@ -7,7 +17,7 @@ import {
   isPropertyAccessExpression,
   isSignatureDeclaration,
   isTypeAliasDeclaration,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   ClassDeclaration,
@@ -18,20 +28,11 @@ import type {
   Program,
   SignatureDeclaration,
   SourceFile,
+  Type,
   TypeNode,
   TypeSymbol,
-  Type,
-} from "@r_masseater/repo-kit/compiler";
-import {
-  contains,
-  declarationsOf,
-  descendantsOf,
-  isExternalDeclaration,
-  packageOf,
-  symbolAt,
-} from "@r_masseater/repo-kit/syntax";
-import { isSubsetOf, vocabularyOf } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
+} from "#/compiler.ts";
+import { isSubsetOf, vocabularyOf } from "#/repo-kit/index.ts";
 
 import type { ValueSite } from "./sites.ts";
 import { annotationOf, slotOf } from "./slots.ts";

@@ -1,9 +1,7 @@
-import { implementationFingerprint, listConfigFiles } from "@r_masseater/repo-kit/project";
-import { cachedResults } from "@r_masseater/repo-kit/results";
-import type { ResultStore } from "@r_masseater/repo-kit/results";
 import { Effect, Fiber } from "effect";
 
-import { TOOL_NAME } from "#/tool-name.ts";
+import { cachedResults, implementationFingerprint, listConfigFiles } from "#/repo-kit/index.ts";
+import { toolName } from "#/tool-name.ts";
 
 import { projectFactsJson } from "./facts.ts";
 import type { ProjectFacts } from "./facts.ts";
@@ -56,9 +54,9 @@ const computedFacts = Effect.fn(function* computedFacts(
 export const factsStoreOf = Effect.fn(function* factsStoreOf(root: string) {
   const codec = yield* projectFactsJson(root);
   const implementation = yield* implementationFingerprint(import.meta.filename);
-  const store: ResultStore<ProjectFacts> = {
+  const store: Parameters<typeof cachedResults<ProjectFacts>>[0] = {
     root,
-    tool: TOOL_NAME,
+    tool: toolName(),
     salt: [implementation],
     codec,
   };

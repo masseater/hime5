@@ -1,6 +1,6 @@
 import { Array as Arr, pipe } from "effect";
 
-import { TOOL_NAME } from "#/tool-name.ts";
+import { toolName } from "#/tool-name.ts";
 
 import type { SkippedDeclaration, TagMissingResult } from "./tag-missing.ts";
 
@@ -28,8 +28,8 @@ export const formatTagMissing =
         ...skippedLines,
         "",
         "Next, finish both steps before you stop:",
-        `1. Run \`vp run ${TOOL_NAME}\` and fix every finding it reports, including the skipped declarations above.`,
-        `2. Run \`${TOOL_NAME} report\` and merge the similar shapes, equal value sets and owner literals in non-owner positions that it lists, or rename a concept whose id does not name what it means.`,
+        `1. Run \`vp run ${toolName()}\` and fix every finding it reports, including the skipped declarations above.`,
+        `2. Run \`${toolName()} report\` and merge the similar shapes, equal value sets and owner literals in non-owner positions that it lists, or rename a concept whose id does not name what it means.`,
       ],
       "\n",
     );

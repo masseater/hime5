@@ -1,9 +1,8 @@
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { columnOf, lineOf, uniqueByReference } from "@r_masseater/repo-kit/syntax";
-import { formatValues, isSubsetOf, valueKey } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
+
+import { formatValues, isSubsetOf, problemAt, valueKey } from "#/repo-kit/index.ts";
+import type { Problem, Value } from "#/repo-kit/index.ts";
 
 import { spelledValueKeysIn } from "./const-values.ts";
 import { librarySettled } from "./library-sites.ts";

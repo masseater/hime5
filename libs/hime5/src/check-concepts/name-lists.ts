@@ -1,8 +1,8 @@
-import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
-import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Predicate, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
+import { formatValues } from "#/repo-kit/index.ts";
+import type { Problem, RuleName } from "#/repo-kit/index.ts";
 
 import type { UnownedSite } from "./duplicates.ts";
 

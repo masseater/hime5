@@ -1,4 +1,10 @@
+import type { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+import type { Effect, Scope } from "effect";
+
 import {
+  SignatureKind,
+  SyntaxKind,
   getJSDocTags,
   getTextOfJSDocComment,
   isIdentifier,
@@ -8,28 +14,20 @@ import {
   isVariableDeclaration,
   isVariableDeclarationList,
   isVariableStatement,
-  SignatureKind,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   Node,
   Program,
+  Signature,
   SourceFile,
   Type,
   VariableDeclaration,
   VariableDeclarationList,
-} from "@r_masseater/repo-kit/compiler";
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem, RuleName } from "@r_masseater/repo-kit/problem";
-import { openWorkspace } from "@r_masseater/repo-kit/project";
-import type { Workspace } from "@r_masseater/repo-kit/project";
-import type { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
-import type { Effect, Scope } from "effect";
-import type { Signature } from "tsrs/sync";
-
-import { CONCEPT_DISTINCT_TAG, CONCEPT_TAG } from "#/tool-name.ts";
+} from "#/compiler.ts";
+import { openWorkspace, problemAt } from "#/repo-kit/index.ts";
+import type { Problem, RuleName, Workspace } from "#/repo-kit/index.ts";
+import { conceptDistinctTag, conceptTag } from "#/tool-name.ts";
 
 import { isDerivedValueConst } from "./derived-consts.ts";
 import { isContractedConst, isDerivedType } from "./type-derivation.ts";
@@ -50,10 +48,10 @@ export interface DistinctAnnotation {
 }
 
 /** @hime5 hime5.concept-tags.owner-tag */
-export const OWNER_TAG = CONCEPT_TAG;
+export const OWNER_TAG = conceptTag();
 
 /** @hime5 hime5.concept-tags.distinct-tag */
-export const DISTINCT_TAG = CONCEPT_DISTINCT_TAG;
+export const DISTINCT_TAG = conceptDistinctTag();
 
 /** @hime5 hime5.concept-tags.owner-marker */
 export const OWNER_MARKER = `@${OWNER_TAG}`;

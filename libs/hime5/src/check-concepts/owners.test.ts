@@ -1,5 +1,4 @@
 import { layer } from "@effect/vitest";
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
   FixtureFiles,
@@ -8,6 +7,8 @@ import {
 } from "@r_masseater/repo-kit/repository-fixtures";
 import { Array as Arr, Effect, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
+
+import type { Problem } from "#/repo-kit/index.ts";
 
 import { checkRepository } from "./check.ts";
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";

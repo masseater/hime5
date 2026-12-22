@@ -1,4 +1,12 @@
 import {
+  descendantsOf,
+  isGenericDeclaration,
+  isTypeDeclaration,
+  symbolAtLocation,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, Order, pipe } from "effect";
+
+import {
   isCallExpression,
   isInterfaceDeclaration,
   isModuleBlock,
@@ -9,7 +17,7 @@ import {
   isTypeLiteralNode,
   isUnionTypeNode,
   isVariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   EnumDeclaration,
@@ -17,23 +25,20 @@ import type {
   Node,
   Program,
   SourceFile,
-  TypeSymbol,
   Type,
   TypeAliasDeclaration,
+  TypeSymbol,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { CANDIDATE_LIMIT, problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { declarationKey, describeLibraryType, isObjectType } from "@r_masseater/repo-kit/project";
-import type { DeclarationLocation, LibraryShape } from "@r_masseater/repo-kit/project";
+} from "#/compiler.ts";
 import {
-  descendantsOf,
-  isGenericDeclaration,
-  isTypeDeclaration,
-  symbolAtLocation,
-} from "@r_masseater/repo-kit/syntax";
-import { schemaTypeOf } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, Order, pipe } from "effect";
+  CANDIDATE_LIMIT,
+  declarationKey,
+  describeLibraryType,
+  isObjectType,
+  problemAt,
+  schemaTypeOf,
+} from "#/repo-kit/index.ts";
+import type { DeclarationLocation, LibraryShape, Problem } from "#/repo-kit/index.ts";
 
 import { derivedDeclarationsOf } from "./derivation.ts";
 import { declaredBy, openTypeIdsOf, sameProperty } from "./property-match.ts";

@@ -1,27 +1,21 @@
-import type {
-  Checker,
-  Node,
-  Type,
-  TypeSymbol,
-  VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import {
-  isObjectType,
-  listConfigFiles,
-  mentions,
-  withProject,
-} from "@r_masseater/repo-kit/project";
-import type { Project } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
-import { schemaTypeOf } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
+import type { Checker, Node, Type, TypeSymbol, VariableDeclaration } from "#/compiler.ts";
 import {
   isTestFilePath,
   MINIMUM_SHARED_PROPERTIES,
   sharedShapeProperties,
 } from "#/concept-report.ts";
+import {
+  isObjectType,
+  listConfigFiles,
+  mentions,
+  schemaTypeOf,
+  withProject,
+} from "#/repo-kit/index.ts";
+import type { Project } from "#/repo-kit/index.ts";
 
 import {
   annotationsOf,

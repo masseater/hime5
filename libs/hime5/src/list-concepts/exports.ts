@@ -1,17 +1,13 @@
-import {
-  ROOT_SUBPATH,
-  SUBPATH_PREFIX,
-  exportEntriesOf,
-  targetsIn,
-} from "@r_masseater/node-repo/kestrion";
-import { getNameOfDeclaration } from "@r_masseater/repo-kit/compiler";
-import type { Checker, Declaration } from "@r_masseater/repo-kit/compiler";
+import { exportEntriesOf, isSubpath, targetsIn } from "@r_masseater/node-repo/kestrion";
 import { readManifest } from "@r_masseater/repo-kit/package-dependencies";
-import { packageDirectoryOf } from "@r_masseater/repo-kit/project";
-import type { Project } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, resolvedSymbol } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Effect, Option, Order, Predicate, String as Str, pipe } from "effect";
+
+import { getNameOfDeclaration } from "#/compiler.ts";
+import type { Checker, Declaration } from "#/compiler.ts";
+import { packageDirectoryOf } from "#/repo-kit/index.ts";
+import type { Project } from "#/repo-kit/index.ts";
 
 import { declarationPosKey, symbolConceptKey } from "./tags.ts";
 
@@ -35,9 +31,7 @@ interface ExportRecord {
 }
 
 const isPublicSubpath = ([subpath]: readonly [string, unknown]): boolean =>
-  (subpath === ROOT_SUBPATH || Str.startsWith(SUBPATH_PREFIX)(subpath)) &&
-  !Str.includes(WILDCARD)(subpath) &&
-  subpath !== PACKAGE_JSON_SUBPATH;
+  isSubpath(subpath) && !Str.includes(WILDCARD)(subpath) && subpath !== PACKAGE_JSON_SUBPATH;
 
 const recordForDeclaration =
   (relative: (file: string) => string, subpath: string) =>

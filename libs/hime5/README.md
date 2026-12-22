@@ -36,7 +36,7 @@ export default defineConfig({
     rules: { "concepts/library-shape": "off" },
     ignores: ["**/*.test.ts"],
   },
-  run: { tasks: { hime5: hime5.task } },
+  run: { tasks: { hime5: hime5().task } },
 });
 ```
 

@@ -1,9 +1,9 @@
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { valueKey } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Number as Num, Option, Order, Schema, pipe } from "effect";
 
 import { ConceptsReportJson, ConceptValueSchema, sharedShapeProperties } from "#/concept-report.ts";
 import type { ConceptDefinition, ConceptsReport, ConceptValue } from "#/concept-report.ts";
+import { valueKey } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.compare-concepts.match-kind */
 export const MatchKindSchema = Schema.Enum({

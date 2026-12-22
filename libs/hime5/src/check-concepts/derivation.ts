@@ -1,10 +1,13 @@
+import { declarationsOf, referencedSymbols } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
 import {
   isArrowFunction,
   isFunctionExpression,
   isSatisfiesExpression,
   isTypeAliasDeclaration,
   isVariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   Declaration,
@@ -12,10 +15,8 @@ import type {
   TypeAliasDeclaration,
   TypeSymbol,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { declarationKey, locationOf } from "@r_masseater/repo-kit/project";
-import { declarationsOf, referencedSymbols } from "@r_masseater/repo-kit/syntax";
-import { Array as Arr, Option, pipe } from "effect";
+} from "#/compiler.ts";
+import { declarationKey, locationOf } from "#/repo-kit/index.ts";
 
 const contractOf = (node: Node): readonly Node[] => {
   const { parent } = node;

@@ -1,17 +1,18 @@
 import { defineLinter } from "@r_masseater/vpa-lintframe";
-import { Schema } from "effect";
 
 import { lint } from "#/lint.ts";
-import type { Hime5Settings, Rule } from "#/types.ts";
+import { OwnSchema } from "#/own-settings.ts";
+import type { Rule } from "#/types.ts";
 
-/** @hime5 hime5.linter.own-schema */
-const OwnSchema = Schema.Struct({});
+type Hime5Settings = ReturnType<
+  typeof defineLinter<Rule, typeof OwnSchema.fields>
+>["settings"]["Type"];
 
 /**
  * @hime5 hime5.linter.linter
  * @stability experimental
  */
-export const linter = defineLinter<Rule, typeof OwnSchema.fields>({
+export const linter: ReturnType<typeof defineLinter<Rule, typeof OwnSchema.fields>> = defineLinter({
   files: ["**/tsconfig.json", "**/*.ts", "**/*.tsx"],
   scope: "repository",
   settings: OwnSchema,

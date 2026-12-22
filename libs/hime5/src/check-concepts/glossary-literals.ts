@@ -1,17 +1,16 @@
+import { descendantsOf } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
+
 import {
   isLiteralTypeNode,
   isPropertyAssignment,
   isStringLiteral,
   isVariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import type { SourceFile, StringLiteral } from "@r_masseater/repo-kit/compiler";
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { SourceCheck } from "@r_masseater/repo-kit/project";
-import { descendantsOf } from "@r_masseater/repo-kit/syntax";
-import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
-
+} from "#/compiler.ts";
+import type { SourceFile, StringLiteral } from "#/compiler.ts";
 import { isTestFilePath } from "#/concept-report.ts";
+import { problemAt } from "#/repo-kit/index.ts";
+import type { Problem, SourceCheck } from "#/repo-kit/index.ts";
 
 import { isModuleSpecifier } from "./free-literals.ts";
 

@@ -1,4 +1,3 @@
-import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Schema, pipe } from "effect";
 import type { Effect } from "effect";
 
@@ -11,6 +10,7 @@ import type {
   SimilarShapeCluster,
   UsageCounts,
 } from "#/concept-report.ts";
+import { formatValues } from "#/repo-kit/index.ts";
 
 const formatCounts = (counts: UsageCounts): string =>
   `${String(counts.sameFile)}/${String(counts.samePackage)}/${String(counts.otherWorkspaces)}`;

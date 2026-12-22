@@ -1,13 +1,12 @@
-import { listConfigFiles } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
 import { openConceptWorkspace, overlapsOfCandidate, scanOwners } from "#/check-concepts/index.ts";
 import type { OwnerScan, RawDistinctCandidate, ValueHolder } from "#/check-concepts/index.ts";
 import { isTestFilePath } from "#/concept-report.ts";
 import { scanConceptClusters } from "#/list-concepts/index.ts";
+import { isSubsetOf, listConfigFiles, sameValues } from "#/repo-kit/index.ts";
+import type { Value } from "#/repo-kit/index.ts";
 
 import { collectNonOwnerLiterals } from "./non-owner-literals.ts";
 import { DistinctOverlapRelationSchema } from "./schema.ts";

@@ -1,14 +1,13 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type {
-  LintSettings,
-  Plugin as FramePlugin,
-  RuleMeta,
-  RuleOptions,
-} from "@r_masseater/vpa-lintframe";
+import type { defineLinter } from "@r_masseater/vpa-lintframe";
+import type { Effect } from "effect";
 
-export type { RuleEntry, RuleOptions } from "@r_masseater/vpa-lintframe";
+import type { Problem } from "#/repo-kit/index.ts";
 
-export type { Problem as ConceptProblem } from "@r_masseater/repo-kit/problem";
+type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
+
+type RuleOptions = Effect.Success<
+  ReturnType<ReturnType<typeof defineLinter>["resolve"]>
+>[number]["options"];
 
 /** @hime5 hime5.types.value */
 export type ConceptValue = string | number;
@@ -46,12 +45,3 @@ export interface Concepts extends ConceptList {
 export interface Rule extends RuleMeta {
   readonly check: (concepts: Concepts, options: RuleOptions) => readonly Problem[];
 }
-
-/** @hime5 hime5.types.plugin */
-export type Plugin = FramePlugin<Rule>;
-
-/** @hime5 hime5.types.own */
-export type Own = unknown;
-
-/** @hime5 hime5.types.settings */
-export type Hime5Settings = LintSettings<Rule, Own>;

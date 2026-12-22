@@ -1,21 +1,18 @@
-import { isInterfaceDeclaration, isVariableDeclaration } from "@r_masseater/repo-kit/compiler";
+import { columnOf, lineOf } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
+import { isInterfaceDeclaration, isVariableDeclaration } from "#/compiler.ts";
 import type {
   Checker,
   Program,
   SourceFile,
   TypeAliasDeclaration,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { problemAtPosition } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { Project } from "@r_masseater/repo-kit/project";
-import { columnOf, lineOf } from "@r_masseater/repo-kit/syntax";
-import { isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
-
+} from "#/compiler.ts";
 import { ConceptKindSchema, isTestFilePath } from "#/concept-report.ts";
 import type { ConceptKind } from "#/concept-report.ts";
+import { isSubsetOf, problemAtPosition, sameValues } from "#/repo-kit/index.ts";
+import type { Problem, Project, Value } from "#/repo-kit/index.ts";
 
 import {
   DISTINCT_TAG,

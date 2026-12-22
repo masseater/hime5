@@ -1,8 +1,7 @@
-import { problemAtPosition } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { formatValues, isSubsetOf, valueKey } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
+
+import { formatValues, isSubsetOf, problemAtPosition, valueKey } from "#/repo-kit/index.ts";
+import type { Problem, Value } from "#/repo-kit/index.ts";
 
 import { hasStringValue } from "./duplicates.ts";
 import type { UnownedSite } from "./duplicates.ts";

@@ -1,8 +1,13 @@
 import {
-  isCallExpression,
-  isNewExpression,
-  isPropertyAccessExpression,
-} from "@r_masseater/repo-kit/compiler";
+  declarationsOf,
+  descendantsOf,
+  isOutsideDeclaration,
+  referencedSymbols,
+  symbolAt,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
+import { isCallExpression, isNewExpression, isPropertyAccessExpression } from "#/compiler.ts";
 import type {
   Checker,
   Declaration,
@@ -10,17 +15,9 @@ import type {
   Node,
   Program,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import {
-  declarationsOf,
-  descendantsOf,
-  isOutsideDeclaration,
-  referencedSymbols,
-  symbolAt,
-} from "@r_masseater/repo-kit/syntax";
-import { isSubsetOf, sameValues, valueKey } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
+} from "#/compiler.ts";
+import { isSubsetOf, sameValues, valueKey } from "#/repo-kit/index.ts";
+import type { Value } from "#/repo-kit/index.ts";
 
 import {
   containerValuesOf,

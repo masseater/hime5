@@ -1,9 +1,8 @@
-import { listConfigFiles, withIndexedProject } from "@r_masseater/repo-kit/project";
-import type { IndexedProject, SourceCheck, Workspace } from "@r_masseater/repo-kit/project";
 import type { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { withRecordedProject } from "@r_masseater/repo-kit/results";
-import type { Recorded } from "@r_masseater/repo-kit/results";
 import { Effect, Option } from "effect";
+
+import { listConfigFiles, withIndexedProject, withRecordedProject } from "#/repo-kit/index.ts";
+import type { IndexedProject, Recorded, SourceCheck, Workspace } from "#/repo-kit/index.ts";
 
 import { projectFactsOf } from "./analysis.ts";
 import { openConceptWorkspace } from "./concept-tags.ts";

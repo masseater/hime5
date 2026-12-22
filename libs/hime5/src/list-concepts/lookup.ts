@@ -1,13 +1,8 @@
-import { getNameOfDeclaration, isTypeAliasDeclaration } from "@r_masseater/repo-kit/compiler";
-import type {
-  Checker,
-  Declaration,
-  Node,
-  SourceFile,
-  TypeSymbol,
-} from "@r_masseater/repo-kit/compiler";
 import { declarationsOf, descendantsOf, referencedSymbols } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, pipe } from "effect";
+
+import { getNameOfDeclaration, isTypeAliasDeclaration } from "#/compiler.ts";
+import type { Checker, Declaration, Node, SourceFile, TypeSymbol } from "#/compiler.ts";
 
 import { conceptIdsOn, declarationPosKey, symbolConceptKey } from "./tags.ts";
 

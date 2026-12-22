@@ -1,17 +1,10 @@
-import { isInterfaceDeclaration, isTypeAliasDeclaration } from "@r_masseater/repo-kit/compiler";
-import type {
-  Checker,
-  Expression,
-  Node,
-  Program,
-  SourceFile,
-  Type,
-} from "@r_masseater/repo-kit/compiler";
-import { CANDIDATE_LIMIT, problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { isObjectType } from "@r_masseater/repo-kit/project";
 import { declarationsOf, isExternalDeclaration, symbolAt } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, pipe } from "effect";
+
+import { isInterfaceDeclaration, isTypeAliasDeclaration } from "#/compiler.ts";
+import type { Checker, Expression, Node, Program, SourceFile, Type } from "#/compiler.ts";
+import { CANDIDATE_LIMIT, isObjectType, problemAt } from "#/repo-kit/index.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 
 import { describeSlot, flowSourcesIn } from "./flows.ts";
 import { sameProperty } from "./property-match.ts";

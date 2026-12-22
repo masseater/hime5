@@ -1,5 +1,6 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { Array as Arr, pipe } from "effect";
+
+import type { Problem } from "#/repo-kit/index.ts";
 
 import { declaredNameProblem } from "./declared-names.ts";
 import type { UnownedSite } from "./duplicates.ts";
