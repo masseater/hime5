@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@npmcli/package-json": "catalog:",
+    "@r_masseater/glossary": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/repo-kit": "catalog:",
     "pathe": "catalog:"
@@ -65,6 +66,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/vitest": "catalog:",
+    "@r_masseater/glossary": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "catalog:",
     "@r_masseater/vpa-lintframe": "catalog:",

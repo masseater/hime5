@@ -1,3 +1,4 @@
+import { SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
 import { endsWithAny } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
 import { basename } from "pathe";
@@ -113,8 +114,7 @@ export const ConceptsReportJson = Schema.fromJsonString(ConceptsReportSchema);
 /** @hime5 hime5.concept-report.test-marker */
 const TEST_MARKER = ".test.";
 
-/** @hime5 hime5.concept-report.test-extensions */
-const TEST_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"] as const;
+const TEST_EXTENSIONS = pipe(SCRIPT_EXTENSIONS, Arr.filter(Str.includes("ts")));
 
 export const isTestFilePath = (filePath: string): boolean => {
   const name = basename(filePath);
