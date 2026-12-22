@@ -1,11 +1,11 @@
-import { listConfigFiles, mentions, withProject } from "@r_masseater/repo-kit/project";
-import type { Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
 
 import { openConceptWorkspace, OWNER_MARKER } from "#/check-concepts/index.ts";
 import { isTestFilePath } from "#/concept-report.ts";
 import type { ConceptDefinition, ConceptUsage, ConceptsReport } from "#/concept-report.ts";
+import { listConfigFiles, mentions, withProject } from "#/repo-kit/index.ts";
+import type { Workspace } from "#/repo-kit/index.ts";
 
 import { clustersOf } from "./clusters.ts";
 import { exportIndexForProject, mergeExportPaths } from "./exports.ts";

@@ -1,14 +1,3 @@
-import { isTypeAliasDeclaration, isVariableDeclaration } from "@r_masseater/repo-kit/compiler";
-import type {
-  Checker,
-  Declaration,
-  Expression,
-  Node,
-  SourceFile,
-  TypeSymbol,
-} from "@r_masseater/repo-kit/compiler";
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import {
   declarationsOf,
   descendantsOf,
@@ -16,10 +5,12 @@ import {
   referencedSymbols,
   uniqueByReference,
 } from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf, isSubsetOf, vocabularyOf } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, pipe } from "effect";
-import { isExpression } from "tsrs/ast/is";
+
+import { isExpression, isTypeAliasDeclaration, isVariableDeclaration } from "#/compiler.ts";
+import type { Checker, Declaration, Expression, Node, SourceFile, TypeSymbol } from "#/compiler.ts";
+import { finiteValuesOf, isSubsetOf, problemAt, vocabularyOf } from "#/repo-kit/index.ts";
+import type { Problem, Value } from "#/repo-kit/index.ts";
 
 import { literalValueAt } from "./const-values.ts";
 import { validConceptIdOf } from "./distinct-tags.ts";

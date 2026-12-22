@@ -1,18 +1,9 @@
-import type { Hime5Settings } from "@r_masseater/hime5";
+import type { hime5 } from "@r_masseater/hime5";
 
 import { concepts } from "#/concepts.ts";
 
-export { concepts, conceptsPlugin } from "#/concepts.ts";
-export {
-  conceptTag,
-  duplicateValueSet,
-  handWrittenNames,
-  libraryShape,
-  libraryValueSet,
-  ownedLiteral,
-  ownerAnnotation,
-  ownerExtension,
-  ownerValueSet,
-} from "#/rules.ts";
+type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
+
+export { concepts } from "#/concepts.ts";
 
 export const recommended = (): Hime5Settings => ({ extends: [concepts()] });

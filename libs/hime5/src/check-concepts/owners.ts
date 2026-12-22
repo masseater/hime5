@@ -1,16 +1,10 @@
-import { isIdentifier, isVariableDeclaration } from "@r_masseater/repo-kit/compiler";
-import type {
-  Declaration,
-  Node,
-  SourceFile,
-  VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { problemAt } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { Project } from "@r_masseater/repo-kit/project";
 import { columnOf, descendantsOf, lineOf, uniqueByKey } from "@r_masseater/repo-kit/syntax";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Predicate, String as Str, pipe } from "effect";
+
+import { isIdentifier, isVariableDeclaration } from "#/compiler.ts";
+import type { Declaration, Node, SourceFile, VariableDeclaration } from "#/compiler.ts";
+import { problemAt } from "#/repo-kit/index.ts";
+import type { Problem, Project, Value } from "#/repo-kit/index.ts";
 
 import { annotationsOf, isModuleConst, isModuleType, OWNER_TAG } from "./concept-tags.ts";
 import type { Annotated, ConceptTargetNode } from "./concept-tags.ts";

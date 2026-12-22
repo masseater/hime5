@@ -1,8 +1,8 @@
 import { lineStartAt } from "@r_masseater/node-repo/text";
-import type { Node, SourceFile } from "@r_masseater/repo-kit/compiler";
 import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 
-import { CONCEPT_TAG } from "#/tool-name.ts";
+import type { Node, SourceFile } from "#/compiler.ts";
+import { conceptTag } from "#/tool-name.ts";
 
 import { jsDocHostOf } from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
@@ -40,7 +40,7 @@ const indentAt = (text: string, position: number): string => {
   return "";
 };
 
-const tagOf = (conceptId: string): string => `@${CONCEPT_TAG} ${conceptId}`;
+const tagOf = (conceptId: string): string => `@${conceptTag()} ${conceptId}`;
 
 const insertBlock = (sourceFile: SourceFile, host: Node, conceptId: string): TextEdit => {
   const start = host.getStart(sourceFile);

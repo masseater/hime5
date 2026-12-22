@@ -1,8 +1,8 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { formatValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
+import { formatValues } from "#/repo-kit/index.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 
 import type { FileFacts } from "./free-literals.ts";
 import { MINIMUM_NAMES, mostNamesOf, problemOf } from "./name-lists.ts";

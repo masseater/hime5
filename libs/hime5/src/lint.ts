@@ -1,7 +1,6 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { Finding, ToolError } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { isNativeRule } from "@r_masseater/vpa-lintframe";
-import type { ActiveRule, Lint, LintGroup, NativeRule } from "@r_masseater/vpa-lintframe";
+import type { defineLinter } from "@r_masseater/vpa-lintframe";
 import { checkNative, encodeInput } from "@r_masseater/vpa-lintframe/addon";
 import { Array as Arr, Effect, Order, Path, pipe } from "effect";
 
@@ -11,8 +10,26 @@ import {
   repositoryProblemsAt,
 } from "#/check-concepts/index.ts";
 import { conceptListOf } from "#/concept-list.ts";
+import type { OwnSchema } from "#/own-settings.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 import { withRepositoryFiles } from "#/repository-files.ts";
-import type { Concepts, Own, Rule } from "#/types.ts";
+import type { Concepts, Rule } from "#/types.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
+
+type LintCall = Parameters<
+  Parameters<typeof defineLinter<Rule, typeof OwnSchema.fields>>[0]["lint"]
+>[0];
+
+type LintGroup = LintCall["groups"][number];
+
+type Active = LintGroup["rules"][number];
 
 /** @hime5 hime5.lint.no-position */
 const NO_POSITION = 0;
@@ -61,10 +78,7 @@ const conceptsOf = Effect.fn(function* conceptsOf(
 
 const runRules =
   (concepts: Concepts) =>
-  (
-    input: Uint8Array,
-    rules: readonly ActiveRule<Rule | NativeRule>[],
-  ): Effect.Effect<readonly Finding[], ToolError> =>
+  (input: Uint8Array, rules: readonly Active[]): Effect.Effect<readonly Finding[], ToolError> =>
     Effect.forEach(
       rules,
       ({ id, rule, options }) => {
@@ -78,7 +92,7 @@ const runRules =
     ).pipe(Effect.map(Arr.flatten));
 
 const inGroups = (
-  groups: readonly LintGroup<Rule | NativeRule>[],
+  groups: readonly LintGroup[],
   findings: readonly Finding[],
 ): readonly Finding[] => {
   const files = new Set(
@@ -95,7 +109,10 @@ const inGroups = (
 };
 
 /** @internal */
-export const lint: Lint<Rule, Own> = ({ root, groups }) =>
+export const lint = ({
+  root,
+  groups,
+}: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.gen(function* lintConcepts() {
     const path = yield* Path.Path;
     const concepts = yield* conceptsOf(root, (file) => path.relative(root, file));

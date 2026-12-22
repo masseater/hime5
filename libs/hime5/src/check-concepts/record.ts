@@ -1,11 +1,10 @@
-import type { SourceCheck } from "@r_masseater/repo-kit/project";
 import { cacheDirectoryOf, RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import { UnitInputsJson } from "@r_masseater/repo-kit/results";
-import type { Computed, UnitInputs } from "@r_masseater/repo-kit/results";
 import { Effect, Option, Schema, pipe } from "effect";
 import type { Cause } from "effect";
 
-import { TOOL_NAME } from "#/tool-name.ts";
+import { decodeInputs, encodeInputs } from "#/repo-kit/index.ts";
+import type { Computed, SourceCheck, UnitInputs } from "#/repo-kit/index.ts";
+import { toolName } from "#/tool-name.ts";
 
 import { recordedFactsAt } from "./check.ts";
 import { openConceptWorkspace } from "./concept-tags.ts";
@@ -36,7 +35,7 @@ const outputFileOf = Effect.fn(function* outputFileOf(
   const files = yield* RepositoryFiles;
   return files.join(
     root,
-    ...cacheDirectoryOf(TOOL_NAME),
+    ...cacheDirectoryOf(toolName()),
     directory,
     `${files.relative(root, config)}${FACTS_SUFFIX}`,
   );
@@ -63,7 +62,7 @@ const writtenInputs = (
     yield* Option.match(inputs, {
       onNone: () => files.removeFile(file),
       onSome: (held) =>
-        Schema.encodeEffect(UnitInputsJson)(held).pipe(
+        encodeInputs(held).pipe(
           Effect.orDie,
           Effect.flatMap((text) => files.writeFile(file, text)),
         ),
@@ -98,7 +97,7 @@ const readOutput = Effect.fn(function* readOutput(root: string, config: string) 
   const inputsText = yield* files.readFile(inputsFile);
   yield* Effect.forEach([factsFile, inputsFile], files.removeFile, { concurrency: 1 });
   const result = yield* Schema.decodeEffect(codec)(text);
-  const inputs = pipe(inputsText, Option.flatMap(Schema.decodeUnknownOption(UnitInputsJson)));
+  const inputs = pipe(inputsText, Option.flatMap(decodeInputs));
   return [config, { result, inputs }] as const;
 });
 

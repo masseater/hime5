@@ -1,6 +1,7 @@
 import { defineRule } from "@r_masseater/hime5";
-import type { Rule } from "@r_masseater/hime5";
 import { Array as Arr, pipe } from "effect";
+
+type Rule = Parameters<typeof defineRule>[0];
 
 const reporting = (name: string, description: string): Rule =>
   defineRule({

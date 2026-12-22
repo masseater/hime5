@@ -1,5 +1,6 @@
-import type { IndexedProject } from "@r_masseater/repo-kit/project";
 import { Array as Arr, Option, pipe } from "effect";
+
+import type { IndexedProject } from "#/repo-kit/index.ts";
 
 import { flowsIn } from "./flows.ts";
 import type { SiteOutcome } from "./overlaps.ts";

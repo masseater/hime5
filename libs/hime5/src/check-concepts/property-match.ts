@@ -1,7 +1,8 @@
-import type { Checker, Type, TypeSymbol } from "@r_masseater/repo-kit/compiler";
-import type { LibraryShape } from "@r_masseater/repo-kit/project";
 import { declarationsOf, packageOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, pipe } from "effect";
+
+import type { Checker, Type, TypeSymbol } from "#/compiler.ts";
+import type { LibraryShape } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.property-match.open-type-ids */
 export interface OpenTypeIds {

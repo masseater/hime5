@@ -1,3 +1,6 @@
+import { descendantsOf, isInsideAny, resolvedSymbol } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
 import {
   isArrayLiteralExpression,
   isCallExpression,
@@ -7,14 +10,11 @@ import {
   isInterfaceDeclaration,
   isTypeAliasDeclaration,
   isVariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import type { Checker, Identifier, Node, SourceFile } from "@r_masseater/repo-kit/compiler";
-import type { Project } from "@r_masseater/repo-kit/project";
-import { descendantsOf, isInsideAny, resolvedSymbol } from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf, schemaTypeOf } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
-
+} from "#/compiler.ts";
+import type { Checker, Identifier, Node, SourceFile } from "#/compiler.ts";
 import type { ConceptUsage, UsageCounts } from "#/concept-report.ts";
+import { finiteValuesOf, schemaTypeOf } from "#/repo-kit/index.ts";
+import type { Project } from "#/repo-kit/index.ts";
 
 import {
   conceptsReferencedIn,

@@ -1,4 +1,8 @@
+import { descendantsOf } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
 import {
+  SyntaxKind,
   getNameOfDeclaration,
   isInterfaceDeclaration,
   isPropertyDeclaration,
@@ -8,11 +12,8 @@ import {
   isSourceFile,
   isTypeAliasDeclaration,
   isVariableDeclaration,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
-import type { Node, SourceFile, TypeNode } from "@r_masseater/repo-kit/compiler";
-import { descendantsOf } from "@r_masseater/repo-kit/syntax";
-import { Array as Arr, Option, pipe } from "effect";
+} from "#/compiler.ts";
+import type { Node, SourceFile, TypeNode } from "#/compiler.ts";
 
 /** @hime5 hime5.list-positions.type-position-kinds */
 const TYPE_POSITION_KINDS: ReadonlySet<SyntaxKind> = new Set([

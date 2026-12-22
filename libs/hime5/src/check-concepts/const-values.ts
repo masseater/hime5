@@ -1,5 +1,17 @@
 import {
+  declarationsOf,
+  descendantsOf,
+  isTypeDeclaration,
+  propertyNamesOf,
+  referencedSymbols,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
+import {
+  SignatureKind,
+  SyntaxKind,
   isArrayLiteralExpression,
+  isAsExpression,
   isCallExpression,
   isElementAccessExpression,
   isFunctionDeclaration,
@@ -7,14 +19,14 @@ import {
   isNumericLiteral,
   isObjectLiteralExpression,
   isParenthesizedExpression,
+  isPrefixUnaryExpression,
   isSatisfiesExpression,
   isSignatureDeclaration,
   isSourceFile,
   isStringLiteral,
+  isTypeAssertion,
   isVariableDeclaration,
-  SignatureKind,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   Declaration,
@@ -23,14 +35,7 @@ import type {
   Type,
   TypeSymbol,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import {
-  declarationsOf,
-  descendantsOf,
-  isTypeDeclaration,
-  propertyNamesOf,
-  referencedSymbols,
-} from "@r_masseater/repo-kit/syntax";
+} from "#/compiler.ts";
 import {
   finiteOrObjectValuesOf,
   finiteValuesOf,
@@ -38,10 +43,8 @@ import {
   objectValuesOf,
   schemaTypeOf,
   valueKey,
-} from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
-import { isAsExpression, isPrefixUnaryExpression, isTypeAssertion } from "tsrs/ast/is";
+} from "#/repo-kit/index.ts";
+import type { Value } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.const-values.first-parameter */
 const FIRST_PARAMETER = 0;

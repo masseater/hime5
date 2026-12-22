@@ -1,4 +1,14 @@
 import {
+  declarationsOf,
+  descendantsOf,
+  isInsideAny,
+  moduleSpecifierLiteralOf,
+  symbolAtLocation,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
+import {
+  SyntaxKind,
   isCallExpression,
   isExportDeclaration,
   isImportDeclaration,
@@ -8,18 +18,9 @@ import {
   isSourceFile,
   isStringLiteral,
   isVariableDeclaration,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
-import type { Checker, Node, SourceFile, StringLiteral } from "@r_masseater/repo-kit/compiler";
-import {
-  declarationsOf,
-  descendantsOf,
-  isInsideAny,
-  moduleSpecifierLiteralOf,
-  symbolAtLocation,
-} from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, pipe } from "effect";
+} from "#/compiler.ts";
+import type { Checker, Node, SourceFile, StringLiteral } from "#/compiler.ts";
+import { finiteValuesOf } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.free-literals.name-pattern */
 const NAME = /^[\w@.#/:$-]{2,}$/u;

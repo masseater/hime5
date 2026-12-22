@@ -1,20 +1,4 @@
 import {
-  isInterfaceDeclaration,
-  isSatisfiesExpression,
-  isTypeAliasDeclaration,
-  isTypeReferenceNode,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
-import type {
-  Checker,
-  InterfaceDeclaration,
-  Node,
-  Program,
-  TypeAliasDeclaration,
-  TypeNode,
-  VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import {
   childrenOf,
   declarationsOf,
   declaresAType,
@@ -23,12 +7,27 @@ import {
   symbolAt,
 } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, Option, pipe } from "effect";
+
 import {
+  SyntaxKind,
   isIndexedAccessTypeNode,
+  isInterfaceDeclaration,
   isMappedTypeNode,
   isParenthesizedTypeNode,
+  isSatisfiesExpression,
+  isTypeAliasDeclaration,
   isTypeOperatorNode,
-} from "tsrs/ast/is";
+  isTypeReferenceNode,
+} from "#/compiler.ts";
+import type {
+  Checker,
+  InterfaceDeclaration,
+  Node,
+  Program,
+  TypeAliasDeclaration,
+  TypeNode,
+  VariableDeclaration,
+} from "#/compiler.ts";
 
 /** @hime5 hime5.type-derivation.module-type */
 export type ModuleType = InterfaceDeclaration | TypeAliasDeclaration;

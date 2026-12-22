@@ -1,3 +1,13 @@
+import { columnOf, declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
+
+import {
+  annotationsOf,
+  declaredConstValuesOf,
+  isDerivedType,
+  isDerivedValueConst,
+  moduleDeclarationsIn,
+} from "#/check-concepts/index.ts";
 import {
   isCallExpression,
   isInterfaceDeclaration,
@@ -5,7 +15,7 @@ import {
   isPropertyAssignment,
   isTypeAliasDeclaration,
   isVariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   Checker,
   InterfaceDeclaration,
@@ -16,20 +26,10 @@ import type {
   TypeAliasDeclaration,
   TypeSymbol,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import { columnOf, declarationsOf, descendantsOf, lineOf } from "@r_masseater/repo-kit/syntax";
-import { finiteValuesOf, schemaTypeOf } from "@r_masseater/repo-kit/values";
-import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
-
-import {
-  annotationsOf,
-  declaredConstValuesOf,
-  isDerivedType,
-  isDerivedValueConst,
-  moduleDeclarationsIn,
-} from "#/check-concepts/index.ts";
+} from "#/compiler.ts";
 import { ConceptKindSchema } from "#/concept-report.ts";
 import type { ConceptKind, ConceptValue } from "#/concept-report.ts";
+import { finiteValuesOf, schemaTypeOf } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.list-tags.scanned-concept */
 export interface ScannedConcept {

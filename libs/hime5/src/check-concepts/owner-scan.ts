@@ -1,8 +1,9 @@
 import { dependencyEntries } from "@r_masseater/repo-kit/package-dependencies";
-import { mentions, packageDirectoryOf, withProject } from "@r_masseater/repo-kit/project";
-import type { Project, Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
+
+import { mentions, packageDirectoryOf, withProject } from "#/repo-kit/index.ts";
+import type { Project, Workspace } from "#/repo-kit/index.ts";
 
 import { OWNER_TAG } from "./concept-tags.ts";
 import { distinctProjectScanIn } from "./distinct-candidates.ts";

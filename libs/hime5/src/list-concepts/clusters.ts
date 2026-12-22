@@ -1,4 +1,3 @@
-import { valueKey } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Order, pipe } from "effect";
 
 import { MINIMUM_SHARED_PROPERTIES, sharedShapeProperties } from "#/concept-report.ts";
@@ -10,6 +9,7 @@ import type {
   SimilarShapeCluster,
   SimilarShapePair,
 } from "#/concept-report.ts";
+import { valueKey } from "#/repo-kit/index.ts";
 
 /** @hime5 hime5.list-clusters.minimum-cluster-size */
 const MINIMUM_CLUSTER_SIZE = 2;

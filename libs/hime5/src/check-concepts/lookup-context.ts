@@ -1,6 +1,7 @@
-import type { Declaration, SourceFile } from "@r_masseater/repo-kit/compiler";
-import type { Project } from "@r_masseater/repo-kit/project";
 import { Array as Arr, Option, pipe } from "effect";
+
+import type { Declaration, SourceFile } from "#/compiler.ts";
+import type { Project } from "#/repo-kit/index.ts";
 
 import type { OwnerLookupContext } from "./owner-lookup.ts";
 import { localOwnersIn, ownerKeyOf } from "./owners.ts";

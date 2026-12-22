@@ -1,10 +1,18 @@
 import { nodeRepositoryFiles } from "@r_masseater/repo-kit/node-repository-files";
 import type { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { toolFailed } from "@r_masseater/vpa";
-import type { ToolError, ToolServices } from "@r_masseater/vpa";
+import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Effect, Layer } from "effect";
 
-import { TOOL_NAME } from "#/tool-name.ts";
+import { toolName } from "#/tool-name.ts";
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
+
+const failed = toolFailed(toolName());
 
 /** @internal */
 export const withRepositoryFiles = <Value, Failure>(
@@ -13,5 +21,5 @@ export const withRepositoryFiles = <Value, Failure>(
   Layer.build(nodeRepositoryFiles).pipe(
     Effect.flatMap((context) => Effect.provideContext(effect, context)),
     Effect.scoped,
-    Effect.mapError(toolFailed(TOOL_NAME)),
+    Effect.mapError(failed),
   );

@@ -1,11 +1,6 @@
-import type { Checker, Expression, Node, SourceFile } from "@r_masseater/repo-kit/compiler";
-import { withProject } from "@r_masseater/repo-kit/project";
-import type { Project, Workspace } from "@r_masseater/repo-kit/project";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { columnOf, descendantsOf, isInsideAny, lineOf } from "@r_masseater/repo-kit/syntax";
-import { valueKey } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Effect, Option, Order, pipe } from "effect";
-import { isExpression } from "tsrs/ast/is";
 
 import {
   expectedContextOf,
@@ -22,8 +17,12 @@ import type {
   OwnerScan,
   RawDistinctCandidate,
 } from "#/check-concepts/index.ts";
+import { isExpression } from "#/compiler.ts";
+import type { Checker, Expression, Node, SourceFile } from "#/compiler.ts";
 import { isTestFilePath } from "#/concept-report.ts";
 import type { ClusterConcept } from "#/concept-report.ts";
+import { valueKey, withProject } from "#/repo-kit/index.ts";
+import type { Project, Workspace } from "#/repo-kit/index.ts";
 
 import type { NonOwnerLiteralSite } from "./schema.ts";
 

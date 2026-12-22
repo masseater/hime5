@@ -1,6 +1,7 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import { formatValues, isSubsetOf, sameValues } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
+
+import { formatValues, isSubsetOf, sameValues } from "#/repo-kit/index.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 
 import type { FileFacts } from "./free-literals.ts";
 import { problemOf } from "./name-lists.ts";

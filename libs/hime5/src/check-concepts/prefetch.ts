@@ -1,13 +1,10 @@
-import {
-  isCallExpression,
-  isNumericLiteral,
-  isStringLiteral,
-} from "@r_masseater/repo-kit/compiler";
-import type { Expression, Node } from "@r_masseater/repo-kit/compiler";
-import { prefetchOf, valueProbesAhead } from "@r_masseater/repo-kit/project";
-import type { Project } from "@r_masseater/repo-kit/project";
 import { descendantsOf } from "@r_masseater/repo-kit/syntax";
 import { Array as Arr, pipe } from "effect";
+
+import { isCallExpression, isNumericLiteral, isStringLiteral } from "#/compiler.ts";
+import type { Expression, Node } from "#/compiler.ts";
+import { prefetchOf, valueProbesAhead } from "#/repo-kit/index.ts";
+import type { Project } from "#/repo-kit/index.ts";
 
 import { isFlowSource } from "./flows.ts";
 import { isExpressionSite } from "./sites.ts";

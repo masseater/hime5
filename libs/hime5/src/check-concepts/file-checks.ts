@@ -1,6 +1,6 @@
-import type { Problem } from "@r_masseater/repo-kit/problem";
-import type { IndexedProject, Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
+
+import type { IndexedProject, Problem, Project, SourceCheck } from "#/repo-kit/index.ts";
 
 import { conceptTagProblemsIn } from "./concept-tags.ts";
 import { outsideNameProblemsIn } from "./outside-names.ts";

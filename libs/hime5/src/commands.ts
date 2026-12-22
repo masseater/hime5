@@ -1,4 +1,4 @@
-import type { ToolCli } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, Path, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
@@ -25,6 +25,8 @@ import {
   reportRepository,
 } from "#/report-concepts/index.ts";
 import { withRepositoryFiles } from "#/repository-files.ts";
+
+type ToolCli = NonNullable<Parameters<typeof defineTool>[0]["cli"]>;
 
 /** @hime5 hime5.cli.minimum-compare-files */
 const MINIMUM_COMPARE_FILES = 2;

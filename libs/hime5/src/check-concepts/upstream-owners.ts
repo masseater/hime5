@@ -1,12 +1,3 @@
-import { isIdentifier, SyntaxKind } from "@r_masseater/repo-kit/compiler";
-import type {
-  InterfaceDeclaration,
-  Node,
-  SourceFile,
-  TypeAliasDeclaration,
-  VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import type { Project } from "@r_masseater/repo-kit/project";
 import {
   columnOf,
   descendantsOf,
@@ -14,11 +5,19 @@ import {
   lineOf,
   packageOf,
 } from "@r_masseater/repo-kit/syntax";
-import { finiteOrObjectValuesOf } from "@r_masseater/repo-kit/values";
-import type { Value } from "@r_masseater/repo-kit/values";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import { DECLARATION_SUFFIXES } from "#/declaration-files.ts";
+import { SyntaxKind, isIdentifier } from "#/compiler.ts";
+import type {
+  InterfaceDeclaration,
+  Node,
+  SourceFile,
+  TypeAliasDeclaration,
+  VariableDeclaration,
+} from "#/compiler.ts";
+import { declarationSuffixes } from "#/declaration-files.ts";
+import { finiteOrObjectValuesOf } from "#/repo-kit/index.ts";
+import type { Project, Value } from "#/repo-kit/index.ts";
 
 import {
   annotationsOf,
@@ -138,7 +137,7 @@ const NODE_MODULES_SEGMENT = "/node_modules/";
 export const isExternalDeclarationPath = (fileName: string): boolean =>
   Str.includes(NODE_MODULES_SEGMENT)(fileName) &&
   pipe(
-    DECLARATION_SUFFIXES,
+    declarationSuffixes(),
     Arr.some((suffix) => Str.endsWith(suffix)(fileName)),
   );
 

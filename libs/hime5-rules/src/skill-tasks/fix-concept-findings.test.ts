@@ -1,5 +1,5 @@
 import { layer } from "@effect/vitest";
-import { linter, reportRepository } from "@r_masseater/hime5";
+import { lintRepository, reportRepository } from "@r_masseater/hime5";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
@@ -61,7 +61,7 @@ const locationsOf = (entries: readonly { readonly location: string }[]): readonl
 
 const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
   const outcome = yield* TestClock.withLive(
-    linter.check({
+    lintRepository({
       key: "hime5",
       root,
       configFiles: [],

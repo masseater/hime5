@@ -1,7 +1,7 @@
-import type { IndexedProject, Project, SourceCheck } from "@r_masseater/repo-kit/project";
 import { Array as Arr, pipe } from "effect";
 
 import { isTestFilePath } from "#/concept-report.ts";
+import type { IndexedProject, Project, SourceCheck } from "#/repo-kit/index.ts";
 
 import type { ProjectFacts } from "./facts.ts";
 import { projectFileProblemsOf } from "./file-checks.ts";

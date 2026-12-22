@@ -1,8 +1,14 @@
 /** @hime5 hime5.tool-name.tool-name */
-export const TOOL_NAME = "hime5";
+const TOOL_NAME = "hime5";
 
 /** @hime5 hime5.tool-name.concept-tag */
-export const CONCEPT_TAG = TOOL_NAME;
+const CONCEPT_TAG = TOOL_NAME;
 
 /** @hime5 hime5.tool-name.concept-distinct-tag */
-export const CONCEPT_DISTINCT_TAG = `${TOOL_NAME}-distinct`;
+const CONCEPT_DISTINCT_TAG = `${TOOL_NAME}-distinct`;
+
+export const toolName = (): typeof TOOL_NAME => TOOL_NAME;
+
+export const conceptTag = (): typeof CONCEPT_TAG => CONCEPT_TAG;
+
+export const conceptDistinctTag = (): typeof CONCEPT_DISTINCT_TAG => CONCEPT_DISTINCT_TAG;

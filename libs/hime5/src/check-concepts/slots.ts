@@ -1,9 +1,21 @@
 import {
+  declarationsOf,
+  referencedSymbols,
+  symbolAt,
+  uniqueByReference,
+} from "@r_masseater/repo-kit/syntax";
+import { Array as Arr, Option, pipe } from "effect";
+
+import {
+  SyntaxKind,
   isArrowFunction,
   isBinaryExpression,
   isCallExpression,
+  isCaseClause,
+  isConditionalExpression,
   isFunctionDeclaration,
   isFunctionExpression,
+  isMethodDeclaration,
   isNewExpression,
   isObjectLiteralExpression,
   isParenthesizedExpression,
@@ -12,9 +24,9 @@ import {
   isSatisfiesExpression,
   isSignatureDeclaration,
   isSourceFile,
+  isSwitchStatement,
   isVariableDeclaration,
-  SyntaxKind,
-} from "@r_masseater/repo-kit/compiler";
+} from "#/compiler.ts";
 import type {
   ArrowFunction,
   Checker,
@@ -22,6 +34,7 @@ import type {
   Expression,
   FunctionDeclaration,
   FunctionExpression,
+  MethodDeclaration,
   Node,
   ParameterDeclaration,
   PropertyDeclaration,
@@ -30,21 +43,7 @@ import type {
   TypeNode,
   TypeSymbol,
   VariableDeclaration,
-} from "@r_masseater/repo-kit/compiler";
-import {
-  declarationsOf,
-  referencedSymbols,
-  symbolAt,
-  uniqueByReference,
-} from "@r_masseater/repo-kit/syntax";
-import { Array as Arr, Option, pipe } from "effect";
-import type { MethodDeclaration } from "tsrs/ast";
-import {
-  isCaseClause,
-  isConditionalExpression,
-  isMethodDeclaration,
-  isSwitchStatement,
-} from "tsrs/ast/is";
+} from "#/compiler.ts";
 
 /** @hime5 hime5.slots.annotated-declaration */
 type AnnotatedDeclaration =

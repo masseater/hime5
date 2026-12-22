@@ -29,7 +29,7 @@ import { defineConfig } from "@r_masseater/vpa";
 
 export default defineConfig({
   hime5: { extends: [recommended()] },
-  run: { tasks: { hime5: hime5.task } },
+  run: { tasks: { hime5: hime5().task } },
 });
 ```
 

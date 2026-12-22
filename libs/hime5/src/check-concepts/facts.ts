@@ -1,9 +1,9 @@
-import { ProblemList } from "@r_masseater/repo-kit/problem";
-import type { Problem } from "@r_masseater/repo-kit/problem";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Array as Arr, Effect, Option, Schema, SchemaGetter, String as Str, pipe } from "effect";
 
 import { ConceptKindSchema } from "#/concept-report.ts";
+import { problemsCodec } from "#/repo-kit/index.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 
 import type { FileFacts } from "./free-literals.ts";
 import type { Settled, SiteOutcome } from "./overlaps.ts";
@@ -81,7 +81,7 @@ const DistinctCandidateSchema = Schema.Struct({
 
 /** @hime5 hime5.facts.settled-schema */
 const SettledSchema = Schema.Struct({
-  problems: ProblemList,
+  problems: problemsCodec().to,
   unowned: Schema.Array(
     Schema.Struct({
       file: Schema.String,
@@ -120,9 +120,9 @@ const ProjectFactsSchema = Schema.Struct({
     owners: Schema.Array(OwnerSchema),
     distinctCandidates: Schema.Array(DistinctCandidateSchema),
     valueHolders: Schema.Array(ValueHolderSchema),
-    problems: ProblemList,
+    problems: problemsCodec().to,
   }),
-  problems: ProblemList,
+  problems: problemsCodec().to,
   sites: Schema.Array(SiteOutcomeSchema),
   literals: Schema.Array(Schema.Struct({ file: Schema.String, values: Strings, imports: Strings })),
 });

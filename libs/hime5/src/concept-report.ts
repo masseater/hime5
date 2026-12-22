@@ -3,7 +3,7 @@ import { endsWithAny } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
 import { basename } from "pathe";
 
-import { DECLARATION_SUFFIXES } from "#/declaration-files.ts";
+import { declarationSuffixes } from "#/declaration-files.ts";
 
 /** @hime5 hime5.concept-report.concept-kind */
 export const ConceptKindSchema = Schema.Enum({
@@ -120,7 +120,7 @@ export const isTestFilePath = (filePath: string): boolean => {
   const name = basename(filePath);
   return (
     Str.includes(TEST_MARKER)(name) &&
-    !endsWithAny(DECLARATION_SUFFIXES)(name) &&
+    !endsWithAny(declarationSuffixes())(name) &&
     endsWithAny(TEST_EXTENSIONS)(name)
   );
 };
