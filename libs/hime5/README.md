@@ -42,7 +42,10 @@ export default defineConfig({
 
 ```sh
 vp run hime5
+vp exec hime5 --fix
 ```
+
+`--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with the id that `hime5 tag` would write, and removes the tag of a declaration that is derived from an owner.
 
 Without a rule turned on, the run fails with `0 enabled rules`. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads the projects in as many worker processes as there are idle cores and memory for them.
 
@@ -82,7 +85,7 @@ const smallOwner = defineRule({
 export const local = definePlugin({ rules: { "small-owner": smallOwner } });
 ```
 
-Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list: depend on the `hime5-core` crate in the `crate` directory of this package and export the plugin with `nativePlugin`.
+A reported problem may carry `fix: { range: [start, end], text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list: depend on the `hime5-core` crate in the `crate` directory of this package and export the plugin with `nativePlugin`.
 
 ## Skills
 

@@ -189,3 +189,38 @@ layer(fixtureLayer)("hime5", (it) => {
     () => ignoresAndArguments,
   );
 });
+
+/** @hime5 hime5.test.boundary.file-start */
+const FILE_START = 0;
+
+/** @hime5 hime5.test.boundary.fixes-tags */
+const fixesTags = Effect.gen(function* fixesTags() {
+  const missing = "export const LIMIT = 3;\r\n";
+  const tag = "/** @hime5 fixture.derived.limit */\n";
+  const root = yield* repository({
+    ...FILES,
+    "src/missing.ts": missing,
+    "src/derived.ts": `import { LIMIT } from "./missing.ts";\n\n${tag}export type Limit = typeof LIMIT;\n`,
+  });
+  const outcome = yield* checked(root, {
+    plugins: { local },
+    rules: { "local/concept-tag": "error" },
+  });
+  const fixes = pipe(
+    outcome.findings,
+    Arr.filter(({ file }) => file === "src/missing.ts" || file === "src/derived.ts"),
+    Arr.map(({ file, fix }) => ({ file, fix })),
+  );
+  const start = 'import { LIMIT } from "./missing.ts";\n\n'.length;
+  assert.deepStrictEqual(fixes, [
+    { file: "src/derived.ts", fix: { range: [start, start + tag.length], text: "" } },
+    {
+      file: "src/missing.ts",
+      fix: { range: [FILE_START, FILE_START], text: "/** @hime5 shop.missing.limit */\r\n" },
+    },
+  ]);
+});
+
+layer(fixtureLayer)("hime5 fixes", (it) => {
+  it.effect("adds a missing tag and removes the tag of a derived declaration", () => fixesTags);
+});

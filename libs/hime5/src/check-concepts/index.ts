@@ -25,5 +25,6 @@ export { repositoryProblemsAt } from "./repository-problems.ts";
 export { similarShapes } from "./similar-shapes.ts";
 export { expectedContextOf, isValuePosition } from "./slots.ts";
 export { isDerivedType } from "./type-derivation.ts";
+export { withTagFixes } from "./tag-fixes.ts";
 export { tagMissing } from "./tag-missing.ts";
 export { formatTagMissing } from "./tag-missing-format.ts";
