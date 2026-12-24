@@ -10,6 +10,11 @@ export {
 /** @hime5 hime5.repo-kit.candidate-limit */
 export const CANDIDATE_LIMIT = 3;
 
-export type Problem = Parameters<typeof describeFinding>[0];
+type DescribedProblem = Parameters<typeof describeFinding>[0];
+
+/** @hime5 hime5.repo-kit.problem */
+export interface Problem extends DescribedProblem {
+  readonly fix?: { readonly range: readonly [number, number]; readonly text: string };
+}
 
 export type RuleName = Parameters<typeof problemAtPosition>[0];

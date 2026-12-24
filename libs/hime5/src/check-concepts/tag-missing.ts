@@ -4,14 +4,21 @@ import { Array as Arr, Effect, Option, Order, Record as Rec, pipe } from "effect
 
 import { isVariableDeclaration, isVariableDeclarationList } from "#/compiler.ts";
 import type { SourceFile } from "#/compiler.ts";
-import { listConfigFiles, packageDirectoryOf, withProject } from "#/repo-kit/index.ts";
+import { listConfigFiles, packageDirectoryOf, problemAt, withProject } from "#/repo-kit/index.ts";
 import type { Project, Workspace } from "#/repo-kit/index.ts";
 
 import { conceptIdOf } from "./concept-ids.ts";
-import { hasSplitJsDocBlocks, missingConceptTagsIn, openConceptWorkspace } from "./concept-tags.ts";
+import {
+  CONCEPT_TAG_RULE,
+  hasSplitJsDocBlocks,
+  missingConceptTagsIn,
+  moduleDeclarationsIn,
+  openConceptWorkspace,
+  tagsDerivedDeclaration,
+} from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
 import { scanOwners } from "./owner-scan.ts";
-import { applyEdits, tagEditOf } from "./tag-edits.ts";
+import { applyEdits, tagEditOf, tagRemovalOf } from "./tag-edits.ts";
 import type { TextEdit } from "./tag-edits.ts";
 
 /** @hime5 hime5.check-concepts.tag-missing.tagged-declaration */
@@ -35,6 +42,7 @@ export interface TagMissingResult {
 
 /** @hime5 hime5.check-concepts.tag-missing.candidate */
 interface Candidate extends TaggedDeclaration {
+  readonly column: number;
   readonly start: number;
   readonly text: string;
   readonly blocker: Option.Option<string>;
@@ -56,6 +64,9 @@ const NO_ID = "its name gives no concept id";
 
 /** @hime5 hime5.check-concepts.tag-missing.single-declaration */
 const SINGLE_DECLARATION = 1;
+
+const columnOf = (declaration: ConceptTargetNode): number =>
+  problemAt({ rule: CONCEPT_TAG_RULE, message: "" })(declaration).column;
 
 const sharesStatement = (declaration: ConceptTargetNode): boolean =>
   isVariableDeclaration(declaration) &&
@@ -81,6 +92,11 @@ interface Naming {
   readonly packageDirectory: string;
 }
 
+type InProject<Found> = (
+  naming: Naming,
+  relative: (from: string, to: string) => string,
+) => (project: Project) => readonly Found[];
+
 const candidateOf =
   (naming: Naming, relative: (from: string, to: string) => string) =>
   (sourceFile: SourceFile) =>
@@ -98,6 +114,7 @@ const candidateOf =
     return {
       file: sourceFile.fileName,
       line: lineOf(declaration),
+      column: columnOf(declaration),
       name,
       conceptId,
       start: declaration.getStart(sourceFile),
@@ -110,28 +127,26 @@ const candidateOf =
     };
   };
 
-const candidatesInProject =
-  (naming: Naming, relative: (from: string, to: string) => string) =>
-  (project: Project): readonly Candidate[] =>
-    pipe(
-      project.sourceFiles,
-      Arr.flatMap((sourceFile) =>
-        pipe(
-          missingConceptTagsIn(project.checker, project.program)(sourceFile),
-          Arr.map(candidateOf(naming, relative)(sourceFile)),
-        ),
+const candidatesInProject: InProject<Candidate> = (naming, relative) => (project) =>
+  pipe(
+    project.sourceFiles,
+    Arr.flatMap((sourceFile) =>
+      pipe(
+        missingConceptTagsIn(project.checker, project.program)(sourceFile),
+        Arr.map(candidateOf(naming, relative)(sourceFile)),
       ),
-    );
+    ),
+  );
 
-const candidatesIn =
-  (workspace: Workspace) =>
-  (configPath: string): Effect.Effect<readonly Candidate[], never, RepositoryFiles> =>
+const foundIn =
+  <Found>(workspace: Workspace, inProject: InProject<Found>) =>
+  (configPath: string): Effect.Effect<readonly Found[], never, RepositoryFiles> =>
     Effect.gen(function* candidatesOfConfig() {
       const files = yield* RepositoryFiles;
       const packageDirectory = yield* packageDirectoryOf(workspace.root)(files.dirname(configPath));
       const found = yield* withProject(workspace)(configPath)((project) =>
         Effect.sync(() =>
-          candidatesInProject(
+          inProject(
             {
               packageName: Option.getOrElse(project.packageName, () =>
                 files.basename(workspace.root),
@@ -142,7 +157,7 @@ const candidatesIn =
           )(project),
         ),
       );
-      return Option.getOrElse(found, (): readonly Candidate[] => []);
+      return Option.getOrElse(found, (): readonly Found[] => []);
     });
 
 const candidateOrder = Order.combine(
@@ -212,19 +227,65 @@ const writeTagged = (tagged: readonly Candidate[]): Effect.Effect<void, never, R
     discard: true,
   });
 
+/** @hime5 hime5.check-concepts.tag-missing.derived-tag */
+interface DerivedTag extends Pick<Candidate, "column" | "file" | "line" | "text"> {
+  readonly edit: Option.Option<TextEdit>;
+}
+
+const derivedTagsInProject: InProject<DerivedTag> = () => (project) =>
+  pipe(
+    project.sourceFiles,
+    Arr.flatMap((sourceFile) =>
+      pipe(
+        moduleDeclarationsIn(sourceFile),
+        Arr.filter(tagsDerivedDeclaration(project.checker, project.program)),
+        Arr.map((declaration) => ({
+          file: sourceFile.fileName,
+          line: lineOf(declaration),
+          column: columnOf(declaration),
+          text: sourceFile.text,
+          edit: tagRemovalOf(declaration),
+        })),
+      ),
+    ),
+  );
+
+const assignedIn = Effect.fn(function* assignedIn(
+  workspace: Workspace,
+  configPaths: readonly string[],
+  concepts: readonly { readonly conceptId: string }[],
+) {
+  const taken: ReadonlySet<string> = new Set(
+    pipe(
+      concepts,
+      Arr.map((concept) => concept.conceptId),
+    ),
+  );
+  const found = yield* Effect.forEach(configPaths, foundIn(workspace, candidatesInProject), {
+    concurrency: 1,
+  });
+  const candidates = Arr.sort(Arr.dedupeWith(Arr.flatten(found), sameCandidate), candidateOrder);
+  return assign(taken, candidates);
+});
+
+export const tagEditsAt = Effect.fn(function* tagEditsAt(
+  root: string,
+  concepts: readonly { readonly conceptId: string }[],
+) {
+  const workspace = yield* openConceptWorkspace(root);
+  const configPaths = yield* listConfigFiles(root);
+  const { tagged } = yield* assignedIn(workspace, configPaths, concepts);
+  const derived = yield* Effect.forEach(configPaths, foundIn(workspace, derivedTagsInProject), {
+    concurrency: 1,
+  });
+  return [...tagged, ...Arr.flatten(derived)] satisfies readonly DerivedTag[];
+}, Effect.scoped);
+
 export const tagMissing = Effect.fn(function* tagMissing(root: string) {
   const workspace = yield* openConceptWorkspace(root);
   const configPaths = yield* listConfigFiles(root);
   const ownerScan = yield* scanOwners(workspace, configPaths);
-  const taken: ReadonlySet<string> = new Set(
-    pipe(
-      ownerScan.concepts,
-      Arr.map((concept) => concept.conceptId),
-    ),
-  );
-  const found = yield* Effect.forEach(configPaths, candidatesIn(workspace), { concurrency: 1 });
-  const candidates = Arr.sort(Arr.dedupeWith(Arr.flatten(found), sameCandidate), candidateOrder);
-  const { tagged, skipped } = assign(taken, candidates);
+  const { tagged, skipped } = yield* assignedIn(workspace, configPaths, ownerScan.concepts);
   yield* writeTagged(tagged);
   return {
     tagged: pipe(tagged, Arr.map(declarationOf)),

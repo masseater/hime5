@@ -319,6 +319,21 @@ const typeProblemOf =
     return derivedTagProblemOf(declaration, "type");
   };
 
+export const tagsDerivedDeclaration =
+  (checker: Checker, program: Program) =>
+  (declaration: ConceptTargetNode): boolean => {
+    if (isEligibleTarget(checker, program)(declaration)) {
+      return false;
+    }
+    if (
+      isVariableDeclaration(declaration) &&
+      (!holdsValue(checker)(declaration) || isContractedConst(checker, program)(declaration))
+    ) {
+      return false;
+    }
+    return Arr.isReadonlyArrayNonEmpty(annotationsOf(declaration));
+  };
+
 const conceptTagProblem =
   (node: Node) =>
   (message: string): Problem =>

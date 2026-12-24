@@ -58,6 +58,8 @@ Skipped 2 declaration(s):
 - src/order-status.ts:9 MAX_ITEMS shop.order-status.max-items: the statement declares more than one constant, so one JSDoc block cannot name each of them
 ```
 
+`vp exec hime5 --fix` inserts the same tags while it checks, and also removes the tag of a declaration that is derived from an owner.
+
 It never renames an id, numbers ids, merges duplicates or rewrites code to use an owner. Tag each skipped declaration by hand:
 
 - `the statement declares more than one constant`: split `export const MIN_ITEMS = 1, MAX_ITEMS = 50;` into one statement per constant and tag each.
@@ -71,7 +73,7 @@ It never renames an id, numbers ids, merges duplicates or rewrites code to use a
 vp run hime5
 ```
 
-Expect findings that the first run did not show. In this example, tagging `ORDER_STATUS` made it an owner, so `export type CartStatus = "draft" | "paid"` became `owner-value-set` and `status === "paid"` became `owned-literal`. `hime5 tag` had also tagged `CartStatus` as a concept of its own: when you derive it (`Exclude<OrderStatus, "shipped">`), remove that tag, because a derived type takes none.
+Expect findings that the first run did not show. In this example, tagging `ORDER_STATUS` made it an owner, so `export type CartStatus = "draft" | "paid"` became `owner-value-set` and `status === "paid"` became `owned-literal`. `hime5 tag` had also tagged `CartStatus` as a concept of its own: when you derive it (`Exclude<OrderStatus, "shipped">`), run `vp exec hime5 --fix` to remove that tag, because a derived type takes none.
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";

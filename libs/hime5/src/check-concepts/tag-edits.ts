@@ -4,7 +4,7 @@ import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 import type { Node, SourceFile } from "#/compiler.ts";
 import { conceptTag } from "#/tool-name.ts";
 
-import { jsDocHostOf } from "./concept-tags.ts";
+import { annotationsOf, jsDocHostOf } from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
 
 /** @hime5 hime5.check-concepts.tag-edits.text-edit */
@@ -25,6 +25,14 @@ const LINE_BREAK = "\n";
 
 /** @hime5 hime5.check-concepts.tag-edits.line-prefix */
 const LINE_PREFIX = " * ";
+
+/** @hime5 hime5.check-concepts.tag-edits.trimmed-line-prefix */
+const TRIMMED_LINE_PREFIX = Str.trimStart(LINE_PREFIX);
+
+/** @hime5 hime5.check-concepts.tag-edits.single-line */
+const SINGLE_LINE = 1;
+
+type Span = Pick<TextEdit, "end" | "start">;
 
 /** @hime5 hime5.check-concepts.tag-edits.closing-line */
 const CLOSING_LINE = ` ${BLOCK_CLOSE}`;
@@ -113,6 +121,65 @@ export const tagEditOf = (declaration: ConceptTargetNode, conceptId: string): Te
       return widenBlock(sourceFile.text, range, conceptId);
     },
   });
+};
+
+/** @hime5 hime5.check-concepts.tag-edits.line-decoration */
+const LINE_DECORATION = /[\s*]/gu;
+
+const wholeBlock = (text: string, block: Span, hostStart: number): Option.Option<TextEdit> => {
+  const between = Str.slice(block.end, hostStart)(text);
+  return Option.liftPredicate({ start: block.start, end: hostStart, replacement: "" }, () =>
+    Str.isEmpty(Str.trim(between)),
+  );
+};
+
+const tagLineIn = (text: string, block: Span): Option.Option<TextEdit> => {
+  const marker = `${TRIMMED_LINE_PREFIX}@${conceptTag()} `;
+  const lines = pipe(
+    Str.split(LINE_BREAK)(Str.slice(block.start, block.end)(text)),
+    Arr.filter((line) => Str.startsWith(marker)(Str.trim(line))),
+  );
+  return pipe(
+    Option.liftPredicate(lines, (found) => found.length === SINGLE_LINE),
+    Option.flatMap(Arr.head),
+    Option.flatMap((line) =>
+      pipe(
+        Str.slice(block.start, block.end)(text),
+        Str.indexOf(line),
+        Option.map((offset) => {
+          const start = block.start + offset;
+          return { start, end: start + line.length + LINE_BREAK.length, replacement: "" };
+        }),
+      ),
+    ),
+  );
+};
+
+export const tagRemovalOf = (declaration: ConceptTargetNode): Option.Option<TextEdit> => {
+  const sourceFile = declaration.getSourceFile();
+  const { text } = sourceFile;
+  const host = jsDocHostOf(declaration);
+  return pipe(
+    Arr.last(Arr.fromIterable(host.jsDoc ?? [])),
+    Option.filter(() =>
+      Arr.every(annotationsOf(declaration), ({ description }) => Str.isEmpty(description)),
+    ),
+    Option.flatMap((node) => {
+      const block = { start: node.getStart(sourceFile), end: node.end };
+      const body = Str.slice(block.start + BLOCK_OPEN.length, block.end - BLOCK_CLOSE.length)(text);
+      const ids = pipe(
+        annotationsOf(declaration),
+        Arr.map(({ conceptId }) => tagOf(conceptId)),
+      );
+      if (
+        Str.replaceAll(LINE_DECORATION, "")(body) ===
+        Str.replaceAll(LINE_DECORATION, "")(Arr.join(ids, ""))
+      ) {
+        return wholeBlock(text, block, host.getStart(sourceFile));
+      }
+      return tagLineIn(text, block);
+    }),
+  );
 };
 
 const latestFirst = Order.flip(Order.mapInput(Order.Number, (edit: TextEdit) => edit.start));

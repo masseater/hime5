@@ -8,6 +8,7 @@ import {
   combineOwnerScans,
   projectFactsInParallel,
   repositoryProblemsAt,
+  withTagFixes,
 } from "#/check-concepts/index.ts";
 import { conceptListOf } from "#/concept-list.ts";
 import type { OwnSchema } from "#/own-settings.ts";
@@ -52,6 +53,7 @@ const findingOf =
     line: problem.line,
     column: problem.column,
     message: problem.message,
+    fix: problem.fix,
   });
 
 const conceptsOf = Effect.fn(function* conceptsOf(
@@ -66,11 +68,12 @@ const conceptsOf = Effect.fn(function* conceptsOf(
       Arr.map((project) => project.ownerScan),
     ),
   );
+  const fixable = yield* withTagFixes(root, scan.concepts, found);
   return {
     root,
     ...conceptListOf(scan, relative),
     problems: pipe(
-      found,
+      fixable,
       Arr.map((problem) => ({ ...problem, file: relative(problem.file) })),
     ),
   } satisfies Concepts;
