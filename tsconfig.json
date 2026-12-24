@@ -29,6 +29,8 @@
         "name": "@effect/language-service",
         "diagnostics": false,
         "allowedDuplicatedPackages": [
+          "@r_masseater/kestrion",
+          "@r_masseater/repo-kit",
           "@r_masseater/hime5",
           "@r_masseater/node-repo",
           "@r_masseater/vpa",
