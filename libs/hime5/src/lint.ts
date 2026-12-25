@@ -1,13 +1,12 @@
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { isNativeRule } from "@r_masseater/vpa-lintframe";
 import type { defineLinter } from "@r_masseater/vpa-lintframe";
-import { checkNative, encodeInput } from "@r_masseater/vpa-lintframe/addon";
-import { Array as Arr, Effect, Order, Path, Struct, pipe } from "effect";
+import { checkNative } from "@r_masseater/vpa-lintframe/addon";
+import { Array as Arr, Effect, Order, Struct, pipe } from "effect";
 
+import { askedAmong } from "#/asked.ts";
 import type { OwnSchema } from "#/own-settings.ts";
 import { readRepository, refuseUnread } from "#/reading.ts";
-import type { Problem } from "#/repo-kit/index.ts";
-import { withRepositoryFiles } from "#/repository-files.ts";
 import type { Concepts, Rule } from "#/types.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
@@ -22,9 +21,11 @@ type LintCall = Parameters<
   Parameters<typeof defineLinter<Rule, typeof OwnSchema.fields>>[0]["lint"]
 >[0];
 
-type LintGroup = LintCall["groups"][number];
+type Active = LintCall["groups"][number]["rules"][number];
 
-type Active = LintGroup["rules"][number];
+type ActiveRule<Given> = Omit<Active, "rule"> & Readonly<{ rule: Given }>;
+
+type NativeRule = Parameters<ReturnType<typeof checkNative>>[0][number]["rule"];
 
 /** @hime5 hime5.lint.no-position */
 const NO_POSITION = 0;
@@ -39,34 +40,17 @@ const byPlace: Order.Order<Finding> = Order.combineAll([
   Order.mapInput(Order.String, (finding: Finding) => finding.message),
 ]);
 
-const findingOf =
-  (id: string) =>
-  (problem: Problem): Finding => ({
-    rule: id,
-    file: problem.file,
-    line: problem.line,
-    column: problem.column,
-    message: problem.message,
-    fix: problem.fix,
-  });
+const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeRule(active.rule);
 
-const runRules =
+const isScript = (active: Active): active is ActiveRule<Rule> => !isNativeRule(active.rule);
+
+const scriptFindings =
   (concepts: Concepts) =>
-  (input: Uint8Array, rules: readonly Active[]): Effect.Effect<readonly Finding[], ToolError> =>
-    Effect.forEach(
-      rules,
-      ({ id, rule, options }) => {
-        if (isNativeRule(rule)) {
-          return checkNative(input)({ id, rule, options });
-        }
-        const reported = pipe(rule.check(concepts, options), Arr.map(findingOf(id)));
-        return Effect.succeed(reported);
-      },
-      { concurrency: 1 },
-    ).pipe(Effect.map(Arr.flatten));
-
-const targetsOf = (groups: readonly LintGroup[]): readonly string[] =>
-  pipe(groups, Arr.flatMap(Struct.get("files")));
+  ({ id, rule, options }: ActiveRule<Rule>): readonly Finding[] =>
+    pipe(
+      rule.check(concepts, options),
+      Arr.map((problem) => ({ ...problem, rule: id })),
+    );
 
 const inTargets = (
   targets: readonly string[],
@@ -86,19 +70,14 @@ export const lint = ({
   groups,
 }: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.gen(function* lintConcepts() {
-    const path = yield* Path.Path;
-    const targets = targetsOf(groups);
-    const reading = yield* readRepository(root, (file) => path.relative(root, file)).pipe(
-      withRepositoryFiles,
-    );
-    yield* refuseUnread(reading, targets);
-    const { concepts } = reading;
-    const input = yield* encodeInput({
-      root,
-      files: [],
-      read: { concepts: concepts.concepts, owners: concepts.owners },
-    });
+    const targets = pipe(groups, Arr.flatMap(Struct.get("files")));
     const rules = pipe(groups, Arr.flatMap(Struct.get("rules")));
-    const found = yield* runRules(concepts)(input, rules);
-    return inTargets(targets, found);
+    const concepts = yield* readRepository(root);
+    const asked = yield* askedAmong(root, targets);
+    yield* refuseUnread(concepts.files, asked);
+    const scripts = pipe(rules, Arr.filter(isScript), Arr.flatMap(scriptFindings(concepts)));
+    const read = Struct.pick(concepts, ["concepts", "owners"]);
+    const checkRules = checkNative({ root, files: [], read });
+    const natives = yield* checkRules(pipe(rules, Arr.filter(isNative)));
+    return inTargets(targets, [...scripts, ...natives]);
   });

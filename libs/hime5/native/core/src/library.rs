@@ -1,0 +1,392 @@
+use std::borrow::Cow;
+use std::cell::OnceCell;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use rustc_hash::{FxHashMap, FxHasher};
+use tsrs_ast::{Kind, Node, SourceFile, Symbol};
+use tsrs_checker::Type;
+use tsrs_compiler::{Context, Program};
+use tsrs_core::P;
+
+use crate::engine::{Loaded, ProgramOwner};
+use crate::packages::Dependency;
+use crate::reader::{Reader, Values};
+use crate::syntax::{self, source_file_of};
+
+const NAMESPACE_DEPTH: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Form {
+    Declared,
+    Schema,
+}
+
+struct Export {
+    symbol: P<Symbol>,
+    qualifier: Rc<str>,
+    name: Cow<'static, str>,
+    declared: Option<P<Node>>,
+    variable: Option<P<Node>>,
+}
+
+impl Export {
+    fn type_name(&self, form: Form) -> String {
+        let Self {
+            qualifier, name, ..
+        } = self;
+        match form {
+            Form::Declared => format!("{qualifier}{name}"),
+            Form::Schema => format!("(typeof {qualifier}{name})[\"Type\"]"),
+        }
+    }
+
+    fn forms(&self) -> impl Iterator<Item = (Form, P<Node>)> {
+        let declared = self.declared.map(|node| (Form::Declared, node));
+        declared
+            .into_iter()
+            .chain(self.variable.map(|node| (Form::Schema, node)))
+    }
+}
+
+pub struct Vocabulary {
+    pub type_name: String,
+    pub values: Values,
+}
+
+pub struct Entry {
+    pub specifier: Arc<str>,
+    exports: Vec<Export>,
+    vocabularies: OnceCell<Vec<Vocabulary>>,
+}
+
+type HeldShape = Option<(P<Node>, Rc<PropertyNames>)>;
+
+struct PropertyNames {
+    names: Vec<Cow<'static, str>>,
+    mask: u64,
+}
+
+pub struct Shape {
+    pub form: Form,
+    pub declaration: P<Node>,
+    entry: usize,
+    export: usize,
+    properties: Rc<PropertyNames>,
+}
+
+impl Shape {
+    pub fn property_count(&self) -> usize {
+        self.properties.names.len()
+    }
+
+    fn holds(&self, names: &[&str], mask: u64) -> bool {
+        self.properties.mask & mask == mask
+            && names
+                .iter()
+                .all(|&name| self.properties.names.iter().any(|held| held == name))
+    }
+}
+
+pub struct Library {
+    owner: ProgramOwner,
+    main: &'static Program,
+    loaded: Option<Arc<Loaded>>,
+    entries: Vec<Entry>,
+    shapes: OnceCell<Vec<Shape>>,
+}
+
+fn mask_of<'name>(names: impl Iterator<Item = &'name str>) -> u64 {
+    names.fold(0, |mask, name| {
+        let mut hasher = FxHasher::default();
+        name.hash(&mut hasher);
+        mask | 1 << (hasher.finish() >> (u64::BITS - 6))
+    })
+}
+
+fn exports_of(reader: &mut Reader<'_>, file: P<SourceFile>) -> Vec<Export> {
+    let Some(module) = reader.raw_symbol_at(file.as_node()) else {
+        return Vec::new();
+    };
+    let assigned = module
+        .exports()
+        .and_then(|exports| exports.lookup(tsrs_ast::INTERNAL_SYMBOL_NAME_EXPORT_EQUALS));
+    let roots = match assigned {
+        Some(assigned) => vec![reader.resolved(assigned)],
+        None => reader.exports_of(module),
+    };
+    let mut found = Vec::new();
+    let qualifier = Rc::from("");
+    for exported in roots {
+        visit(reader, exported, &qualifier, &mut Vec::new(), &mut found);
+    }
+    found
+}
+
+fn visit(
+    reader: &mut Reader<'_>,
+    exported: P<Symbol>,
+    qualifier: &Rc<str>,
+    ancestors: &mut Vec<P<Symbol>>,
+    found: &mut Vec<Export>,
+) {
+    let symbol = reader.resolved(exported);
+    let declarations = symbol.declarations();
+    let of =
+        |accepts: fn(P<Node>) -> bool| declarations.iter().copied().find(|&node| accepts(node));
+    let export = Export {
+        symbol,
+        qualifier: Rc::clone(qualifier),
+        name: syntax::display_name(exported),
+        declared: of(syntax::is_type_declaration).filter(|&node| !syntax::is_generic(node)),
+        variable: of(|node| node.kind() == Kind::VariableDeclaration),
+    };
+    let is_namespace = of(|node| node.kind() == Kind::ModuleDeclaration).is_some();
+    let is_entered =
+        is_namespace && ancestors.len() < NAMESPACE_DEPTH && !ancestors.contains(&symbol);
+    let nested = is_entered.then(|| Rc::from(format!("{qualifier}{}.", export.name)));
+    if export.variable.is_some() || syntax::declares_a_type(declarations) {
+        found.push(export);
+    }
+    let Some(qualifier) = nested else {
+        return;
+    };
+    ancestors.push(symbol);
+    for member in reader.exports_of(symbol) {
+        visit(reader, member, &qualifier, ancestors, found);
+    }
+    ancestors.pop();
+}
+
+fn type_of(reader: &mut Reader<'_>, export: &Export, form: Form) -> Option<P<Type>> {
+    match form {
+        Form::Declared => Some(reader.declared_type(export.symbol)),
+        Form::Schema => {
+            let t = reader.type_of_symbol_at(export.symbol, export.variable?)?;
+            reader.schema_type_of(t)
+        }
+    }
+}
+
+fn is_indexed_declaration(node: P<Node>) -> bool {
+    syntax::is_type_declaration(node) || node.kind() == Kind::VariableDeclaration
+}
+
+fn position_of(node: P<Node>) -> u32 {
+    node.pos().expect_source("a parsed node has a start")
+}
+
+fn same_place(root: P<Node>, declaration: P<Node>) -> Option<P<Node>> {
+    let place = position_of(declaration);
+    let mut found = None;
+    root.for_each_child_static(&mut |child| {
+        let start = position_of(child);
+        if start > place || syntax::end_of(child) < place {
+            return false;
+        }
+        found = if start == place
+            && child.kind() == declaration.kind()
+            && is_indexed_declaration(child)
+        {
+            Some(child)
+        } else {
+            same_place(child, declaration)
+        };
+        found.is_some()
+    });
+    found
+}
+
+fn counterpart_in(program: &Program, declaration: P<Node>) -> Option<P<Node>> {
+    let file = source_file_of(declaration);
+    let held = program.get_source_file_by_path(file.path())?;
+    if held == file {
+        Some(declaration)
+    } else {
+        same_place(held.as_node(), declaration)
+    }
+}
+
+impl Library {
+    pub fn new(
+        owner: ProgramOwner,
+        main: &'static Program,
+        loaded: Option<Arc<Loaded>>,
+        dependencies: &[Dependency],
+    ) -> Self {
+        let program = owner.program;
+        program.bind_source_files();
+        let mut checker = program.get_type_checker(&Context::default());
+        let mut reader = Reader::new(&mut checker, program);
+        let entries = dependencies
+            .iter()
+            .filter_map(|dependency| {
+                let file = program.get_source_file(&dependency.declarations)?;
+                Some(Entry {
+                    specifier: Arc::clone(&dependency.specifier),
+                    exports: exports_of(&mut reader, file),
+                    vocabularies: OnceCell::new(),
+                })
+            })
+            .collect();
+        drop(checker);
+        Self {
+            owner,
+            main,
+            loaded,
+            entries,
+            shapes: OnceCell::new(),
+        }
+    }
+
+    fn read<Found>(&self, run: impl FnOnce(&mut Reader<'_>) -> Found) -> Found {
+        let program = self.owner.program;
+        let mut checker = program.get_type_checker(&Context::default());
+        run(&mut Reader::new(&mut checker, program))
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn is_partial(&self, entry: &Entry) -> bool {
+        self.loaded.as_ref().is_some_and(|loaded| {
+            entry
+                .exports
+                .iter()
+                .flat_map(Export::forms)
+                .any(|(_, declaration)| {
+                    matches!(
+                        declaration.kind(),
+                        Kind::TypeAliasDeclaration | Kind::VariableDeclaration
+                    ) && !loaded.holds(source_file_of(declaration).path())
+                })
+        })
+    }
+
+    pub fn vocabularies_of<'entry>(&self, entry: &'entry Entry) -> &'entry [Vocabulary] {
+        entry.vocabularies.get_or_init(|| {
+            self.read(|reader| {
+                let mut found = Vec::new();
+                for export in &entry.exports {
+                    for (form, _) in export.forms() {
+                        let vocabulary =
+                            type_of(reader, export, form).and_then(|t| reader.vocabulary_of(t));
+                        if let Some(vocabulary) = vocabulary {
+                            let type_name = export.type_name(form);
+                            found.push(Vocabulary {
+                                type_name,
+                                values: vocabulary.values,
+                            });
+                        }
+                    }
+                }
+                found
+            })
+        })
+    }
+
+    pub fn type_names(&self) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .flat_map(|entry| &entry.exports)
+            .filter(|export| syntax::declares_a_type(export.symbol.declarations()))
+            .map(|export| export.name.as_ref())
+    }
+
+    pub fn tag_names(&self) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .flat_map(|entry| &entry.exports)
+            .filter(|export| {
+                let declarations = export.symbol.declarations();
+                syntax::declares_a_type(declarations)
+                    && syntax::carries_tag(declarations, &export.name)
+            })
+            .map(|export| export.name.as_ref())
+    }
+
+    fn shapes(&self) -> &[Shape] {
+        self.shapes
+            .get_or_init(|| self.read(|reader| self.shapes_within(reader)))
+    }
+
+    fn shapes_within(&self, reader: &mut Reader<'_>) -> Vec<Shape> {
+        let mut known: FxHashMap<(P<Symbol>, Form), HeldShape> = FxHashMap::default();
+        let mut found = Vec::new();
+        for (at, entry) in self.entries.iter().enumerate() {
+            for (index, export) in entry.exports.iter().enumerate() {
+                for (form, declaration) in export.forms() {
+                    let shape = known.entry((export.symbol, form)).or_insert_with(|| {
+                        let declaration = counterpart_in(self.main, declaration)?;
+                        let t = type_of(reader, export, form)?;
+                        if !reader.is_object_type(t) {
+                            return None;
+                        }
+                        let names = reader.property_names_of(t);
+                        let mask = mask_of(names.iter().map(AsRef::as_ref));
+                        Some((declaration, Rc::new(PropertyNames { names, mask })))
+                    });
+                    if let Some((declaration, properties)) = shape {
+                        found.push(Shape {
+                            form,
+                            declaration: *declaration,
+                            entry: at,
+                            export: index,
+                            properties: Rc::clone(properties),
+                        });
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    pub fn shapes_named(&self, names: &[&str]) -> Vec<&Shape> {
+        let mask = mask_of(names.iter().copied());
+        self.shapes()
+            .iter()
+            .filter(|shape| shape.holds(names, mask))
+            .collect()
+    }
+
+    pub fn describe(&self, shape: &Shape) -> String {
+        let entry = &self.entries[shape.entry];
+        format!(
+            "{} from {}",
+            entry.exports[shape.export].type_name(shape.form),
+            entry.specifier
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    Outline,
+    Complete,
+}
+
+pub struct Libraries<'load> {
+    outline: OnceCell<Library>,
+    complete: OnceCell<Library>,
+    load: Box<dyn Fn(Detail) -> Library + 'load>,
+}
+
+impl<'load> Libraries<'load> {
+    pub fn new(load: impl Fn(Detail) -> Library + 'load) -> Self {
+        Self {
+            outline: OnceCell::new(),
+            complete: OnceCell::new(),
+            load: Box::new(load),
+        }
+    }
+
+    pub fn outline(&self) -> &Library {
+        self.outline.get_or_init(|| (self.load)(Detail::Outline))
+    }
+
+    pub fn complete(&self) -> &Library {
+        self.complete.get_or_init(|| (self.load)(Detail::Complete))
+    }
+}

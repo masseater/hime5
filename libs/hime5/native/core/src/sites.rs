@@ -1,0 +1,264 @@
+use std::rc::Rc;
+
+use tsrs_ast::{Kind, Node, SourceFile, Symbol};
+use tsrs_core::P;
+
+use crate::nodes::Nodes;
+use crate::project::{Key, Project, key_of};
+use crate::reader::{Reader, Values, literal_union_of};
+use crate::syntax::{self, source_file_of, wrapping};
+use crate::tags::{is_module_const, is_module_type};
+use crate::value::{Value, is_subset};
+
+pub struct Site {
+    pub node: P<Node>,
+    pub file: P<SourceFile>,
+    pub start: u32,
+    pub end: u32,
+    pub values: Values,
+    pub sources: Vec<P<Symbol>>,
+    pub declaration: Option<Key>,
+    pub concept: Option<String>,
+    pub is_distinct: bool,
+}
+
+fn is_named_value(element: P<Node>) -> bool {
+    match element.kind() {
+        Kind::SpreadElement => element.expression().is_some_and(is_named_value),
+        Kind::Identifier | Kind::PropertyAccessExpression | Kind::ElementAccessExpression => true,
+        _ => false,
+    }
+}
+
+fn names_every_element(array: P<Node>) -> bool {
+    array
+        .elements()
+        .iter()
+        .all(|&element| is_named_value(element))
+}
+
+fn names_a_property(property: P<Node>) -> bool {
+    match property.kind() {
+        Kind::ShorthandPropertyAssignment => true,
+        Kind::SpreadAssignment => property.expression().is_some_and(is_named_value),
+        Kind::PropertyAssignment => property.initializer().is_some_and(is_named_value),
+        _ => false,
+    }
+}
+
+fn is_const_initializer(object: P<Node>) -> bool {
+    let outer = wrapping(object);
+    outer.parent().is_some_and(|parent| {
+        parent.kind() == Kind::VariableDeclaration && parent.initializer() == Some(outer)
+    })
+}
+
+fn keyed_types_of(node: P<Node>) -> Vec<P<Node>> {
+    let Some(parent) = node.parent() else {
+        return Vec::new();
+    };
+    match parent.kind() {
+        Kind::IndexedAccessType => {
+            let indexed = parent.as_indexed_access_type_node();
+            if indexed.index_type == node {
+                vec![indexed.object_type]
+            } else {
+                Vec::new()
+            }
+        }
+        Kind::TypeReference => parent
+            .type_arguments()
+            .iter()
+            .copied()
+            .filter(|&argument| argument != node)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn has_template_member(union: P<Node>) -> bool {
+    union
+        .as_union_type_node()
+        .union_or_intersection_type_node_base
+        .types
+        .nodes()
+        .iter()
+        .any(|member| member.kind() == Kind::TemplateLiteralType)
+}
+
+fn is_conditional_alias(declaration: P<Node>) -> bool {
+    declaration.kind() == Kind::TypeAliasDeclaration
+        && declaration
+            .type_node()
+            .is_some_and(|node| node.kind() == Kind::ConditionalType)
+}
+
+fn chained(node: P<Node>) -> P<Node> {
+    let outer = wrapping(node);
+    let call = outer
+        .parent()
+        .filter(|access| {
+            access.kind() == Kind::PropertyAccessExpression && access.expression() == Some(outer)
+        })
+        .and_then(|access| {
+            access.parent().filter(|call| {
+                call.kind() == Kind::CallExpression && call.expression() == Some(access)
+            })
+        });
+    call.map_or(outer, chained)
+}
+
+pub fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
+    let outer = chained(node);
+    outer.parent().filter(|&parent| {
+        (is_module_const(parent) && parent.initializer() == Some(outer))
+            || (parent.kind() == Kind::TypeAliasDeclaration
+                && is_module_type(parent)
+                && parent.type_node() == Some(outer))
+    })
+}
+
+impl Reader<'_> {
+    pub fn has_finite_context(&mut self, node: P<Node>) -> bool {
+        self.contextual_type(node)
+            .is_some_and(|t| self.finite_values_of(t).is_some())
+    }
+
+    fn call_values_of(&mut self, call: P<Node>) -> Option<Values> {
+        let t = self.type_at(call);
+        let values = self.schema_type_of(t).and_then(literal_union_of)?;
+        self.is_schema_call_with(call, &values).then_some(values)
+    }
+
+    fn selects_keys(&mut self, node: P<Node>, values: &[Value<'_>]) -> bool {
+        keyed_types_of(node).into_iter().any(|keyed| {
+            let t = self.type_from(keyed);
+            let names = self.property_names_of(t);
+            let names: Vec<_> = names.iter().map(|name| Value::Text(name)).collect();
+            is_subset(values, &names)
+        })
+    }
+
+    fn filters_by(&mut self, node: P<Node>) -> bool {
+        let mut argument = node;
+        while let Some(parent) = argument.parent() {
+            if parent.kind() == Kind::TypeReference
+                && parent
+                    .type_arguments()
+                    .iter()
+                    .position(|&found| found == argument)
+                    .is_some_and(|position| position > 0)
+                && self
+                    .raw_symbol_at(parent.as_type_reference_node().type_name)
+                    .is_some_and(|symbol| {
+                        symbol
+                            .declarations()
+                            .iter()
+                            .any(|&found| is_conditional_alias(found))
+                    })
+            {
+                return true;
+            }
+            argument = parent;
+        }
+        false
+    }
+
+    fn union_values_of(&mut self, node: P<Node>) -> Option<Values> {
+        if has_template_member(node) {
+            return None;
+        }
+        let t = self.type_from(node);
+        let values = literal_union_of(t)?;
+        (!self.selects_keys(node, &values) && !self.filters_by(node)).then_some(values)
+    }
+
+    fn site_values_of(&mut self, node: P<Node>) -> Option<Values> {
+        match node.kind() {
+            Kind::UnionType => self.union_values_of(node),
+            Kind::EnumDeclaration => {
+                let t = self.type_at(node.name()?);
+                literal_union_of(t)
+            }
+            Kind::ArrayLiteralExpression => {
+                if names_every_element(node) {
+                    return None;
+                }
+                let t = self.type_at(node);
+                self.finite_values_of(t)
+                    .filter(|_| !self.has_finite_context(node))
+            }
+            Kind::ObjectLiteralExpression => {
+                if !is_const_initializer(node)
+                    || node
+                        .properties()
+                        .iter()
+                        .all(|&property| names_a_property(property))
+                {
+                    return None;
+                }
+                let t = self.type_at(node);
+                self.object_values_of(t)
+                    .filter(|_| !self.has_finite_context(node))
+            }
+            _ => self
+                .call_values_of(node)
+                .filter(|_| !self.has_finite_context(node)),
+        }
+    }
+
+    fn site_sources_of(&mut self, node: P<Node>) -> Vec<P<Symbol>> {
+        let scope = node
+            .parent()
+            .filter(|parent| parent.kind() == Kind::TypeReference)
+            .unwrap_or(node);
+        self.referenced_symbols(scope)
+            .iter()
+            .copied()
+            .filter(|&symbol| self.has_source_values(symbol))
+            .collect()
+    }
+
+    fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
+        let enclosing = enclosing_declaration_of(node);
+        let file = source_file_of(node);
+        Site {
+            node,
+            file,
+            start: syntax::start_of(node, file),
+            end: syntax::end_of(node),
+            values,
+            sources: self.site_sources_of(node),
+            declaration: enclosing.and_then(key_of),
+            concept: enclosing.and_then(|found| self.concept_id_of(found)),
+            is_distinct: enclosing.is_some_and(|found| self.distinct_reason_of(found).is_some()),
+        }
+    }
+
+    pub fn sites_in(&mut self, nodes: &Nodes) -> Vec<Site> {
+        let mut found: Vec<Site> = Vec::new();
+        let mut nearest = usize::MAX;
+        for candidate in nodes.candidates.iter().rev() {
+            if nearest <= candidate.end {
+                continue;
+            }
+            if let Some(values) = self.site_values_of(candidate.node) {
+                nearest = candidate.index;
+                let site = self.site_at(candidate.node, values);
+                found.push(site);
+            }
+        }
+        found.reverse();
+        found
+    }
+}
+
+impl Project<'_> {
+    pub fn sites(&mut self) -> Vec<Site> {
+        let files = Rc::clone(&self.files);
+        files
+            .iter()
+            .flat_map(|file| self.reader.sites_in(&file.nodes))
+            .collect()
+    }
+}

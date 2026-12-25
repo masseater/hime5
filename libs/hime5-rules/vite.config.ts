@@ -12,7 +12,11 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      test: { command: "vp test run", cache: lockedCache() },
+      test: {
+        command: "vp test run",
+        dependsOn: ["@r_masseater/hime5#native"],
+        cache: lockedCache(),
+      },
       build: { command: "vp pack", cache: lockedCache() },
       verify: { command: [], dependsOn: ["build"] },
     },

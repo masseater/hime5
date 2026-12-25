@@ -1,14 +1,8 @@
 import { checksFailed } from "@r_masseater/vpa";
 import type { installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Struct, pipe } from "effect";
+import { Array as Arr, Effect, Predicate, Schema, pipe } from "effect";
 
-import {
-  combineOwnerScans,
-  projectFactsInParallel,
-  repositoryProblemsAt,
-  withTagFixes,
-} from "#/check-concepts/index.ts";
-import { conceptListOf } from "#/concept-list.ts";
+import { answerOf } from "#/native.ts";
 import { isTypeScriptFile } from "#/source-files.ts";
 import { toolName } from "#/tool-name.ts";
 import type { Concepts } from "#/types.ts";
@@ -16,35 +10,29 @@ import type { Concepts } from "#/types.ts";
 type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 hime5.reading.reading */
-export interface Reading {
-  readonly concepts: Concepts;
-  readonly files: ReadonlySet<string>;
+export interface Reading extends Concepts {
+  readonly files: readonly string[];
 }
 
+const isAnswer = (value: unknown): value is Omit<Reading, "root"> =>
+  Predicate.hasProperty(value, "files");
+
+/** @hime5 hime5.reading.answer-json */
+const AnswerJson = Schema.fromJsonString(Schema.declare(isAnswer));
+
 /** @internal */
-export const readRepository = Effect.fn(function* readRepository(
-  root: string,
-  relative: (file: string) => string,
-) {
-  const facts = yield* projectFactsInParallel(root);
-  const found = yield* repositoryProblemsAt(root, facts);
-  const scans = pipe(facts, Arr.map(Struct.get("ownerScan")));
-  const problems = pipe(
-    withTagFixes(facts, found),
-    Arr.map((problem) => ({ ...problem, file: relative(problem.file) })),
+export const readRepository = (root: string): Effect.Effect<Reading, ToolError> =>
+  answerOf((native) => native.read(root)).pipe(
+    Effect.flatMap(Schema.decodeEffect(AnswerJson)),
+    Effect.map((answer) => ({ root, ...answer })),
   );
-  const files = pipe(facts, Arr.flatMap(Struct.get("files")), Arr.map(relative));
-  return {
-    concepts: { root, ...conceptListOf(combineOwnerScans(scans), relative), problems },
-    files: new Set(files),
-  } satisfies Reading;
-});
 
 /** @internal */
 export const refuseUnread = (
-  { files }: Reading,
+  read: readonly string[],
   targets: readonly string[],
 ): Effect.Effect<void, ToolError> => {
+  const files = new Set(read);
   const sources = pipe(targets, Arr.filter(isTypeScriptFile));
   const isRead = pipe(
     sources,

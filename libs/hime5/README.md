@@ -18,7 +18,7 @@ A concept linter for TypeScript repositories, configured in the `hime5` key of t
 
 ## Usage
 
-Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later. The analysis is a native addon for `darwin-arm64`, `linux-x64-gnu` and `win32-x64-msvc`, and the package holds all three.
 
 ```sh
 vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width tsrs
@@ -47,7 +47,7 @@ vp exec hime5 --fix
 
 `--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with the id that `hime5 tag` would write, and removes the tag of a declaration that is derived from an owner.
 
-The run fails without a rule turned on, and when no `tsconfig.json` includes any of the `.ts`, `.tsx`, `.mts` and `.cts` files to check. A `tsconfig.json` that only has `references` includes none. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads the projects in as many worker processes as there are idle cores and memory for them.
+The run fails without a rule turned on, and when no `tsconfig.json` includes any of the `.ts`, `.tsx`, `.mts` and `.cts` files to check. A `tsconfig.json` that only has `references` includes none. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
 
 ## Commands
 
@@ -85,7 +85,15 @@ const smallOwner = defineRule({
 export const local = definePlugin({ rules: { "small-owner": smallOwner } });
 ```
 
-A reported problem may carry `fix: { range: [start, end], text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list: depend on the `hime5-core` crate in the `crate` directory of this package and export the plugin with `nativePlugin`.
+A reported problem may carry `fix: { range: [start, end], text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list. Depend on the `hime5-core` crate at the git tag of the installed version, because the npm package does not hold the crate, and export the plugin with `nativePlugin(import.meta.url)`.
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hime5-core = { git = "https://github.com/masseater/hime5", tag = "hime5-v<version>" }
+```
 
 ## Skills
 
@@ -93,4 +101,4 @@ A reported problem may carry `fix: { range: [start, end], text }`, in offsets of
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). See `THIRD-PARTY-NOTICES.txt` for tsrs and the library files of TypeScript in the addon.
