@@ -70,6 +70,7 @@ fn skips_type_checking(file: P<SourceFile>) -> bool {
 
 impl Workspace {
     pub fn new(root: &str, listed: &[String], generated: FxHashSet<String>) -> Self {
+        tsrs_compiler::enable_lazy_dts();
         Self {
             root: root.to_owned(),
             configs: config_files_in(root, listed),
