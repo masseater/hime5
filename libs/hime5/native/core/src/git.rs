@@ -1,4 +1,4 @@
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use rustc_hash::FxHashSet;
 
@@ -14,7 +14,6 @@ fn listed(root: &str, arguments: &[&str]) -> Vec<String> {
     let output = Command::new("git")
         .args(["-C", root, "ls-files", "-z"])
         .args(arguments)
-        .stderr(Stdio::inherit())
         .output();
     output.map_or_else(
         |_| Vec::new(),

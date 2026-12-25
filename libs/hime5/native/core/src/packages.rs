@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use rustc_hash::{FxHashMap, FxHashSet};
+use tsrs_core::tspath;
 use tsrs_vfs::osvfs;
 
 use crate::jsdoc::OWNER_MARKER;
@@ -106,17 +107,19 @@ fn subpaths_of(exports: &Json) -> Vec<(&str, &Json)> {
     }
 }
 
-fn declarations_candidate(path: &str) -> Option<String> {
-    if DECLARATION_SUFFIXES
+fn declarations_candidate(directory: &str, path: &str) -> Option<String> {
+    let is_declaration = DECLARATION_SUFFIXES
         .iter()
-        .any(|suffix| path.ends_with(suffix))
-    {
-        return Some(path.to_owned());
-    }
-    SCRIPT_SUFFIXES.iter().find_map(|(suffix, declaration)| {
-        path.strip_suffix(suffix)
-            .map(|stem| format!("{stem}{declaration}"))
-    })
+        .any(|suffix| path.ends_with(suffix));
+    let declarations = if is_declaration {
+        Some(path.to_owned())
+    } else {
+        SCRIPT_SUFFIXES.iter().find_map(|(suffix, declaration)| {
+            path.strip_suffix(suffix)
+                .map(|stem| format!("{stem}{declaration}"))
+        })
+    };
+    declarations.map(|path| tspath::normalize_path(&format!("{directory}/{path}")))
 }
 
 fn real_path(path: &str) -> Option<Arc<str>> {
@@ -128,8 +131,8 @@ fn real_path(path: &str) -> Option<Arc<str>> {
 fn first_declarations_among(directory: &str, paths: &[&str]) -> Option<Arc<str>> {
     paths
         .iter()
-        .filter_map(|path| declarations_candidate(path))
-        .find_map(|candidate| real_path(&paths::join(directory, &candidate)))
+        .filter_map(|path| declarations_candidate(directory, path))
+        .find_map(|candidate| real_path(&candidate))
 }
 
 fn import_name_of(package: &str) -> String {
@@ -341,5 +344,19 @@ impl Packages {
         let path = &dependency.declarations;
         self.mentioning
             .get(path, || mentions_marker(Path::new(&**path)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::declarations_candidate;
+
+    #[test]
+    fn keeps_the_drive_letter_that_a_directory_starts_with() {
+        let found = declarations_candidate("C:/repository/node_modules/effect", "dist/index.mjs");
+        assert_eq!(
+            found.as_deref(),
+            Some("C:/repository/node_modules/effect/dist/index.d.mts")
+        );
     }
 }

@@ -61,7 +61,7 @@ fn normalized(path: &str) -> String {
     format!("/{}", kept.join("/"))
 }
 
-pub fn join(directory: &str, path: &str) -> String {
+fn join(directory: &str, path: &str) -> String {
     normalized(&format!("{directory}/{path}"))
 }
 
