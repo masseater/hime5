@@ -205,8 +205,8 @@ catalogs:
       specifier: 0.2.1
       version: 0.2.1
     '@r_masseater/msch':
-      specifier: 0.202.3
-      version: 0.202.3
+      specifier: 0.203.0
+      version: 0.203.0
     '@r_masseater/node-repo':
       specifier: 0.20.1
       version: 0.20.1
@@ -222,9 +222,15 @@ catalogs:
     '@r_masseater/vpa-lintframe':
       specifier: 0.6.2
       version: 0.6.2
+    '@tanstack/oracles':
+      specifier: 0.0.11
+      version: 0.0.11
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
+    fast-check:
+      specifier: 4.11.1
+      version: 4.11.1
     oxlint-tsgolint:
       specifier: 7.1.2000
       version: 7.1.2000
@@ -276,7 +282,7 @@ importers:
         version: 0.80.0
       '@r_masseater/msch':
         specifier: 'catalog:'
-        version: 0.202.3(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.0(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(oxlint-tsgolint@7.1.2000)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))
+        version: 0.203.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.0(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(oxlint-tsgolint@7.1.2000)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -344,12 +350,18 @@ importers:
       '@r_masseater/vpa-lintframe':
         specifier: 'catalog:'
         version: 0.6.2(81cac11bcd6a6614658ca29593f76dcd)
+      '@tanstack/oracles':
+        specifier: 'catalog:'
+        version: 0.0.11(fast-check@4.11.1)(vitest@5.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
       effect:
         specifier: catalog:stack
         version: 4.2.2
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.1
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -1628,8 +1640,8 @@ packages:
       '@r_masseater/y8-rules':
         optional: true
 
-  '@r_masseater/msch@0.202.3':
-    resolution: {integrity: sha512-Hb9JTWtAkHJixxoTvQSBevl16HbTfCMpHEknuQVBc2HiuMk8sMY7UaDJkJn/oyJj6seLmyboWXb8hnR0DzY+Tw==}
+  '@r_masseater/msch@0.203.0':
+    resolution: {integrity: sha512-4GeR6NQny3QuIWP6bblghwh2oT/NedeMrugMO0Ueeu0REktMSFyPLm09i24Pt/nQJg/ErLEdWdRhJvEFwSUW3A==}
     engines: {node: '>=26.13.1'}
     hasBin: true
     peerDependencies:
@@ -2178,6 +2190,14 @@ packages:
     engines: {node: '>=20.12.0'}
     hasBin: true
 
+  '@tanstack/oracles@0.0.11':
+    resolution: {integrity: sha512-PGzjqCL+DLWbczxdS1bHztUe3sG1tJcDWByCrQCqIJXbz+Effp+UgFpc8XwgFaf0oBSVGgmwoTz93VMbhsf2iw==}
+    engines: {node: '>=20'}
+    hasBin: true
+    peerDependencies:
+      fast-check: ^4.0.0
+      vitest: ^4.1.0 || ^5.0.0
+
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
     engines: {node: '>=18'}
@@ -2205,9 +2225,6 @@ packages:
 
   '@textlint/ast-node-types@15.8.0':
     resolution: {integrity: sha512-5CiH9COYmovWmExQgs7763DzX6Gy9zjkjJ7JxCC95wyTcjwQn/8poNF6fv3qzRlmx8CRRde8DHr9FcgAAiPzgw==}
-
-  '@textlint/ast-node-types@16.1.4':
-    resolution: {integrity: sha512-9yH09GTDRxyzjzMsOLVImAZWvM0l5QKuF3t4jMhhz8UJ5DQiRBKE1I3YSlbK8l2FduPMBkyZ+SMrl2IZNO+nMQ==}
 
   '@textlint/ast-node-types@16.2.1':
     resolution: {integrity: sha512-8614Vx6XrCitrPkEAZ3BeFze2+Ffn5sc5YO7FFtm/fvwgM3MQsqUotHmKWcRIU72779kguQi8+lMHfIiMURO0Q==}
@@ -2258,9 +2275,6 @@ packages:
 
   '@textlint/markdown-to-ast@16.2.1':
     resolution: {integrity: sha512-pwuZzGeu51YntlGG58rzc/7LS14mFq6x8ePKWlgPVrOtzW0deE7Lcdlw1xeE6qBQTIv/5cJyp+SV1bUiGQtAXw==}
-
-  '@textlint/module-interop@16.1.4':
-    resolution: {integrity: sha512-JpTY21/6CndK+Tr9Ua0ea7tbHU4w6Maox7raLg6sZ95mxox+qW11VuGldRqZRBK5UNUp+/rpww6v3bVfTGuiug==}
 
   '@textlint/module-interop@16.2.1':
     resolution: {integrity: sha512-37Ckl7Fr3vCUFqZrNL44dPCfmcJX9uFPKvJ2k9xHjw4NszjZ5gcAjU1GiOL8eDsopBx50NnPzno2UjmQPQpFjg==}
@@ -3340,6 +3354,10 @@ packages:
     resolution: {integrity: sha512-po48Xrru/meG1jZFNlvGBYrB4pSbcgSo07cLX1UgyGWW3OM3UoyVVgjRBBiCHMKnc+eKCSmhUYkGJC6JHOcn8Q==}
     engines: {node: '>=22'}
     hasBin: true
+
+  fast-check@4.11.1:
+    resolution: {integrity: sha512-Kj5b8mS4aSm19XLX0jMewF+uixh57G8Uw2kE5vhjXETUuJzAQ6r3j3c3intUplKjbw4q8nq9UkBHeSHw4gw5tA==}
+    engines: {node: '>=12.17.0'}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -4458,6 +4476,9 @@ packages:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
 
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
+
   qified@0.13.4:
     resolution: {integrity: sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA==}
     engines: {node: '>=22'}
@@ -5409,7 +5430,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.19
+      minimatch: 11.0.22
     transitivePeerDependencies:
       - supports-color
 
@@ -6285,7 +6306,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@r_masseater/msch@0.202.3(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.0(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(oxlint-tsgolint@7.1.2000)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))':
+  '@r_masseater/msch@0.203.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.0(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(oxlint-tsgolint@7.1.2000)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(oxlint-tsgolint@7.1.2000)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))':
     dependencies:
       '@commitlint/config-conventional': 21.3.0
       '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
@@ -6838,6 +6859,11 @@ snapshots:
 
   '@tanstack/intent@0.5.7': {}
 
+  '@tanstack/oracles@0.0.11(fast-check@4.11.1)(vitest@5.1.2)':
+    dependencies:
+      fast-check: 4.11.1
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))
+
   '@testing-library/dom@10.4.2':
     dependencies:
       '@babel/code-frame': 7.29.20
@@ -6871,8 +6897,6 @@ snapshots:
   '@textlint/ast-node-types@13.4.1': {}
 
   '@textlint/ast-node-types@15.8.0': {}
-
-  '@textlint/ast-node-types@16.1.4': {}
 
   '@textlint/ast-node-types@16.2.1': {}
 
@@ -6983,8 +7007,6 @@ snapshots:
   '@textlint/markdown-to-ast@16.2.1':
     dependencies:
       '@textlint/ast-node-types': 16.2.1
-
-  '@textlint/module-interop@16.1.4': {}
 
   '@textlint/module-interop@16.2.1': {}
 
@@ -7864,7 +7886,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.19
+      minimatch: 11.0.22
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -7938,6 +7960,10 @@ snapshots:
       '@fallow-cli/linux-x64-musl': 3.59.1
       '@fallow-cli/win32-arm64-msvc': 3.59.1
       '@fallow-cli/win32-x64-msvc': 3.59.1
+
+  fast-check@4.11.1:
+    dependencies:
+      pure-rand: 8.4.2
 
   fast-deep-equal@3.1.3: {}
 
@@ -9265,6 +9291,8 @@ snapshots:
 
   punycode@2.3.1: {}
 
+  pure-rand@8.4.2: {}
+
   qified@0.13.4:
     dependencies:
       hookified: 3.3.0
@@ -9722,7 +9750,7 @@ snapshots:
     dependencies:
       '@textlint-rule/textlint-rule-no-invalid-control-character': 3.0.0
       '@textlint-rule/textlint-rule-no-unmatched-pair': 2.0.4
-      '@textlint/module-interop': 16.1.4
+      '@textlint/module-interop': 16.2.1
       textlint-rule-ja-no-abusage: 3.0.1
       textlint-rule-ja-no-mixed-period: 3.0.2
       textlint-rule-ja-no-redundant-expression: 4.0.2
@@ -9781,7 +9809,7 @@ snapshots:
 
   textlint-util-to-string@3.3.6:
     dependencies:
-      '@textlint/ast-node-types': 16.1.4
+      '@textlint/ast-node-types': 16.2.1
       rehype-parse: 6.0.2
       structured-source: 4.0.0
       unified: 8.4.2

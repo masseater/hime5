@@ -1,5 +1,8 @@
 use hime5_core::{Context, Finding, Read, Rule, plugin};
 
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const MINIMUM_VALUES: usize = 3;
 
 pub struct SmallOwner;

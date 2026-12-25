@@ -298,7 +298,5 @@ const checkedCase = (
   });
 
 layer(fixtureLayer, { excludeTestServices: true })("incremental facts", (it) => {
-  for (const each of CASES) {
-    it.effect(each.name, () => checkedCase(each), { timeout: 120_000 });
-  }
+  it.effect.each(CASES)("$name", checkedCase, { timeout: 120_000 });
 });
