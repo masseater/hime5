@@ -8,21 +8,27 @@ import type { Problem } from "#/repo-kit/index.ts";
 import type { FileFacts } from "./free-literals.ts";
 import type { Settled, SiteOutcome } from "./overlaps.ts";
 import type { Owner, OwnerScan } from "./owners.ts";
+import { NO_TAG_CHANGES } from "./tag-changes.ts";
+import type { TagChanges } from "./tag-changes.ts";
 
 /** @hime5 hime5.facts.project-facts */
 export interface ProjectFacts {
+  readonly files: readonly string[];
   readonly ownerScan: OwnerScan;
   readonly problems: readonly Problem[];
   readonly sites: readonly SiteOutcome[];
   readonly literals: readonly FileFacts[];
+  readonly tagChanges: TagChanges;
 }
 
 /** @hime5 hime5.facts.no-facts */
 export const NO_FACTS: ProjectFacts = {
+  files: [],
   ownerScan: { concepts: [], owners: [], distinctCandidates: [], valueHolders: [], problems: [] },
   problems: [],
   sites: [],
   literals: [],
+  tagChanges: NO_TAG_CHANGES,
 };
 
 /** @hime5 hime5.facts.key-separator */
@@ -113,8 +119,33 @@ const SiteOutcomeSchema = Schema.Struct({
   fallback: SettledSchema,
 });
 
+/** @hime5 hime5.facts.tag-place-fields */
+const tagPlaceFields = {
+  file: Schema.String,
+  line: Schema.Int,
+  column: Schema.Int,
+  fix: Schema.OptionFromNullOr(
+    Schema.Struct({ range: Schema.Tuple([Schema.Int, Schema.Int]), text: Schema.String }),
+  ),
+};
+
+/** @hime5 hime5.facts.tag-changes-schema */
+const TagChangesSchema = Schema.Struct({
+  missing: Schema.Array(
+    Schema.Struct({
+      ...tagPlaceFields,
+      name: Schema.String,
+      conceptId: Schema.String,
+      digest: Schema.String,
+      blocker: MaybeString,
+    }),
+  ),
+  derived: Schema.Array(Schema.Struct(tagPlaceFields)),
+});
+
 /** @hime5 hime5.facts.project-facts-schema */
 const ProjectFactsSchema = Schema.Struct({
+  files: Strings,
   ownerScan: Schema.Struct({
     concepts: Schema.Array(ConceptSchema),
     owners: Schema.Array(OwnerSchema),
@@ -125,6 +156,7 @@ const ProjectFactsSchema = Schema.Struct({
   problems: problemsCodec().to,
   sites: Schema.Array(SiteOutcomeSchema),
   literals: Schema.Array(Schema.Struct({ file: Schema.String, values: Strings, imports: Strings })),
+  tagChanges: TagChangesSchema,
 });
 
 /** @hime5 hime5.facts.move */
@@ -200,6 +232,7 @@ const movedSite =
 const movedFacts =
   (move: Move) =>
   (facts: ProjectFacts): ProjectFacts => ({
+    files: pipe(facts.files, Arr.map(move)),
     ownerScan: {
       concepts: pipe(facts.ownerScan.concepts, Arr.map(movedPlaced(move))),
       owners: pipe(facts.ownerScan.owners, Arr.map(movedOwner(move))),
@@ -217,18 +250,32 @@ const movedFacts =
         imports: pipe(found.imports, Arr.map(move)),
       })),
     ),
+    tagChanges: {
+      missing: pipe(facts.tagChanges.missing, Arr.map(movedFile(move))),
+      derived: pipe(facts.tagChanges.derived, Arr.map(movedFile(move))),
+    },
+  });
+
+export const locatedFacts = (
+  root: string,
+): Effect.Effect<
+  Schema.Codec<ProjectFacts, typeof ProjectFactsSchema.Encoded>,
+  never,
+  RepositoryFiles
+> =>
+  Effect.gen(function* buildCodec() {
+    const files = yield* RepositoryFiles;
+    const absolute = movedFacts((file) => files.resolve(root, file));
+    const relative = movedFacts((file) => files.relative(root, file));
+    return ProjectFactsSchema.pipe(
+      Schema.decode<typeof ProjectFactsSchema>({
+        decode: SchemaGetter.transform(absolute),
+        encode: SchemaGetter.transform(relative),
+      }),
+    );
   });
 
 export const projectFactsJson = (
   root: string,
 ): Effect.Effect<Schema.Codec<ProjectFacts, string>, never, RepositoryFiles> =>
-  Effect.gen(function* buildCodec() {
-    const files = yield* RepositoryFiles;
-    const absolute = movedFacts((file) => files.resolve(root, file));
-    const relative = movedFacts((file) => files.relative(root, file));
-    const located = Schema.decode<typeof ProjectFactsSchema>({
-      decode: SchemaGetter.transform(absolute),
-      encode: SchemaGetter.transform(relative),
-    });
-    return Schema.fromJsonString(ProjectFactsSchema.pipe(located));
-  });
+  locatedFacts(root).pipe(Effect.map(Schema.fromJsonString));

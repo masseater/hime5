@@ -8,7 +8,7 @@ export {
   withRecordedProject,
 } from "@r_masseater/repo-kit/results";
 
-export type UnitInputs = Parameters<typeof ownInputs>[0];
+type UnitInputs = Parameters<typeof ownInputs>[0];
 
 export interface Recorded<Recording> {
   readonly value: Recording;

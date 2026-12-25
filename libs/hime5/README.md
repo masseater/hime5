@@ -47,7 +47,7 @@ vp exec hime5 --fix
 
 `--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with the id that `hime5 tag` would write, and removes the tag of a declaration that is derived from an owner.
 
-Without a rule turned on, the run fails with `0 enabled rules`. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads the projects in as many worker processes as there are idle cores and memory for them.
+The run fails without a rule turned on, and when no `tsconfig.json` includes any of the `.ts`, `.tsx`, `.mts` and `.cts` files to check. A `tsconfig.json` that only has `references` includes none. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads the projects in as many worker processes as there are idle cores and memory for them.
 
 ## Commands
 
@@ -59,7 +59,7 @@ vp exec hime5 concepts --json
 vp exec hime5 compare a.json b.json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
 
 ## Write a rule
 

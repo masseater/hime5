@@ -30,7 +30,7 @@ export {
   withIndexedProject,
   withProject,
 } from "./project.ts";
-export type { Computed, Recorded, UnitInputs } from "./results.ts";
+export type { Computed, Recorded } from "./results.ts";
 export { cachedResults, decodeInputs, encodeInputs, withRecordedProject } from "./results.ts";
 export type { Value } from "./values.ts";
 export {

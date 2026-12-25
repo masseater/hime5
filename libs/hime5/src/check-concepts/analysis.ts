@@ -18,6 +18,8 @@ export interface ProjectChecks {
   readonly sourceChecks: readonly SourceCheck[];
 }
 
+type JudgedFacts = Omit<ProjectFacts, "tagChanges">;
+
 const productionFilesOf = (project: Project): Project["sourceFiles"] =>
   pipe(
     project.sourceFiles,
@@ -26,11 +28,15 @@ const productionFilesOf = (project: Project): Project["sourceFiles"] =>
 
 export const projectFactsOf =
   ({ ownerScan, sourceChecks }: ProjectChecks) =>
-  (project: IndexedProject): ProjectFacts => {
+  (project: IndexedProject): JudgedFacts => {
     const lookup = ownerLookupOf(project, ownerScan.owners);
     const sites = projectSitesOf(lookup)(project);
     const excluded = [...ownerDeclarationsIn(ownerScan.owners)(project), ...sites.nodes];
     return {
+      files: pipe(
+        project.sourceFiles,
+        Arr.map(({ fileName }) => fileName),
+      ),
       ownerScan,
       problems: [
         ...pipe(

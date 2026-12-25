@@ -2,6 +2,7 @@ import { defineLinter } from "@r_masseater/vpa-lintframe";
 
 import { lint } from "#/lint.ts";
 import { OwnSchema } from "#/own-settings.ts";
+import { inspectedGlobs } from "#/source-files.ts";
 import type { Rule } from "#/types.ts";
 
 type Hime5Settings = ReturnType<
@@ -13,7 +14,7 @@ type Hime5Settings = ReturnType<
  * @stability experimental
  */
 export const linter: ReturnType<typeof defineLinter<Rule, typeof OwnSchema.fields>> = defineLinter({
-  files: ["**/tsconfig.json", "**/*.ts", "**/*.tsx"],
+  files: inspectedGlobs(),
   scope: "repository",
   settings: OwnSchema,
   lint,

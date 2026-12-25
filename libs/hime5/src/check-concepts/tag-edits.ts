@@ -2,17 +2,20 @@ import { lineStartAt } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Order, String as Str, pipe } from "effect";
 
 import type { Node, SourceFile } from "#/compiler.ts";
+import type { Problem } from "#/repo-kit/index.ts";
 import { conceptTag } from "#/tool-name.ts";
 
 import { annotationsOf, jsDocHostOf } from "./concept-tags.ts";
 import type { ConceptTargetNode } from "./concept-tags.ts";
 
 /** @hime5 hime5.check-concepts.tag-edits.text-edit */
-export interface TextEdit {
+interface TextEdit {
   readonly start: number;
   readonly end: number;
   readonly replacement: string;
 }
+
+export type TagFix = NonNullable<Problem["fix"]>;
 
 /** @hime5 hime5.check-concepts.tag-edits.block-open */
 const BLOCK_OPEN = "/**";
@@ -22,6 +25,9 @@ const BLOCK_CLOSE = "*/";
 
 /** @hime5 hime5.check-concepts.tag-edits.line-break */
 const LINE_BREAK = "\n";
+
+/** @hime5 hime5.check-concepts.tag-edits.windows-line-break */
+const WINDOWS_LINE_BREAK = "\r\n";
 
 /** @hime5 hime5.check-concepts.tag-edits.line-prefix */
 const LINE_PREFIX = " * ";
@@ -182,15 +188,26 @@ export const tagRemovalOf = (declaration: ConceptTargetNode): Option.Option<Text
   );
 };
 
-const latestFirst = Order.flip(Order.mapInput(Order.Number, (edit: TextEdit) => edit.start));
+const withLineBreaksOf =
+  (text: string) =>
+  (written: string): string => {
+    if (Str.includes(WINDOWS_LINE_BREAK)(text)) {
+      return Str.replaceAll(LINE_BREAK, WINDOWS_LINE_BREAK)(written);
+    }
+    return written;
+  };
 
-const applyEdit = (text: string, edit: TextEdit): string =>
-  `${Str.slice(TEXT_START, edit.start)(text)}${edit.replacement}${Str.slice(edit.end)(text)}`;
+export const fixOf =
+  (text: string) =>
+  ({ start, end, replacement }: TextEdit): TagFix => ({
+    range: [start, end],
+    text: withLineBreaksOf(text)(replacement),
+  });
 
-export const applyEdits = (text: string, edits: readonly TextEdit[]): string => {
-  let current = text;
-  for (const edit of Arr.sort(edits, latestFirst)) {
-    current = applyEdit(current, edit);
-  }
-  return current;
-};
+const latestFirst = Order.flip(Order.mapInput(Order.Number, ({ range: [start] }: TagFix) => start));
+
+const applyFix = (text: string, { range: [start, end], text: written }: TagFix): string =>
+  `${Str.slice(TEXT_START, start)(text)}${written}${Str.slice(end)(text)}`;
+
+export const applyFixes = (text: string, fixes: readonly TagFix[]): string =>
+  Arr.reduce(Arr.sort(fixes, latestFirst), text, applyFix);
