@@ -12,10 +12,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 hime5-core = { path = "../crate" }
+mimalloc = { version = "=3.7.3", features = ["local_dynamic_tls"] }
 serde_json = "=1.0.157"
 
-[lints.rust]
-unsafe_code = "deny"
-
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
+[lints]
+workspace = true

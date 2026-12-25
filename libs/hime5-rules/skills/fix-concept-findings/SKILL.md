@@ -170,4 +170,4 @@ If a finding persists after a fix, read its message again: it names the owner (`
 
 - [README](../../README.md)
 - [the rules](../../src/rules.ts)
-- [the task check](../../src/skill-tasks/fix-concept-findings.test.ts)
+- [the task check](../../src/skill-tasks/fix-concept-findings.boundary.test.ts)
