@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/hime5-rules",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "The official rules of the hime5 concept linter: concept tags, owners of finite value sets and object shapes, and the literals and copies that must derive from an owner, with recommended() that turns them all on.",
   "keywords": [
     "jsdoc",
