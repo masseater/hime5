@@ -20,7 +20,7 @@ Install the linter, its rules and the peer dependencies that the `hime5` command
 vp add -D @r_masseater/hime5 @r_masseater/hime5-rules @r_masseater/vpa @r_masseater/vpa-lintframe "effect@^4.1.0" "@effect/platform-node-shared@^4.1.0" "tsrs@>=7.1.0-beta.tsrs7" string-width
 ```
 
-Turn the rules on in `vite.config.ts` and give the repository a task for the check. Without a rule the run fails with `0 enabled rules`.
+Turn the rules on in `vite.config.ts` and give the repository a task for the check. Without a rule the run fails.
 
 ```ts
 import { hime5 } from "@r_masseater/hime5";
@@ -35,7 +35,7 @@ export default defineConfig({
 
 It runs on Node.js 26.13.1 or later.
 
-Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored) and only those that a `tsconfig.json` includes. Outside a Git repository it finds no file and fails because no file is left to check.
+Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored) and only those that a `tsconfig.json` includes. Outside a Git repository it finds no file and fails because no file is left to check. It also fails when no `tsconfig.json` includes any of the TypeScript files, which is the case for a `tsconfig.json` that only has `references`: give each project a `tsconfig.json` with an `include` of its own.
 
 ## Core Patterns
 
@@ -49,7 +49,7 @@ Run every command from the repository root, inside its Git repository. hime5 rea
 vp exec hime5 tag
 ```
 
-It inserts `/** @hime5 <id> */` above each declaration that the `concept-tag` check would report, with the id `<package-short-name>.<module-kebab>.<symbol-kebab>`; for `ORDER_STATUS` in `src/order-status.ts` of `@acme/shop` that is `shop.order-status.order-status`. It always exits 0 and prints:
+It inserts `/** @hime5 <id> */` above each declaration that the `concept-tag` check would report, with the id `<package-short-name>.<module-kebab>.<symbol-kebab>`; for `ORDER_STATUS` in `src/order-status.ts` of `@acme/shop` that is `shop.order-status.order-status`. It exits 0 unless a file cannot be written, and prints:
 
 ```text
 Tagged 3 declaration(s) in 2 file(s).
@@ -66,6 +66,7 @@ It never renames an id, numbers ids, merges duplicates or rewrites code to use a
 - `its JSDoc tags are split across multiple blocks`: merge the blocks into one, with `@hime5 <id>` on a line of its own.
 - `the concept id is already defined`: the id exists in the repository, in a dependency's `.d.ts`, or earlier in the same run. If the declaration means the same as the existing one, derive it from that one; otherwise choose another id.
 - `its name gives no concept id`: write an id that names what the value means.
+- `the file on disk is no longer the text that was read`: the file was saved while the command ran, and is left as it was saved. Run `vp exec hime5 tag` again.
 
 ### Fix what the check reports now
 
@@ -96,7 +97,7 @@ It always exits 0. Merge the entries under `Similar shapes` and `Equal value set
 
 ### Gate CI on the check only
 
-Run `vp run hime5` in CI and in the pre-push hook: it exits 1 on any finding. Never run `hime5 report` or `hime5 tag` there: both always exit 0, and `hime5 tag` rewrites files.
+Run `vp run hime5` in CI and in the pre-push hook: it exits 1 on any finding. Never run `hime5 report` or `hime5 tag` there: neither fails on a finding, and `hime5 tag` rewrites files.
 
 ## Common Mistakes
 

@@ -11,28 +11,38 @@ import type { ProjectFacts } from "./facts.ts";
 import { ownerScannerOf } from "./owner-scan.ts";
 import { prefetchProject } from "./prefetch.ts";
 import { repositoryProblemsAt } from "./repository-problems.ts";
+import { tagChangesOf } from "./tag-changes.ts";
 
-const collectedFacts =
-  (scanOwners: ReturnType<typeof ownerScannerOf>, sourceChecks: readonly SourceCheck[]) =>
-  (
-    configPath: string,
-    project: IndexedProject,
-  ): Effect.Effect<ProjectFacts, never, RepositoryFiles> =>
+const collectedFacts = (
+  workspace: Workspace,
+  sourceChecks: readonly SourceCheck[],
+): ((
+  configPath: string,
+  project: IndexedProject,
+) => Effect.Effect<ProjectFacts, never, RepositoryFiles>) => {
+  const scanOwners = ownerScannerOf(workspace);
+  return (configPath, project) =>
     Effect.gen(function* collectFacts() {
       yield* Effect.sync(() => {
         prefetchProject(project);
       }).pipe(Effect.withSpan("prefetchProject"));
       const ownerScan = yield* scanOwners(configPath, project);
-      return yield* Effect.sync(() => projectFactsOf({ ownerScan, sourceChecks })(project)).pipe(
-        Effect.withSpan("analyzeProject"),
+      const judged = yield* Effect.sync(() =>
+        projectFactsOf({ ownerScan, sourceChecks })(project),
+      ).pipe(Effect.withSpan("analyzeProject"));
+      const tagChanges = yield* tagChangesOf(
+        { root: workspace.root, configPath, project },
+        judged.problems,
       );
+      return { ...judged, tagChanges };
     });
+};
 
 export const projectFactsAt = (
   workspace: Workspace,
   sourceChecks: readonly SourceCheck[],
 ): ((configPath: string) => Effect.Effect<ProjectFacts, never, RepositoryFiles>) => {
-  const collect = collectedFacts(ownerScannerOf(workspace), sourceChecks);
+  const collect = collectedFacts(workspace, sourceChecks);
   return (configPath) =>
     withIndexedProject(workspace)(configPath)((project) => collect(configPath, project)).pipe(
       Effect.map(Option.getOrElse(() => NO_FACTS)),
@@ -44,7 +54,7 @@ export const recordedFactsAt = (
   workspace: Workspace,
   sourceChecks: readonly SourceCheck[],
 ): ((configPath: string) => Effect.Effect<Recorded<ProjectFacts>, never, RepositoryFiles>) => {
-  const collect = collectedFacts(ownerScannerOf(workspace), sourceChecks);
+  const collect = collectedFacts(workspace, sourceChecks);
   return (configPath) =>
     withRecordedProject(workspace)(configPath)((project) => collect(configPath, project)).pipe(
       Effect.map(({ value, inputs }) => ({

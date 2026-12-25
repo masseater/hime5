@@ -1,3 +1,4 @@
+import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { Effect, Fiber } from "effect";
 
 import { cachedResults, implementationFingerprint, listConfigFiles } from "#/repo-kit/index.ts";
@@ -5,9 +6,9 @@ import { toolName } from "#/tool-name.ts";
 
 import { projectFactsJson } from "./facts.ts";
 import type { ProjectFacts } from "./facts.ts";
-import { currentCommand, idleCores, runWorkers, workersFor } from "./parallel.ts";
-import type { SelfCommand } from "./parallel.ts";
-import { readOutputs, recordProjectFacts } from "./record.ts";
+import { idleCores, workersFor } from "./parallel.ts";
+import { computedInProcess } from "./record.ts";
+import { computedInWorkers } from "./workers.ts";
 
 /** @hime5 hime5.incremental.one */
 const ONE = 1;
@@ -15,7 +16,6 @@ const ONE = 1;
 /** @hime5 hime5.incremental.facts-run */
 interface FactsRun {
   readonly root: string;
-  readonly self: SelfCommand;
   readonly idle: Effect.Effect<number>;
 }
 
@@ -29,35 +29,26 @@ const workersForMissing = (
   return idle.pipe(Effect.map((cores) => workersFor(missing.length, cores)));
 };
 
-/** @internal */
-export const computedInProcess = Effect.fn(function* computedInProcess(
-  root: string,
-  missing: readonly string[],
-) {
-  yield* recordProjectFacts({ root, configs: missing, sourceChecks: [] });
-  return yield* readOutputs(root, missing);
-});
-
 const computedFacts = Effect.fn(function* computedFacts(
-  { root, self, idle }: FactsRun,
+  { root, idle }: FactsRun,
   missing: readonly string[],
 ) {
   const workers = yield* workersForMissing(missing, idle);
   if (workers === ONE) {
     return yield* computedInProcess(root, missing);
   }
-  yield* runWorkers({ root, configs: missing, self, workers });
-  return yield* readOutputs(root, missing);
+  return yield* computedInWorkers({ root, configs: missing, workers });
 });
 
 /** @internal */
 export const factsStoreOf = Effect.fn(function* factsStoreOf(root: string) {
+  const files = yield* RepositoryFiles;
   const codec = yield* projectFactsJson(root);
   const implementation = yield* implementationFingerprint(import.meta.filename);
   const store: Parameters<typeof cachedResults<ProjectFacts>>[0] = {
     root,
     tool: toolName(),
-    salt: [implementation],
+    salt: [implementation, files.basename(root)],
     codec,
   };
   return store;
@@ -68,6 +59,6 @@ export const projectFactsInParallel = Effect.fn(function* projectFactsInParallel
   const sampling = yield* Effect.forkChild(idleCores());
   const configs = yield* listConfigFiles(root);
   const store = yield* factsStoreOf(root);
-  const run = { root, self: currentCommand(), idle: Fiber.join(sampling) };
+  const run = { root, idle: Fiber.join(sampling) };
   return yield* cachedResults(store)(configs, (missing) => computedFacts(run, missing));
 });

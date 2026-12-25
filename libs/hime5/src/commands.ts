@@ -34,19 +34,27 @@ const MINIMUM_COMPARE_FILES = 2;
 /** @hime5 hime5.cli.minimum-projects */
 const MINIMUM_PROJECTS = 1;
 
-const runProjectFacts = Effect.fn(function* runProjectFacts(
-  directory: string,
-  configs: readonly string[],
-) {
+/** @hime5 hime5.cli.facts-request */
+interface FactsRequest {
+  readonly directory: string;
+  readonly output: string;
+  readonly tsconfigs: readonly string[];
+}
+
+const runProjectFacts = Effect.fn(function* runProjectFacts({
+  directory,
+  output,
+  tsconfigs,
+}: FactsRequest) {
   const path = yield* Path.Path;
   const root = path.resolve(directory);
   yield* recordProjectFacts({
     root,
+    output: path.resolve(output),
     configs: pipe(
-      configs,
+      tsconfigs,
       Arr.map((config) => path.resolve(root, config)),
     ),
-    sourceChecks: [],
   });
 });
 
@@ -112,6 +120,11 @@ const projectRoot = Argument.String("directory").pipe(
   Argument.withDescription("Repository the project belongs to"),
 );
 
+/** @hime5 hime5.cli.output-argument */
+const output = Argument.String("output").pipe(
+  Argument.withDescription("The JSON file to write the facts to"),
+);
+
 /** @hime5 hime5.cli.tsconfig-argument */
 const tsconfigs = Argument.String("tsconfig").pipe(
   Argument.atLeast(MINIMUM_PROJECTS),
@@ -161,11 +174,13 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
 );
 
 /** @hime5 hime5.cli.project-facts */
-const projectFacts = Command.make(FACTS_COMMAND, { directory: projectRoot, tsconfigs }, (input) =>
-  withRepositoryFiles(runProjectFacts(input.directory, input.tsconfigs)),
+const projectFacts = Command.make(
+  FACTS_COMMAND,
+  { directory: projectRoot, output, tsconfigs },
+  (input) => withRepositoryFiles(runProjectFacts(input)),
 ).pipe(
   Command.withDescription(
-    "Write the concept facts of some TypeScript projects under node_modules/.cache/hime5, which is how hime5 runs the projects of a repository in parallel.",
+    "Write the concept facts of some TypeScript projects to a file, which is how hime5 runs the projects of a repository in parallel.",
   ),
 );
 

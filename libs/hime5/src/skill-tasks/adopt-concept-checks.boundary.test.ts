@@ -1,13 +1,14 @@
 import { pathToFileURL } from "node:url";
 
 import { layer } from "@effect/vitest";
+import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
   FixtureFiles,
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Predicate, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
 import { checkRepository, tagMissing } from "#/check-concepts/index.ts";
@@ -200,10 +201,13 @@ const taggingThenDerivingPasses = Effect.gen(function* taggingThenDerivingPasses
   expect(passed).toBe(true);
 });
 
-layer(fixtureLayer)("skill task: adopt-concept-checks", (it) => {
-  it.effect("the untagged files fail the check", () => untaggedFilesFail);
+layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: true })(
+  "skill task: adopt-concept-checks",
+  (it) => {
+    it.effect("the untagged files fail the check", () => untaggedFilesFail);
 
-  it.effect("stopping after --tag-missing fails", () => tagMissingOnlyFails);
+    it.effect("stopping after --tag-missing fails", () => tagMissingOnlyFails);
 
-  it.effect("tagging, then deriving from the owners, passes", () => taggingThenDerivingPasses);
-});
+    it.effect("tagging, then deriving from the owners, passes", () => taggingThenDerivingPasses);
+  },
+);

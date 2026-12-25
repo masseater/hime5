@@ -2,16 +2,10 @@ import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { isNativeRule } from "@r_masseater/vpa-lintframe";
 import type { defineLinter } from "@r_masseater/vpa-lintframe";
 import { checkNative, encodeInput } from "@r_masseater/vpa-lintframe/addon";
-import { Array as Arr, Effect, Order, Path, pipe } from "effect";
+import { Array as Arr, Effect, Order, Path, Struct, pipe } from "effect";
 
-import {
-  combineOwnerScans,
-  projectFactsInParallel,
-  repositoryProblemsAt,
-  withTagFixes,
-} from "#/check-concepts/index.ts";
-import { conceptListOf } from "#/concept-list.ts";
 import type { OwnSchema } from "#/own-settings.ts";
+import { readRepository, refuseUnread } from "#/reading.ts";
 import type { Problem } from "#/repo-kit/index.ts";
 import { withRepositoryFiles } from "#/repository-files.ts";
 import type { Concepts, Rule } from "#/types.ts";
@@ -56,29 +50,6 @@ const findingOf =
     fix: problem.fix,
   });
 
-const conceptsOf = Effect.fn(function* conceptsOf(
-  root: string,
-  relative: (file: string) => string,
-) {
-  const facts = yield* projectFactsInParallel(root);
-  const found = yield* repositoryProblemsAt(root, facts);
-  const scan = combineOwnerScans(
-    pipe(
-      facts,
-      Arr.map((project) => project.ownerScan),
-    ),
-  );
-  const fixable = yield* withTagFixes(root, scan.concepts, found);
-  return {
-    root,
-    ...conceptListOf(scan, relative),
-    problems: pipe(
-      fixable,
-      Arr.map((problem) => ({ ...problem, file: relative(problem.file) })),
-    ),
-  } satisfies Concepts;
-});
-
 const runRules =
   (concepts: Concepts) =>
   (input: Uint8Array, rules: readonly Active[]): Effect.Effect<readonly Finding[], ToolError> =>
@@ -94,16 +65,14 @@ const runRules =
       { concurrency: 1 },
     ).pipe(Effect.map(Arr.flatten));
 
-const inGroups = (
-  groups: readonly LintGroup[],
+const targetsOf = (groups: readonly LintGroup[]): readonly string[] =>
+  pipe(groups, Arr.flatMap(Struct.get("files")));
+
+const inTargets = (
+  targets: readonly string[],
   findings: readonly Finding[],
 ): readonly Finding[] => {
-  const files = new Set(
-    pipe(
-      groups,
-      Arr.flatMap(({ files: grouped }) => grouped),
-    ),
-  );
+  const files = new Set(targets);
   return pipe(
     findings,
     Arr.filter((finding) => files.has(finding.file)),
@@ -118,16 +87,18 @@ export const lint = ({
 }: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.gen(function* lintConcepts() {
     const path = yield* Path.Path;
-    const concepts = yield* conceptsOf(root, (file) => path.relative(root, file));
+    const targets = targetsOf(groups);
+    const reading = yield* readRepository(root, (file) => path.relative(root, file)).pipe(
+      withRepositoryFiles,
+    );
+    yield* refuseUnread(reading, targets);
+    const { concepts } = reading;
     const input = yield* encodeInput({
       root,
       files: [],
       read: { concepts: concepts.concepts, owners: concepts.owners },
     });
-    const rules = pipe(
-      groups,
-      Arr.flatMap((group) => group.rules),
-    );
+    const rules = pipe(groups, Arr.flatMap(Struct.get("rules")));
     const found = yield* runRules(concepts)(input, rules);
-    return inGroups(groups, found);
-  }).pipe(withRepositoryFiles);
+    return inTargets(targets, found);
+  });

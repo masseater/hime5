@@ -1,17 +1,27 @@
 import { layer } from "@effect/vitest";
+import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
   FixtureFiles,
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Option, Record as Rec, Schema, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 import { expect } from "vite-plus/test";
 
-import { checkRepository } from "./check.ts";
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";
-import { formatTagMissing } from "./tag-missing-format.ts";
-import { tagMissing } from "./tag-missing.ts";
+import { checkRepository, formatTagMissing, projectFactsInParallel, tagMissing } from "./index.ts";
+import { writeMissingTags } from "./tag-missing.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -275,24 +285,88 @@ const guidesToCheckAndReport = Effect.gen(function* guidesToCheckAndReport() {
   );
 });
 
-layer(fixtureLayer)("tag-missing", (it) => {
-  it.effect(
-    "tags every declaration the concept-tag check reports and leaves excluded ones untouched",
-    () => tagsTargetsAndLeavesExclusions,
-  );
+const decodedWhole = (bytes: Uint8Array): string =>
+  new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 
-  it.effect(
-    "adds the tag inside an existing single-line or multi-line JSDoc block",
-    () => addsToExistingBlocks,
-  );
+/** @hime5 hime5.test.tag-missing.keeps-line-breaks-and-mark */
+const keepsLineBreaksAndMark = Effect.gen(function* keepsLineBreaksAndMark() {
+  const fs = yield* FileSystem.FileSystem;
+  const files = yield* RepositoryFiles;
+  const root = yield* fixtureRepository({
+    "src/windows.ts": "\uFEFFexport const LIMIT = 3;\r\nexport const WIDTH = 4;\r\n",
+  });
+  yield* tagMissing(root);
+  const written = yield* fs.readFile(files.join(root, "src/windows.ts"));
 
-  it.effect(
-    "skips ids defined in the repository, in an upstream .d.ts or earlier in the run, and shared statements",
-    () => skipsClashingIds,
-  );
-
-  it.effect(
-    "ends its output with the vp run hime5 and hime5 report steps",
-    () => guidesToCheckAndReport,
+  expect(decodedWhole(written)).toBe(
+    "\uFEFF/** @hime5 fixture-pkg.windows.limit */\r\nexport const LIMIT = 3;\r\n/** @hime5 fixture-pkg.windows.width */\r\nexport const WIDTH = 4;\r\n",
   );
 });
+
+/** @hime5 hime5.test.tag-missing.leaves-a-file-saved-meanwhile */
+const leavesAFileSavedMeanwhile = Effect.gen(function* leavesAFileSavedMeanwhile() {
+  const fixtures = yield* FixtureFiles;
+  const files = yield* RepositoryFiles;
+  const saved = linesOf(["export const LIMIT = 3;", "export const saved = 'by the editor';"]);
+  const root = yield* fixtureRepository({
+    "src/kept.ts": linesOf(["export const LIMIT = 3;"]),
+    "src/written.ts": linesOf(["export const WIDTH = 4;"]),
+  });
+  const facts = yield* projectFactsInParallel(root);
+  yield* fixtures.writeFile(files.join(root, "src/kept.ts"), saved);
+  const result = yield* writeMissingTags(facts);
+  const texts = yield* textsOf(root, ["src/kept.ts", "src/written.ts"]);
+
+  expect(texts).toStrictEqual({
+    "src/kept.ts": saved,
+    "src/written.ts": linesOf([
+      "/** @hime5 fixture-pkg.written.width */",
+      "export const WIDTH = 4;",
+    ]),
+  });
+  expect(
+    pipe(
+      result.skipped,
+      Arr.map(
+        ({ file, line, reason }) => `${files.relative(root, file)}:${String(line)} ${reason}`,
+      ),
+    ),
+  ).toStrictEqual([
+    "src/kept.ts:1 the file on disk is no longer the text that was read, so run the command again",
+  ]);
+});
+
+layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: true })(
+  "tag-missing",
+  (it) => {
+    it.effect(
+      "tags every declaration the concept-tag check reports and leaves excluded ones untouched",
+      () => tagsTargetsAndLeavesExclusions,
+    );
+
+    it.effect(
+      "adds the tag inside an existing single-line or multi-line JSDoc block",
+      () => addsToExistingBlocks,
+    );
+
+    it.effect(
+      "skips ids defined in the repository, in an upstream .d.ts or earlier in the run, and shared statements",
+      () => skipsClashingIds,
+    );
+
+    it.effect(
+      "ends its output with the vp run hime5 and hime5 report steps",
+      () => guidesToCheckAndReport,
+    );
+
+    it.effect(
+      "writes with the line breaks of the file and keeps its byte order mark",
+      () => keepsLineBreaksAndMark,
+    );
+
+    it.effect(
+      "leaves a file that was saved after it was read, and tells to run again",
+      () => leavesAFileSavedMeanwhile,
+    );
+  },
+);

@@ -1,6 +1,5 @@
 export { checkRepository, projectFactsAt } from "./check.ts";
 export { projectFactsInParallel } from "./incremental.ts";
-export { FACTS_COMMAND } from "./parallel.ts";
 export { recordProjectFacts } from "./record.ts";
 export {
   annotationsOf,
@@ -28,3 +27,4 @@ export { isDerivedType } from "./type-derivation.ts";
 export { withTagFixes } from "./tag-fixes.ts";
 export { tagMissing } from "./tag-missing.ts";
 export { formatTagMissing } from "./tag-missing-format.ts";
+export { FACTS_COMMAND } from "./workers.ts";

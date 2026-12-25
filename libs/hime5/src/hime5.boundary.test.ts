@@ -167,8 +167,76 @@ const ignoresAndArguments = Effect.gen(function* ignoresAndArguments() {
   assert.deepStrictEqual(pairsOf(given), ["local/concept-tag src/skipped.ts:1"]);
 });
 
+/** @hime5 hime5.test.boundary.reads-every-extension */
+const readsEveryExtension = Effect.gen(function* readsEveryExtension() {
+  const root = yield* repository({
+    ...FILES,
+    "src/common.cts": "export const COMMON = 3;\n",
+    "src/module.mts": "export const MODULE = 4;\n",
+    "src/view.tsx": "export const VIEW = 5;\n",
+  });
+  const outcome = yield* checked(root, {
+    plugins: { local },
+    rules: { "local/concept-tag": "error" },
+  });
+  assert.deepStrictEqual(pairsOf(outcome), [
+    "local/concept-tag src/common.cts:1",
+    "local/concept-tag src/module.mts:1",
+    "local/concept-tag src/skipped.ts:1",
+    "local/concept-tag src/status.ts:4",
+    "local/concept-tag src/view.tsx:1",
+  ]);
+});
+
+/** @hime5 hime5.test.boundary.unread-case */
+interface UnreadCase {
+  readonly name: string;
+  readonly files: Readonly<Record<string, string>>;
+  readonly given: readonly string[];
+}
+
+/** @hime5 hime5.test.boundary.unread-cases */
+const UNREAD_CASES: readonly UnreadCase[] = [
+  {
+    name: "the repository has no tsconfig.json",
+    files: { "src/skipped.ts": FILES["src/skipped.ts"] },
+    given: [],
+  },
+  {
+    name: "its tsconfig.json only refers to other config files",
+    files: {
+      "tsconfig.json": '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }\n',
+      "tsconfig.app.json": FILES["tsconfig.json"],
+      "src/skipped.ts": FILES["src/skipped.ts"],
+    },
+    given: [],
+  },
+  {
+    name: "the given file is outside every project",
+    files: { ...FILES, "scripts/build.ts": "export const BUILD = 6;\n" },
+    given: ["scripts/build.ts"],
+  },
+];
+
+const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* refuse() {
+    const root = yield* repository(files);
+    const settings: Hime5Settings = {
+      plugins: { local },
+      rules: { "local/concept-tag": "error" },
+    };
+    const failure = yield* checked(root, settings, given).pipe(Effect.flip, Effect.orDie);
+    assert.isTrue(
+      Str.includes("対象の TypeScript ファイル 1 個を読む tsconfig.json が無い")(failure.message),
+    );
+  });
+
 layer(fixtureLayer)("hime5", (it) => {
   it.effect("refuses to run without a rule", () => refusesNoRules);
+
+  it.effect("reports the findings of .ts, .tsx, .mts and .cts files", () => readsEveryExtension);
+
+  it.effect.each(UNREAD_CASES)("refuses to pass when $name", refusesUnread);
 
   it.effect(
     "runs a rule written in Rust next to one written in TypeScript",

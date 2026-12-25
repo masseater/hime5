@@ -1,79 +1,118 @@
-import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
+import { Array as Arr, Option, Order, pipe } from "effect";
 
 import type { Problem } from "#/repo-kit/index.ts";
 
 import { CONCEPT_TAG_RULE } from "./concept-tags.ts";
-import type { TextEdit } from "./tag-edits.ts";
-import { tagEditsAt } from "./tag-missing.ts";
+import type { ProjectFacts } from "./facts.ts";
+import type { MissingTag } from "./tag-changes.ts";
+import type { TagFix } from "./tag-edits.ts";
 
-/** @hime5 hime5.check-concepts.tag-fixes.byte-order-mark */
-const BYTE_ORDER_MARK = "\uFEFF";
+type Place = Pick<Problem, "column" | "file" | "line">;
 
-/** @hime5 hime5.check-concepts.tag-fixes.windows-line-break */
-const WINDOWS_LINE_BREAK = "\r\n";
+/** @hime5 hime5.check-concepts.tag-fixes.already-defined */
+const ALREADY_DEFINED = "the concept id is already defined";
 
-/** @hime5 hime5.check-concepts.tag-fixes.no-mark */
-const NO_MARK = 0;
+/** @hime5 hime5.check-concepts.tag-fixes.skipped-tag */
+export interface SkippedTag {
+  readonly tag: MissingTag;
+  readonly reason: string;
+}
 
-const markLengthOf = (text: string): number => {
-  if (Str.startsWith(BYTE_ORDER_MARK)(text)) {
-    return BYTE_ORDER_MARK.length;
-  }
-  return NO_MARK;
+/** @hime5 hime5.check-concepts.tag-fixes.assignment */
+interface Assignment {
+  readonly tagged: readonly MissingTag[];
+  readonly skipped: readonly SkippedTag[];
+}
+
+const placeOf = ({ file, line, column }: Place): string =>
+  `${file}:${String(line)}:${String(column)}`;
+
+export const byPlace: Order.Order<Place> = Order.combineAll([
+  Order.mapInput(Order.String, ({ file }: Place) => file),
+  Order.mapInput(Order.Number, ({ line }: Place) => line),
+  Order.mapInput(Order.Number, ({ column }: Place) => column),
+]);
+
+const conceptIdsIn = (facts: readonly ProjectFacts[]): ReadonlySet<string> =>
+  new Set(
+    pipe(
+      facts,
+      Arr.flatMap(({ ownerScan }) => ownerScan.concepts),
+      Arr.map(({ conceptId }) => conceptId),
+    ),
+  );
+
+const missingTagsIn = (facts: readonly ProjectFacts[]): readonly MissingTag[] => {
+  const missing = pipe(
+    facts,
+    Arr.flatMap(({ tagChanges }) => tagChanges.missing),
+  );
+  const placed = new Map(
+    pipe(
+      missing,
+      Arr.map((tag) => [placeOf(tag), tag] as const),
+    ),
+  );
+  return Arr.sort(placed.values(), byPlace);
 };
 
-const withLineBreaksOf =
-  (text: string) =>
-  (written: string): string => {
-    if (Str.includes(WINDOWS_LINE_BREAK)(text)) {
-      return Str.replaceAll("\n", WINDOWS_LINE_BREAK)(written);
-    }
-    return written;
-  };
-
-const fixOf =
-  (text: string) =>
-  ({ start, end, replacement }: TextEdit): NonNullable<Problem["fix"]> => {
-    const mark = markLengthOf(text);
-    return { range: [start - mark, end - mark], text: withLineBreaksOf(text)(replacement) };
-  };
-
-const placeOf = ({ file, line, column }: Pick<Problem, "column" | "file" | "line">): string =>
-  `${file}:${String(line)}:${String(column)}`;
+export const assignedTags = (facts: readonly ProjectFacts[]): Assignment => {
+  const taken = new Set(conceptIdsIn(facts));
+  const tagged: MissingTag[] = [];
+  const skipped: SkippedTag[] = [];
+  for (const tag of missingTagsIn(facts)) {
+    const reason = Option.orElse(tag.blocker, () =>
+      Option.liftPredicate(ALREADY_DEFINED, () => taken.has(tag.conceptId)),
+    );
+    Option.match(reason, {
+      onNone: () => {
+        taken.add(tag.conceptId);
+        tagged.push(tag);
+      },
+      onSome: (found) => {
+        skipped.push({ tag, reason: found });
+      },
+    });
+  }
+  return { tagged, skipped };
+};
 
 const isTagProblem = ({ rule }: Problem): boolean => rule === CONCEPT_TAG_RULE;
 
-const withFix =
-  (fixes: ReadonlyMap<string, NonNullable<Problem["fix"]>>) =>
-  (problem: Problem): Problem => {
-    const place = placeOf(problem);
-    return pipe(
-      Option.fromUndefinedOr(fixes.get(place)),
-      Option.filter(() => isTagProblem(problem)),
-      Option.match({ onNone: () => problem, onSome: (fix) => ({ ...problem, fix }) }),
-    );
-  };
-
-/** @stability experimental */
-export const withTagFixes = Effect.fn(function* withTagFixes(
-  root: string,
-  concepts: readonly { readonly conceptId: string }[],
-  problems: readonly Problem[],
-) {
-  if (!pipe(problems, Arr.some(isTagProblem))) {
-    return problems;
-  }
-  const edits = yield* tagEditsAt(root, concepts);
-  const fixes = new Map(
+const fixesIn = (facts: readonly ProjectFacts[]): ReadonlyMap<string, TagFix> => {
+  const derived = pipe(
+    facts,
+    Arr.flatMap(({ tagChanges }) => tagChanges.derived),
+  );
+  return new Map(
     pipe(
-      edits,
-      Arr.flatMap((found) =>
+      [...assignedTags(facts).tagged, ...derived],
+      Arr.flatMap((change) =>
         pipe(
-          Option.toArray(found.edit),
-          Arr.map((edit) => [placeOf(found), fixOf(found.text)(edit)] as const),
+          change.fix,
+          Option.map((fix) => [placeOf(change), fix] as const),
+          Option.toArray,
         ),
       ),
     ),
   );
-  return pipe(problems, Arr.map(withFix(fixes)));
-});
+};
+
+/** @stability experimental */
+export const withTagFixes = (
+  facts: readonly ProjectFacts[],
+  problems: readonly Problem[],
+): readonly Problem[] => {
+  const fixes = fixesIn(facts);
+  return pipe(
+    problems,
+    Arr.map((problem) => {
+      const place = placeOf(problem);
+      return pipe(
+        Option.fromUndefinedOr(fixes.get(place)),
+        Option.filter(() => isTagProblem(problem)),
+        Option.match({ onNone: () => problem, onSome: (fix) => ({ ...problem, fix }) }),
+      );
+    }),
+  );
+};

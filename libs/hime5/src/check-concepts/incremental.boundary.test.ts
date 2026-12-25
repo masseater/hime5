@@ -11,10 +11,10 @@ import { expect } from "vite-plus/test";
 
 import { cachedResults } from "#/repo-kit/index.ts";
 
-import { projectFactsAt } from "./check.ts";
-import { openConceptWorkspace } from "./concept-tags.ts";
 import type { ProjectFacts } from "./facts.ts";
-import { computedInProcess, factsStoreOf } from "./incremental.ts";
+import { factsStoreOf } from "./incremental.ts";
+import { openConceptWorkspace, projectFactsAt } from "./index.ts";
+import { computedInProcess } from "./record.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
