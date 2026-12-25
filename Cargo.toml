@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["libs/hime5/crate", "libs/hime5/test-plugin"]
+members = [
+  "libs/hime5/crate",
+  "libs/hime5/native/core",
+  "libs/hime5/native/node",
+  "libs/hime5/test-plugin",
+]
 
 [workspace.package]
 edition = "2024"
@@ -56,6 +61,9 @@ suboptimal_flops = "allow"
 [profile.dev]
 debug = 0
 incremental = false
+
+[profile.dev.package."*"]
+opt-level = 3
 
 [profile.release]
 codegen-units = 1

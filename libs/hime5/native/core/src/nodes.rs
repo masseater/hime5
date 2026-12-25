@@ -1,0 +1,95 @@
+use tsrs_ast::{Kind, Node, SourceFile};
+use tsrs_core::P;
+
+use crate::tags::is_annotatable;
+
+pub struct Candidate {
+    pub node: P<Node>,
+    pub index: usize,
+    pub end: usize,
+}
+
+#[derive(Default)]
+pub struct Nodes {
+    pub annotatable: Vec<P<Node>>,
+    pub literals: Vec<P<Node>>,
+    pub arrays: Vec<P<Node>>,
+    pub flow_sources: Vec<P<Node>>,
+    pub shapes: Vec<P<Node>>,
+    pub variables: Vec<P<Node>>,
+    pub candidates: Vec<Candidate>,
+}
+
+struct Collector {
+    nodes: Nodes,
+    count: usize,
+}
+
+fn passes_an_object(call: P<Node>) -> bool {
+    call.arguments()
+        .iter()
+        .any(|argument| argument.kind() == Kind::ObjectLiteralExpression)
+}
+
+impl Collector {
+    fn record(&mut self, node: P<Node>) -> Option<usize> {
+        let kind = node.kind();
+        let nodes = &mut self.nodes;
+        if is_annotatable(kind) {
+            nodes.annotatable.push(node);
+        }
+        match kind {
+            Kind::StringLiteral | Kind::NumericLiteral | Kind::PrefixUnaryExpression => {
+                nodes.literals.push(node);
+            }
+            Kind::Identifier | Kind::PropertyAccessExpression | Kind::ElementAccessExpression => {
+                nodes.flow_sources.push(node);
+            }
+            Kind::VariableDeclaration => nodes.variables.push(node),
+            Kind::InterfaceDeclaration | Kind::TypeAliasDeclaration => nodes.shapes.push(node),
+            Kind::CallExpression if passes_an_object(node) => nodes.shapes.push(node),
+            Kind::ArrayLiteralExpression => nodes.arrays.push(node),
+            _ => {}
+        }
+        matches!(
+            kind,
+            Kind::UnionType
+                | Kind::EnumDeclaration
+                | Kind::ArrayLiteralExpression
+                | Kind::ObjectLiteralExpression
+                | Kind::CallExpression
+        )
+        .then(|| {
+            nodes.candidates.push(Candidate {
+                node,
+                index: self.count,
+                end: self.count,
+            });
+            nodes.candidates.len() - 1
+        })
+    }
+
+    fn visit(&mut self, node: P<Node>) {
+        self.count += 1;
+        let candidate = self.record(node);
+        node.for_each_child_static(&mut |child| {
+            self.visit(child);
+            false
+        });
+        if let Some(candidate) = candidate {
+            self.nodes.candidates[candidate].end = self.count;
+        }
+    }
+}
+
+pub fn nodes_in(file: P<SourceFile>) -> Nodes {
+    let mut collector = Collector {
+        nodes: Nodes::default(),
+        count: 0,
+    };
+    file.as_node().for_each_child_static(&mut |child| {
+        collector.visit(child);
+        false
+    });
+    collector.nodes
+}

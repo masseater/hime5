@@ -136,16 +136,6 @@ const scanRepositoryConcepts = Effect.fn(function* scanRepositoryConcepts(
   return mergeCollected(Arr.flatten(Arr.getSomes(scanned)));
 });
 
-export const scanConceptClusters = Effect.fn(function* scanConceptClusters(
-  workspace: Workspace,
-  configPaths: readonly string[],
-) {
-  const collected = yield* scanRepositoryConcepts(workspace, configPaths);
-  const emptyUsage = new Map<string, ConceptUsage>();
-  const definitions = pipe(collected, Arr.map(toConceptDefinition(emptyUsage)));
-  return clustersOf(Arr.sort(definitions, conceptOrder));
-});
-
 export const listConcepts = Effect.fn(function* listConcepts(root: string) {
   const files = yield* RepositoryFiles;
   const workspace = yield* openConceptWorkspace(root);

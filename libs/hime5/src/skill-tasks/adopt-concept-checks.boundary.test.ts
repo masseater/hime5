@@ -1,5 +1,3 @@
-import { pathToFileURL } from "node:url";
-
 import { layer } from "@effect/vitest";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
@@ -11,8 +9,9 @@ import {
 import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { checkRepository, tagMissing } from "#/check-concepts/index.ts";
-import { reportRepository } from "#/report-concepts/index.ts";
+import { answerOf } from "#/native.ts";
+import { readRepository } from "#/reading.ts";
+import { reportRepository } from "#/report.ts";
 
 import { ADOPT_CORRECT, ADOPT_FIXTURE } from "./adopt-concept-checks.test.fixture.ts";
 
@@ -56,16 +55,12 @@ const locationsOf = (entries: readonly { readonly location: string }[]): readonl
   );
 
 const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
-  const files = yield* RepositoryFiles;
-  const problems = yield* checkRepository(root);
+  const { problems } = yield* readRepository(root);
   const report = yield* reportRepository(root);
   return {
     problems: pipe(
       problems,
-      Arr.map(
-        (problem) =>
-          `${files.relative(root, problem.file)}:${String(problem.line)} ${problem.rule}`,
-      ),
+      Arr.map((problem) => `${problem.file}:${String(problem.line)} ${problem.rule}`),
     ),
     reported: [
       ...pipe(
@@ -87,8 +82,8 @@ const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
 
 const moduleOf = Effect.fn(function* moduleOf(root: string, file: string) {
   const files = yield* RepositoryFiles;
-  const url = pathToFileURL(files.join(root, file)).href;
-  const loaded: unknown = yield* Effect.promise(() => import(url));
+  const target = files.join(root, file);
+  const loaded: unknown = yield* Effect.promise(() => import(target));
   return loaded;
 });
 
@@ -173,15 +168,12 @@ const untaggedFilesFail = Effect.gen(function* untaggedFilesFail() {
 /** @hime5 hime5.test.skill-tasks.tag-missing-only-fails */
 const tagMissingOnlyFails = Effect.gen(function* tagMissingOnlyFails() {
   const root = yield* taskRepository(ADOPT_FIXTURE, NO_SOLUTION);
-  const tagged = yield* tagMissing(root);
+  const output = yield* answerOf((native) => native.tag(root));
   const graded = yield* gradeAdoption(root);
   const passed = yield* passes(graded, ADOPT_BEHAVIOR);
-  const skipped = pipe(
-    tagged.skipped,
-    Arr.map((declaration) => declaration.name),
-  );
 
-  expect(skipped).toStrictEqual(["MIN_ITEMS", "MAX_ITEMS"]);
+  expect(output).toContain("MIN_ITEMS shop.order-status.min-items");
+  expect(output).toContain("MAX_ITEMS shop.order-status.max-items");
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([
     "src/cart.ts:4 owner-value-set",

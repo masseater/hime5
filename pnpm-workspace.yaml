@@ -20,11 +20,9 @@ catalog:
   "@r_masseater/glossary": 0.2.1
   "@r_masseater/node-repo": 0.20.1
   "@r_masseater/quinvaro": 0.5.1
-  "@r_masseater/vpa": 0.6.2
-  "@r_masseater/vpa-lintframe": 0.6.2
-  "@tanstack/oracles": 0.0.11
+  "@r_masseater/vpa": 0.8.0
+  "@r_masseater/vpa-lintframe": 0.8.0
   "@types/node": 26.6.12
-  fast-check: 4.11.1
   oxlint-tsgolint: 7.1.2000
   pathe: 2.0.3
   publint: 0.3.25
@@ -63,8 +61,6 @@ permissions:
   "@r_masseater/vpa":
     skills: true
   "@r_masseater/vpa-lintframe":
-    skills: true
-  "@tanstack/oracles":
     skills: true
   fallow:
     skills: true

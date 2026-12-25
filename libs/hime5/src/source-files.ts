@@ -6,14 +6,10 @@ const TYPESCRIPT_EXTENSIONS = pipe(SCRIPT_EXTENSIONS, Arr.filter(Str.includes("t
 
 export const isTypeScriptFile = (file: string): boolean => endsWithAny(TYPESCRIPT_EXTENSIONS)(file);
 
-export const typeScriptPathspecs = (): readonly string[] =>
-  pipe(
+export const inspectedGlobs = (): readonly string[] => [
+  `**/${TSCONFIG_FILE}`,
+  ...pipe(
     TYPESCRIPT_EXTENSIONS,
-    Arr.map((extension) => `*${extension}`),
-  );
-
-export const inspectedGlobs = (): readonly string[] =>
-  pipe(
-    [TSCONFIG_FILE, ...typeScriptPathspecs()],
-    Arr.map((name) => `**/${name}`),
-  );
+    Arr.map((extension) => `**/*${extension}`),
+  ),
+];

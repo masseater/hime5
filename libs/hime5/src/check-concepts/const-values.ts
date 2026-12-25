@@ -94,7 +94,7 @@ const signedNumericValueOf = (node: Node): Option.Option<Value> => {
   return Option.none();
 };
 
-export const literalValueAt = (node: Node): Option.Option<Value> => {
+const literalValueAt = (node: Node): Option.Option<Value> => {
   if (isStringLiteral(node)) {
     return Option.some(node.text);
   }
@@ -219,7 +219,7 @@ export const symbolSourceValuesOf =
     return cache.getOrInsertComputed(symbol, computeSymbolSourceValues(checker));
   };
 
-export const isSchemaCallWithValues =
+const isSchemaCallWithValues =
   (checker: Checker) =>
   (node: Expression, values: readonly Value[]): boolean => {
     const spelled = spelledValueKeysIn(node);

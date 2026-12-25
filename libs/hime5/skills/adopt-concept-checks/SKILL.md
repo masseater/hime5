@@ -10,7 +10,7 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `hime5
 ## 前提
 
 - <skill:@r_masseater/hime5-rules#fix-concept-findings> explains how to fix each finding that step 3 reports.
-- Sources: [README](../../README.md), [tag](../../src/check-concepts/tag-missing.ts), [its output](../../src/check-concepts/tag-missing-format.ts) and [its tests](../../src/check-concepts/tag-missing.boundary.test.ts), [the commands](../../src/commands.ts), [the package manifest](../../package.json).
+- Sources: [README](../../README.md), [tag and its output](../../native/core/src/repository/tag_writer.rs) and [its tests](../../src/tag.boundary.test.ts), [the commands](../../src/commands.ts), [the package manifest](../../package.json).
 
 ## Setup
 

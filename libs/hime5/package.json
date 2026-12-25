@@ -26,8 +26,9 @@
   },
   "files": [
     "LICENSE",
-    "crate",
+    "THIRD-PARTY-NOTICES.txt",
     "dist",
+    "native/release",
     "skills"
   ],
   "type": "module",
@@ -39,6 +40,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./declaration-files": "./src/declaration-files.ts",
+    "./native/*": {
+      "node-addons": "./native/*",
+      "default": "./native/release/*"
+    },
     "./tool-name": "./src/tool-name.ts",
     "./package.json": "./package.json"
   },
@@ -49,6 +54,9 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./declaration-files": "./dist/declaration-files.mjs",
+      "./native/*": {
+        "default": "./native/release/*"
+      },
       "./tool-name": "./dist/tool-name.mjs",
       "./package.json": "./package.json"
     },
@@ -72,10 +80,8 @@
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "catalog:",
     "@r_masseater/vpa-lintframe": "catalog:",
-    "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
-    "fast-check": "catalog:",
     "publint": "catalog:",
     "string-width": "catalog:",
     "tsrs": "catalog:stack",
@@ -97,5 +103,13 @@
   },
   "engines": {
     "node": ">=26.13.1"
+  },
+  "native": {
+    "binary": "hime5",
+    "targets": [
+      "darwin-arm64",
+      "linux-x64-gnu",
+      "win32-x64-msvc"
+    ]
   }
 }

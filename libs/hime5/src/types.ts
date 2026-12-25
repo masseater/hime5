@@ -1,8 +1,6 @@
 import type { defineLinter } from "@r_masseater/vpa-lintframe";
 import type { Effect } from "effect";
 
-import type { Problem } from "#/repo-kit/index.ts";
-
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
 type RuleOptions = Effect.Success<
@@ -33,6 +31,16 @@ export interface OwnerEntry extends ConceptEntry {
 export interface ConceptList {
   readonly concepts: readonly ConceptEntry[];
   readonly owners: readonly OwnerEntry[];
+}
+
+/** @hime5 hime5.types.problem */
+export interface Problem {
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+  readonly rule: string;
+  readonly message: string;
+  readonly fix?: { readonly range: readonly [start: number, end: number]; readonly text: string };
 }
 
 /** @hime5 hime5.types.concepts */

@@ -1,5 +1,5 @@
+import { addonTest, addonTasks } from "@r_masseater/msch/addon-tasks";
 import { library } from "@r_masseater/msch/library";
-import { lockedCache } from "@r_masseater/msch/locked-inputs";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -21,9 +21,13 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      test: { command: "vp test run", cache: lockedCache() },
       verify: { command: [], dependsOn: ["build"] },
-      build: { command: "vp pack", cache: lockedCache() },
+      ...(await addonTasks({
+        directory: import.meta.dirname,
+        command: "build-addon",
+        crate: "hime5-analysis",
+      })),
+      test: addonTest(),
     },
   },
 });

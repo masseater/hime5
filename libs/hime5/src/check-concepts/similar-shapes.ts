@@ -24,7 +24,6 @@ import {
   openConceptWorkspace,
   OWNER_TAG,
 } from "./concept-tags.ts";
-import type { Concept } from "./owners.ts";
 import { isDerivedType } from "./type-derivation.ts";
 import type { ModuleType } from "./type-derivation.ts";
 
@@ -32,7 +31,11 @@ import type { ModuleType } from "./type-derivation.ts";
 type ShapeDeclaration = ModuleType | VariableDeclaration;
 
 /** @hime5 hime5.similar-shapes.type-shape */
-interface TypeShape extends Pick<Concept, "conceptId" | "key" | "file" | "line"> {
+interface TypeShape {
+  readonly conceptId: string;
+  readonly key: string;
+  readonly file: string;
+  readonly line: number;
   readonly properties: readonly string[];
 }
 
