@@ -9,7 +9,7 @@
   },
   "type": "module",
   "scripts": {
-    "prepare": "vp config && effect-tsgo patch --no-typescript --oxlint --tsrs && msch --prepare"
+    "prepare": "vp config && msch --prepare"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:stack",
