@@ -35,5 +35,5 @@ jobs:
         run: vp run -r blood:test
         working-directory: ${{ steps.setup.outputs.root }}
       - if: always()
-        run: for directory in libs/*/; do (cd "$directory" && vp test run); done
+        run: vp run -r vitest
         working-directory: ${{ steps.setup.outputs.root }}
