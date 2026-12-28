@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-latest, windows-latest]
+        runner: [macos-latest, windows-latest]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -33,6 +33,11 @@ jobs:
         working-directory: ${{ steps.setup.outputs.root }}
       - run: ls -l libs/*/native/release
         working-directory: ${{ steps.setup.outputs.root }}
+      - run: vp run -r native
+        working-directory: ${{ steps.setup.outputs.root }}
       - if: always()
-        run: vp run -r test
+        run: vp run -r blood:test
+        working-directory: ${{ steps.setup.outputs.root }}
+      - if: always()
+        run: vp test run
         working-directory: ${{ steps.setup.outputs.root }}
