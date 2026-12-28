@@ -48,6 +48,8 @@ vp run hime5
 
 ## Skills
 
+The package ships agent skills in `skills/`. Add `permissions: { "@r_masseater/hime5-rules": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
+
 - [fix-concept-findings](skills/fix-concept-findings/SKILL.md)
 
 ## License

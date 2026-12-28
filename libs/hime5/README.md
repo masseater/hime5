@@ -97,6 +97,8 @@ hime5-core = { git = "https://github.com/masseater/hime5", tag = "hime5-v<versio
 
 ## Skills
 
+The package ships agent skills in `skills/`. Add `permissions: { "@r_masseater/hime5": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
+
 - [adopt-concept-checks](skills/adopt-concept-checks/SKILL.md)
 
 ## License
