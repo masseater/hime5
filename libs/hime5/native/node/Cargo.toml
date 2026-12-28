@@ -13,11 +13,11 @@ crate-type = ["cdylib"]
 [dependencies]
 hime5-analysis-core = { path = "../core" }
 mimalloc = { version = "=3.7.3", features = ["local_dynamic_tls"] }
-napi = { version = "=3.17.0", default-features = false, features = ["napi6"] }
-napi-derive = "=3.8.0"
+napi = { version = "=3.18.0", default-features = false, features = ["napi6"] }
+napi-derive = "=3.9.0"
 
 [build-dependencies]
-napi-build = "=2.7.0"
+napi-build = "=2.8.0"
 
 [lints]
 workspace = true
