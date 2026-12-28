@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::git;
+use crate::inputs::Inputs;
 use crate::paths;
 use crate::repository::{
     RepositoryNames, format_report, format_tagged, package_names, read, report, write_missing_tags,
@@ -15,20 +15,17 @@ struct Repository {
 }
 
 impl Repository {
-    fn at(root: String) -> Self {
+    fn at(root: String, inputs: &'static dyn Inputs) -> Self {
         let root = if cfg!(windows) {
             root.replace('\\', "/")
         } else {
             root
         };
-        let (listed, generated) = std::thread::scope(|scope| {
-            let generated = scope.spawn(|| git::generated_files_in(&root));
-            (git::files_in(&root), generated.join().unwrap_or_default())
-        });
-        let workspace = Workspace::new(&root, &listed, generated);
+        let listing = inputs.listing(&root);
+        let workspace = Workspace::new(&root, listing.configs, listing.generated, inputs);
         Self {
             root,
-            listed,
+            listed: listing.files,
             workspace,
         }
     }
@@ -43,14 +40,14 @@ impl Repository {
     }
 }
 
-pub fn read_repository(root: String) -> io::Result<String> {
-    let repository = Repository::at(root);
+pub fn read_repository(root: String, inputs: &'static dyn Inputs) -> io::Result<String> {
+    let repository = Repository::at(root, inputs);
     let facts = repository.workspace.facts();
     Ok(serde_json::to_string(&read(&facts, &repository.names()))?)
 }
 
-pub fn tag_repository(root: String) -> io::Result<String> {
-    let repository = Repository::at(root);
+pub fn tag_repository(root: String, inputs: &'static dyn Inputs) -> io::Result<String> {
+    let repository = Repository::at(root, inputs);
     let facts = repository.workspace.facts();
     Ok(format_tagged(&write_missing_tags(
         Path::new(&repository.root),
@@ -58,8 +55,12 @@ pub fn tag_repository(root: String) -> io::Result<String> {
     )?))
 }
 
-pub fn report_repository(root: String, json: bool) -> io::Result<String> {
-    let repository = Repository::at(root);
+pub fn report_repository(
+    root: String,
+    json: bool,
+    inputs: &'static dyn Inputs,
+) -> io::Result<String> {
+    let repository = Repository::at(root, inputs);
     let facts = repository.workspace.report_facts();
     let found = report(paths::base_name(&repository.root), &facts);
     if json {

@@ -8,23 +8,22 @@ use tsrs_ast::SourceFile;
 use tsrs_compiler::{Context, Program};
 use tsrs_core::arena::Region;
 use tsrs_core::{CompilerOptions, P};
+use tsrs_vfs::osvfs;
 
 use crate::analysis::facts_of;
-use crate::engine::{self, ConfigHost, Loaded, ProgramOwner};
+use crate::engine::{self, ConfigHost, Loaded, ProgramOwner, Shared};
 use crate::facts::{ProjectFacts, ReportFacts};
+use crate::inputs::{Dependency, Inputs, Package, Packages};
 use crate::library::{Detail, Libraries, Library};
 use crate::nodes::nodes_in;
 use crate::owners::Scan;
-use crate::packages::{Dependency, Packages};
 use crate::paths;
 use crate::project::{Project, ProjectFile};
 use crate::reader::Reader;
 use crate::strings;
 use crate::syntax;
 
-const CONFIG_FILE: &str = "tsconfig.json";
 const NO_CHECK_PRAGMA: &str = "@ts-nocheck";
-const SKIPPED_DIRECTORIES: [&str; 3] = ["node_modules", "dist", "coverage"];
 const FIRST_CHUNK: usize = 1 << 20;
 const STACK_SIZE: usize = 512 << 20;
 
@@ -36,26 +35,10 @@ struct Config {
 
 pub struct Workspace {
     root: String,
-    pub configs: Vec<String>,
+    configs: Vec<String>,
     generated: FxHashSet<String>,
     host: ConfigHost,
-    packages: Packages,
-}
-
-fn is_visible(path: &str) -> bool {
-    path.split('/')
-        .all(|segment| !segment.starts_with('.') && !SKIPPED_DIRECTORIES.contains(&segment))
-}
-
-fn config_files_in(root: &str, listed: &[String]) -> Vec<String> {
-    let mut configs: Vec<String> = listed
-        .iter()
-        .filter(|path| paths::base_name(path) == CONFIG_FILE && is_visible(path))
-        .map(|path| format!("{root}/{path}"))
-        .collect();
-    configs.sort_by(|left, right| strings::compare(left, right));
-    configs.dedup();
-    configs
+    inputs: &'static dyn Inputs,
 }
 
 fn skips_type_checking(file: P<SourceFile>) -> bool {
@@ -69,19 +52,35 @@ fn skips_type_checking(file: P<SourceFile>) -> bool {
 }
 
 impl Workspace {
-    pub fn new(root: &str, listed: &[String], generated: FxHashSet<String>) -> Self {
+    pub fn new(
+        root: &str,
+        configs: Vec<String>,
+        generated: FxHashSet<String>,
+        inputs: &'static dyn Inputs,
+    ) -> Self {
         tsrs_compiler::enable_lazy_dts();
         Self {
             root: root.to_owned(),
-            configs: config_files_in(root, listed),
+            configs,
             generated,
             host: ConfigHost {
                 fs: engine::file_system(),
                 cwd: root.to_owned(),
-                shared: Arc::default(),
+                shared: Arc::new(Shared::new(inputs)),
             },
-            packages: Packages::default(),
+            inputs,
         }
+    }
+
+    fn packages(&self) -> Packages {
+        let mut found = self.inputs.packages(&self.root, &self.configs);
+        if cfg!(windows) {
+            let packages = found.packages.iter_mut();
+            for dependency in packages.flat_map(|package| &mut package.dependencies) {
+                dependency.declarations = osvfs::fs().realpath(&dependency.declarations);
+            }
+        }
+        found
     }
 
     fn config_at(&self, path: &str) -> Option<Config> {
@@ -148,10 +147,10 @@ impl Workspace {
         let missing: Vec<String> = dependencies
             .iter()
             .filter(|dependency| {
-                imported.contains(dependency.specifier.as_ref())
+                imported.contains(dependency.specifier.as_str())
                     && main.get_source_file(&dependency.declarations).is_none()
             })
-            .map(|dependency| dependency.declarations.to_string())
+            .map(|dependency| dependency.declarations.clone())
             .collect();
         let others = (!missing.is_empty()).then(|| self.program_of(config, missing, None));
         Loaded::new(main, others.as_ref())
@@ -169,18 +168,13 @@ impl Workspace {
             .iter()
             .map(|dependency| &dependency.declarations)
             .filter(|&declarations| seen.insert(declarations))
-            .map(ToString::to_string)
+            .cloned()
             .collect();
         let owner = self.program_of(config, roots, loaded.clone());
         Library::new(owner, main, loaded, dependencies)
     }
 
-    fn has_owners(
-        &self,
-        project: &mut Project<'_>,
-        config: &Config,
-        dependencies: &[Dependency],
-    ) -> bool {
+    fn has_owners(project: &mut Project<'_>, config: &Config, dependencies: &[Dependency]) -> bool {
         config.file_names.iter().any(|name| {
             project
                 .reader
@@ -189,26 +183,22 @@ impl Workspace {
                 .is_some_and(|file| project.reader.marks_of(file).owner)
         }) || dependencies
             .iter()
-            .any(|dependency| self.packages.mentions_owner(dependency))
+            .any(|dependency| dependency.mentions_owner)
     }
 
     fn with_project<Found>(
         &self,
         config: &Config,
-        read: impl FnOnce(&mut Project<'_>, Scan, &[Dependency]) -> Found,
+        package: &Package,
+        read: impl FnOnce(Project<'_>, Scan) -> Found,
     ) -> Found {
-        let directory = Packages::directory_above(paths::parent(&config.path), &self.root);
-        let name = self
-            .packages
-            .manifest(&directory)
-            .and_then(|manifest| manifest.name.as_deref().map(Arc::from));
-        let dependencies = self.packages.dependencies_of(&directory);
+        let dependencies = &package.dependencies;
         let mut roots = config.file_names.clone();
         roots.extend(
             dependencies
                 .iter()
-                .filter(|dependency| self.packages.is_marked(dependency))
-                .map(|dependency| dependency.declarations.to_string()),
+                .filter(|dependency| dependency.is_marked)
+                .map(|dependency| dependency.declarations.clone()),
         );
         let owner = self.program_of(config, roots, None);
         let program = owner.program;
@@ -216,17 +206,19 @@ impl Workspace {
         let mut checker = program.get_type_checker(&Context::default());
         let reader = Reader::new(&mut checker, program);
         let files = self.files_of(program, config);
-        let mut project = Project::new(reader, &self.root, name, &directory, files);
-        let scan = if self.has_owners(&mut project, config, &dependencies) {
+        let name = package.name.as_deref().map(Arc::from);
+        let mut project = Project::new(reader, &self.root, name, &package.directory, files);
+        let scan = if Self::has_owners(&mut project, config, dependencies) {
             project.scan_owners()
         } else {
             Scan::default()
         };
-        read(&mut project, scan, &dependencies)
+        read(project, scan)
     }
 
-    fn facts_at(&self, config: &Config) -> ProjectFacts {
-        self.with_project(config, |project, scan, dependencies| {
+    fn facts_at(&self, config: &Config, package: &Package) -> ProjectFacts {
+        let dependencies = &package.dependencies;
+        self.with_project(config, package, |mut project, scan| {
             let program = project.reader.program;
             let files = Rc::clone(&project.files);
             let libraries = Libraries::new(|detail| {
@@ -234,21 +226,25 @@ impl Workspace {
                     .then(|| Arc::new(self.loaded_for(config, dependencies, program, &files)));
                 self.library_of(config, dependencies, program, loaded)
             });
-            facts_of(project, scan, &libraries)
+            facts_of(&mut project, scan, &libraries)
         })
     }
 
     fn each_project<Found: Default + Send + Sync>(
         &self,
-        read: impl Fn(&Config) -> Found + Sync,
+        read: impl Fn(&Config, &Package) -> Found + Sync,
     ) -> Vec<Found> {
         let region = Region::new_scratch(FIRST_CHUNK);
-        let parsed: Vec<Option<Config>> = tsrs_compiler::worker_pool().install(|| {
-            let _scope = region.enter();
-            self.configs
-                .iter()
-                .map(|path| self.config_at(path))
-                .collect()
+        let (parsed, found) = std::thread::scope(|scope| {
+            let found = scope.spawn(|| self.packages());
+            let parsed: Vec<Option<Config>> = tsrs_compiler::worker_pool().install(|| {
+                let _scope = region.enter();
+                self.configs
+                    .iter()
+                    .map(|path| self.config_at(path))
+                    .collect()
+            });
+            (parsed, found.join().expect("the packages are read"))
         });
         let mut order: Vec<usize> = (0..parsed.len()).collect();
         order.sort_by_key(|&at| {
@@ -268,8 +264,11 @@ impl Workspace {
                     let scratch = Region::new_scratch(FIRST_CHUNK);
                     let entered = scratch.enter();
                     while let Some(&at) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        let found = parsed[at].as_ref().map_or_default(&read);
-                        let _ = results[at].set(found);
+                        let package = &found.packages[found.configs[at]];
+                        let facts = parsed[at]
+                            .as_ref()
+                            .map_or_default(|config| read(config, package));
+                        let _ = results[at].set(facts);
                     }
                     drop(entered);
                     kept.lock()
@@ -289,12 +288,14 @@ impl Workspace {
     }
 
     pub fn facts(&self) -> Vec<ProjectFacts> {
-        self.each_project(|config| self.facts_at(config))
+        self.each_project(|config, package| self.facts_at(config, package))
     }
 
     pub fn report_facts(&self) -> Vec<ReportFacts> {
-        self.each_project(|config| {
-            self.with_project(config, |project, scan, _| project.report_facts(scan))
+        self.each_project(|config, package| {
+            self.with_project(config, package, |mut project, scan| {
+                project.report_facts(scan)
+            })
         })
     }
 }

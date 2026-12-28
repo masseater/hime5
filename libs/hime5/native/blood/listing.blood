@@ -1,0 +1,53 @@
+namespace hime5
+
+priv const CONFIG_FILE: str = "tsconfig.json"
+
+@derive(std.Json)
+pub struct Listing {
+    pub files: Vec<str>
+    pub generated: Vec<str>
+    pub configs: Vec<str>
+}
+
+priv fn listed(root: str, arguments: [str]) -> Vec<str> needs { std.sys.Process } {
+    let git = std.sys.command("git")
+    for argument in ["-C", root.clone(), "ls-files", "-z"] { std.sys.arg(mut git, argument) }
+    for argument in arguments { std.sys.arg(mut git, argument) }
+    let output = std.sys.Process.run_status(git) catch { _ => return [] }
+    let paths: Vec<str> = []
+    for path in move std.text.split_views(output.stdout, "\0") {
+        if !path.is_empty() { paths.push(path.to_owned()) }
+    }
+    paths
+}
+
+priv fn is_visible(path: str) -> bool {
+    for segment in move std.text.split_views(path, "/") {
+        if segment.starts_with(".") || segment == "node_modules" || segment == "dist" || segment == "coverage" { return false }
+    }
+    true
+}
+
+priv fn below_root(root: str, paths: Vec<str>) -> Vec<str> {
+    let whole: Vec<str> = []
+    for path in paths { whole.push("$root/$path") }
+    whole
+}
+
+priv fn configs_in(root: str, files: Vec<str>) -> Vec<str> {
+    let configs: Vec<str> = []
+    for path in files {
+        if base_name(path) == CONFIG_FILE && is_visible(path) { configs.push("$root/$path") }
+    }
+    configs.sort_by({ left, right => compare(left, right) })
+    configs.dedup()
+    configs
+}
+
+pub fn listing_of(root: str) -> Listing needs { std.sys.Process, std.tasks.Tasks } {
+    let (files, generated) = all {
+        listed(root, ["--cached", "--others", "--exclude-standard", "--exclude=node_modules/"])
+        listed(root, ["--", ":(attr:linguist-generated)"])
+    }
+    Listing { files, generated: below_root(root, generated), configs: configs_in(root, files) }
+}

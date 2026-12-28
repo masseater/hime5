@@ -11,7 +11,7 @@ use tsrs_compiler::{Context, Program};
 use tsrs_core::P;
 
 use crate::engine::{Loaded, ProgramOwner};
-use crate::packages::Dependency;
+use crate::inputs::Dependency;
 use crate::reader::{Reader, Values};
 use crate::syntax::{self, source_file_of};
 
@@ -224,7 +224,7 @@ impl Library {
             .filter_map(|dependency| {
                 let file = program.get_source_file(&dependency.declarations)?;
                 Some(Entry {
-                    specifier: Arc::clone(&dependency.specifier),
+                    specifier: dependency.specifier.as_str().into(),
                     exports: exports_of(&mut reader, file),
                     vocabularies: OnceCell::new(),
                 })
