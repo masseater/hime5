@@ -899,7 +899,87 @@ const enforcesUpstreamDtsValueSetsAndOwnedLiterals = Effect.gen(
   },
 );
 
+const manifestOf = (name: string): Effect.Effect<string, Schema.SchemaError> =>
+  stringifyUnknown({ name, version: "1.0.0", types: "index.d.ts" });
+
+const paletteIn = Effect.fn(function* paletteIn(directory: string) {
+  const palette = yield* manifestOf("palette");
+  const colors = yield* manifestOf("palette-colors");
+  return {
+    [`${directory}/palette/package.json`]: palette,
+    [`${directory}/palette/index.d.ts`]: 'export { COLORS } from "./colors/index";\n',
+    [`${directory}/palette/colors/package.json`]: colors,
+    [`${directory}/palette/colors/index.d.ts`]:
+      '/** @hime5 palette.colors */\nexport declare const COLORS: readonly ["red", "green"];\n',
+  };
+});
+
+/** @hime5 hime5.test.upstream-owners.painter */
+const painter = Effect.gen(function* painter() {
+  const manifest = yield* manifestOf("painter");
+  const palette = yield* paletteIn("node_modules/painter/node_modules");
+  return {
+    ...palette,
+    "node_modules/painter/package.json": manifest,
+    "node_modules/painter/index.d.ts":
+      'import type { COLORS } from "palette/colors"; export type Paint = typeof COLORS;\n',
+  };
+});
+
+/** @hime5 hime5.test.upstream-owners.two-copies */
+const twoCopies = Effect.gen(function* twoCopies() {
+  const palette = yield* paletteIn("node_modules");
+  const dependent = yield* painter;
+  const packageJson = yield* dependingOn("palette", "painter");
+  const tsconfig = yield* stringifyUnknown({
+    compilerOptions: { module: "preserve", moduleResolution: "bundler", noEmit: true, types: [] },
+    include: ["src"],
+  });
+  return {
+    ...palette,
+    ...dependent,
+    "package.json": packageJson,
+    "tsconfig.json": tsconfig,
+    "src/main.ts": pipe(
+      [
+        'export type { COLORS } from "palette/colors";',
+        'export type { COLORS as SAME } from "palette";',
+        'export type { Paint } from "painter";',
+        "/** @hime5 fixture.limit */",
+        "export const LIMIT = 1;",
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+  };
+});
+
+/** @hime5 hime5.test.upstream-owners.reads-both-copies */
+const readsBothCopiesOfAPackage = Effect.gen(function* readsBothCopiesOfAPackage() {
+  const fixtures = yield* FixtureFiles;
+  const files = yield* twoCopies;
+  const root = yield* fixtureRepository(files);
+  yield* fixtures.commitAll(root);
+  const { concepts } = yield* readRepository(root);
+
+  expect(
+    pipe(
+      concepts,
+      Arr.filter((concept) => concept.upstream),
+      Arr.map((concept) => concept.file),
+    ),
+  ).toStrictEqual([
+    "node_modules/palette/colors/index.d.ts",
+    "node_modules/painter/node_modules/palette/colors/index.d.ts",
+  ]);
+});
+
 layer(fixtureLayer)("upstream .d.ts owners", (it) => {
+  it.effect(
+    "reads both copies of a package that importers reach at different paths",
+    () => readsBothCopiesOfAPackage,
+  );
+
   it.effect(
     "reports duplicate concept-id when downstream redefines an upstream .d.ts concept",
     () => reportsDuplicateConceptIdAgainstUpstreamDts,

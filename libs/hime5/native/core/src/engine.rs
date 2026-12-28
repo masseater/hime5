@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{SourceFile, SourceFileParseOptions};
@@ -6,17 +6,23 @@ use tsrs_compiler::{CompilerHost, Context, Program, ProgramOptions};
 use tsrs_contentmapper as contentmapper;
 use tsrs_core::tspath::{self, ComparePathsOptions};
 use tsrs_core::{CompilerOptions, P, ScriptKind, Tristate};
+use tsrs_module::PackageId;
 use tsrs_tsoptions::{
     ExtendedConfigCache, ExtendedConfigCacheEntry, ParseConfigHost, ParsedCommandLine,
     new_parsed_command_line,
 };
 use tsrs_vfs::{FS, bundled, cachedvfs, osvfs, wrapvfs};
 
-use crate::inputs::Inputs;
+use crate::outline::outline_of;
 
 const BYTES_PER_CHARACTER: usize = 10;
 const SMALLEST_FILE_REGION: usize = 4 << 10;
 const LARGEST_FILE_REGION: usize = 64 << 20;
+const SMALLEST_PARALLEL_ROUND: usize = 256;
+
+pub fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 #[derive(Default)]
 struct FileCache {
@@ -34,25 +40,25 @@ impl FileCache {
             return file;
         }
         let slot = {
-            let mut in_flight = self.in_flight.lock().unwrap();
+            let mut in_flight = held(&self.in_flight);
             if let Some(file) = self.files.load(opts) {
                 return file;
             }
             Arc::clone(in_flight.entry(opts.clone()).or_default())
         };
-        let _guard = slot.lock().unwrap();
+        let _guard = held(&slot);
         if let Some(file) = self.files.load(opts) {
             return file;
         }
         let file = parse();
         self.files.store(opts.clone(), file);
-        self.in_flight.lock().unwrap().remove(opts);
+        held(&self.in_flight).remove(opts);
         file
     }
 }
 
+#[derive(Default)]
 pub struct Shared {
-    inputs: &'static dyn Inputs,
     references: tsrs_core::collections::SyncMap<String, Option<P<ParsedCommandLine>>>,
     files: FileCache,
     outlines: FileCache,
@@ -64,25 +70,12 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(inputs: &'static dyn Inputs) -> Self {
-        Self {
-            inputs,
-            references: tsrs_core::collections::SyncMap::default(),
-            files: FileCache::default(),
-            outlines: FileCache::default(),
-            extended_configs: tsrs_core::collections::SyncMap::default(),
-            package_json_cache: OnceLock::new(),
-            module_resolutions: tsrs_core::collections::SyncMap::default(),
-            regions: Mutex::default(),
-        }
-    }
-
     fn keep<T>(&self, first_chunk: usize, make: impl FnOnce() -> T) -> T {
         let region = tsrs_core::arena::Region::new_in_large_slabs(first_chunk);
         let _scope = region.enter();
         let value = make();
         region.trim();
-        self.regions.lock().unwrap().push(region);
+        held(&self.regions).push(region);
         value
     }
 
@@ -93,7 +86,7 @@ impl Shared {
             make()
         }?;
         region.trim();
-        self.regions.lock().unwrap().push(region);
+        held(&self.regions).push(region);
         Some(value)
     }
 
@@ -202,8 +195,7 @@ impl Host {
 
     fn outline(&self, opts: &SourceFileParseOptions) -> Option<P<SourceFile>> {
         self.shared.outlines.get(opts, || {
-            let text = self.fs().read_file(&opts.file_name)?;
-            let outline = self.shared.inputs.outline(&text)?;
+            let outline = outline_of(&self.fs().read_file(&opts.file_name)?)?;
             self.shared.keep_file(outline.len(), || {
                 Some(tsrs_parser::parse_source_file_owned(
                     opts.clone(),
@@ -338,6 +330,22 @@ impl Drop for ProgramOwner {
     }
 }
 
+fn holds_a_package_twice(program: &'static Program) -> bool {
+    let modules = program.get_resolved_modules().values().flatten();
+    let types = program.get_resolved_type_reference_directives().values();
+    let mut is_seen = FxHashSet::default();
+    let mut path_of: FxHashMap<PackageId, &str> = FxHashMap::default();
+    modules
+        .map(|(_, found)| (found.resolved_file_name, found.package_id))
+        .chain(
+            types
+                .flatten()
+                .map(|(_, found)| (found.resolved_file_name, found.package_id)),
+        )
+        .filter(|(path, id)| !id.name.is_empty() && is_seen.insert(path.as_ptr()))
+        .any(|(path, id)| *path_of.entry(id).or_insert(path) != path)
+}
+
 pub fn create_program(
     options: P<CompilerOptions>,
     roots: Vec<String>,
@@ -376,20 +384,29 @@ pub fn create_program(
         config,
         loaded,
     });
-    let mut options = ProgramOptions::new(config, program_host);
-    options.single_threaded = Tristate::True;
-    options.min_parallel_round_files = 128;
-    options.use_source_of_project_reference = true;
-    options.regions = Some(Arc::default());
-    options.checker_regions = true;
-    let shared = Arc::clone(shared);
-    options.create_module_resolver = Some(Arc::new(move |mut resolver_options| {
-        resolver_options.package_json_cache = Some(package_json_cache);
-        resolver_options.shared_module_resolution_cache =
-            Some(shared.module_resolution_cache(&resolver_options));
-        Box::new(tsrs_module::new_resolver(resolver_options))
-    }));
-    let program = tsrs_compiler::new_program(&Context::default(), options)
-        .expect("a program without cancellation is always created");
-    ProgramOwner { program }
+    let load = |single_threaded| {
+        let mut options = ProgramOptions::new(config, Arc::<Host>::clone(&program_host));
+        options.single_threaded = single_threaded;
+        options.min_parallel_round_files = SMALLEST_PARALLEL_ROUND;
+        options.use_source_of_project_reference = true;
+        options.regions = Some(Arc::default());
+        options.checker_regions = true;
+        let shared = Arc::clone(shared);
+        options.create_module_resolver = Some(Arc::new(move |mut resolver_options| {
+            resolver_options.package_json_cache = Some(package_json_cache);
+            resolver_options.shared_module_resolution_cache =
+                Some(shared.module_resolution_cache(&resolver_options));
+            Box::new(tsrs_module::new_resolver(resolver_options))
+        }));
+        ProgramOwner {
+            program: tsrs_compiler::new_program(&Context::default(), options)
+                .expect("a program without cancellation is always created"),
+        }
+    };
+    let loaded = load(Tristate::False);
+    if !holds_a_package_twice(loaded.program) {
+        return loaded;
+    }
+    drop(loaded);
+    load(Tristate::True)
 }
