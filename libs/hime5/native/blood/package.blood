@@ -1,8 +1,0 @@
-Package {
-    name: "hime5"
-    entry: "hime5"
-    ffi: Ffi {
-        symbols: ["hime5_*"]
-        common: Link { c_sources: ["answer.c"] }
-    }
-}

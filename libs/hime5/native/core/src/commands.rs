@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::inputs::Inputs;
+use crate::git;
 use crate::paths;
 use crate::repository::{
     RepositoryNames, format_report, format_tagged, package_names, read, report, write_missing_tags,
@@ -15,17 +15,20 @@ struct Repository {
 }
 
 impl Repository {
-    fn at(root: String, inputs: &'static dyn Inputs) -> Self {
+    fn at(root: String) -> Self {
         let root = if cfg!(windows) {
             root.replace('\\', "/")
         } else {
             root
         };
-        let listing = inputs.listing(&root);
-        let workspace = Workspace::new(&root, listing.configs, listing.generated, inputs);
+        let (listed, generated) = std::thread::scope(|scope| {
+            let generated = scope.spawn(|| git::generated_files_in(&root));
+            (git::files_in(&root), generated.join().unwrap_or_default())
+        });
+        let workspace = Workspace::new(&root, &listed, generated);
         Self {
             root,
-            listed: listing.files,
+            listed,
             workspace,
         }
     }
@@ -40,31 +43,35 @@ impl Repository {
     }
 }
 
-pub fn read_repository(root: String, inputs: &'static dyn Inputs) -> io::Result<String> {
-    let repository = Repository::at(root, inputs);
-    let facts = repository.workspace.facts();
-    Ok(serde_json::to_string(&read(&facts, &repository.names()))?)
+fn free_later(held: impl Send + 'static) {
+    tsrs_compiler::worker_pool().spawn(move || drop(held));
 }
 
-pub fn tag_repository(root: String, inputs: &'static dyn Inputs) -> io::Result<String> {
-    let repository = Repository::at(root, inputs);
+pub fn read_repository(root: String) -> io::Result<String> {
+    let repository = Repository::at(root);
     let facts = repository.workspace.facts();
-    Ok(format_tagged(&write_missing_tags(
-        Path::new(&repository.root),
-        &facts,
-    )?))
+    let answer = serde_json::to_string(&read(&facts, &repository.names()))?;
+    free_later((facts, repository));
+    Ok(answer)
 }
 
-pub fn report_repository(
-    root: String,
-    json: bool,
-    inputs: &'static dyn Inputs,
-) -> io::Result<String> {
-    let repository = Repository::at(root, inputs);
+pub fn tag_repository(root: String) -> io::Result<String> {
+    let repository = Repository::at(root);
+    let facts = repository.workspace.facts();
+    let answer = format_tagged(&write_missing_tags(Path::new(&repository.root), &facts)?);
+    free_later((facts, repository));
+    Ok(answer)
+}
+
+pub fn report_repository(root: String, json: bool) -> io::Result<String> {
+    let repository = Repository::at(root);
     let facts = repository.workspace.report_facts();
     let found = report(paths::base_name(&repository.root), &facts);
-    if json {
-        return Ok(serde_json::to_string(&found)?);
-    }
-    Ok(format_report(&found))
+    let answer = if json {
+        serde_json::to_string(&found)?
+    } else {
+        format_report(&found)
+    };
+    free_later((facts, repository));
+    Ok(answer)
 }
