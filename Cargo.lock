@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "hime5-core"
-version = "0.26.1"
+version = "0.26.2"
 dependencies = [
  "serde",
  "vpa-lintframe",
