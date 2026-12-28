@@ -11,7 +11,7 @@ use tsrs_compiler::{Context, Program};
 use tsrs_core::P;
 
 use crate::engine::{Loaded, ProgramOwner};
-use crate::inputs::Dependency;
+use crate::packages::Dependency;
 use crate::reader::{Reader, Values};
 use crate::syntax::{self, source_file_of};
 

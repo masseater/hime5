@@ -1,7 +1,7 @@
 use std::num::NonZero;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use rustc_hash::FxHashSet;
 use tsrs_ast::SourceFile;
@@ -10,19 +10,22 @@ use tsrs_core::arena::Region;
 use tsrs_core::{CompilerOptions, P};
 
 use crate::analysis::facts_of;
-use crate::engine::{self, ConfigHost, Loaded, ProgramOwner, Shared};
+use crate::engine::{self, ConfigHost, Loaded, ProgramOwner};
 use crate::facts::{ProjectFacts, ReportFacts};
-use crate::inputs::{Dependency, Inputs, Package};
+use crate::files::Disk;
 use crate::library::{Detail, Libraries, Library};
 use crate::nodes::nodes_in;
 use crate::owners::Scan;
+use crate::packages::{Dependency, Package, Packages};
 use crate::paths;
 use crate::project::{Project, ProjectFile};
 use crate::reader::Reader;
 use crate::strings;
 use crate::syntax;
 
+const CONFIG_FILE: &str = "tsconfig.json";
 const NO_CHECK_PRAGMA: &str = "@ts-nocheck";
+const SKIPPED_DIRECTORIES: [&str; 3] = ["node_modules", "dist", "coverage"];
 const FIRST_CHUNK: usize = 1 << 20;
 const STACK_SIZE: usize = 512 << 20;
 
@@ -37,7 +40,22 @@ pub struct Workspace {
     configs: Vec<String>,
     generated: FxHashSet<String>,
     host: ConfigHost,
-    inputs: &'static dyn Inputs,
+}
+
+fn is_visible(path: &str) -> bool {
+    path.split('/')
+        .all(|segment| !segment.starts_with('.') && !SKIPPED_DIRECTORIES.contains(&segment))
+}
+
+fn config_files_in(root: &str, listed: &[String]) -> Vec<String> {
+    let mut configs: Vec<String> = listed
+        .iter()
+        .filter(|path| paths::base_name(path) == CONFIG_FILE && is_visible(path))
+        .map(|path| format!("{root}/{path}"))
+        .collect();
+    configs.sort_by(|left, right| strings::compare(left, right));
+    configs.dedup();
+    configs
 }
 
 fn skips_type_checking(file: P<SourceFile>) -> bool {
@@ -51,23 +69,17 @@ fn skips_type_checking(file: P<SourceFile>) -> bool {
 }
 
 impl Workspace {
-    pub fn new(
-        root: &str,
-        configs: Vec<String>,
-        generated: FxHashSet<String>,
-        inputs: &'static dyn Inputs,
-    ) -> Self {
+    pub fn new(root: &str, listed: &[String], generated: FxHashSet<String>) -> Self {
         tsrs_compiler::enable_lazy_dts();
         Self {
             root: root.to_owned(),
-            configs,
+            configs: config_files_in(root, listed),
             generated,
             host: ConfigHost {
                 fs: engine::file_system(),
                 cwd: root.to_owned(),
-                shared: Arc::new(Shared::new(inputs)),
+                shared: Arc::default(),
             },
-            inputs,
         }
     }
 
@@ -223,17 +235,17 @@ impl Workspace {
         read: impl Fn(&Config, &Package) -> Found + Sync,
     ) -> Vec<Found> {
         let region = Region::new_scratch(FIRST_CHUNK);
-        let (parsed, found) = std::thread::scope(|scope| {
-            let found = scope.spawn(|| self.inputs.packages(&self.root, &self.configs));
-            let parsed: Vec<Option<Config>> = tsrs_compiler::worker_pool().install(|| {
-                let _scope = region.enter();
-                self.configs
-                    .iter()
-                    .map(|path| self.config_at(path))
-                    .collect()
-            });
-            (parsed, found.join().expect("the packages are read"))
+        let (parsed, packages) = tsrs_compiler::worker_pool().install(|| {
+            rayon::join(
+                || {
+                    let _scope = region.enter();
+                    let configs = self.configs.iter();
+                    configs.map(|path| self.config_at(path)).collect()
+                },
+                || Packages::around(&Disk, &self.root, &self.configs),
+            )
         });
+        let parsed: Vec<Option<Config>> = parsed;
         let mut order: Vec<usize> = (0..parsed.len()).collect();
         order.sort_by_key(|&at| {
             std::cmp::Reverse(
@@ -252,16 +264,14 @@ impl Workspace {
                     let scratch = Region::new_scratch(FIRST_CHUNK);
                     let entered = scratch.enter();
                     while let Some(&at) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        let package = &found.packages[found.configs[at]];
+                        let package = packages.of_config(at);
                         let facts = parsed[at]
                             .as_ref()
                             .map_or_default(|config| read(config, package));
                         let _ = results[at].set(facts);
                     }
                     drop(entered);
-                    kept.lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .push(scratch);
+                    engine::held(&kept).push(scratch);
                 };
                 std::thread::Builder::new()
                     .stack_size(STACK_SIZE)
