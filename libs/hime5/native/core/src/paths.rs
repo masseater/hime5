@@ -36,10 +36,6 @@ pub fn parent(path: &str) -> &str {
     }
 }
 
-pub fn above(directory: &str) -> Option<&str> {
-    Some(parent(directory)).filter(|above| *above != directory && *above != ROOT)
-}
-
 pub fn base_name(path: &str) -> &str {
     path.trim_end_matches('/')
         .rsplit('/')

@@ -256,10 +256,13 @@ name = "hime5-node"
 version = "0.1.0"
 dependencies = [
  "hime5-analysis-core",
+ "libloading",
  "mimalloc",
  "napi",
  "napi-build",
  "napi-derive",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

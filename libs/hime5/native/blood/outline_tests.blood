@@ -1,0 +1,69 @@
+namespace hime5
+
+priv fn outlined(text: str) -> str {
+    match outline_of(text) {
+        .Some(outline) => outline.to_str() ?? "not UTF-8"
+        .None => "none"
+    }
+}
+
+test "empties member bodies and keeps names" {
+    let cases: Vec<(str, str)> = [
+        ("export interface A { a: { b: 1 }; c: '}' }", "export interface A {}"),
+        ("export type A = { a: 1 } | B<{ c: `x$${{ x: 1 }}}` }>;", "export type A = {} | B<{}>;"),
+        ("import X, { a } from 'x'; export { a, X as b };", "import X, { a } from 'x'; export { a, X as b };"),
+        ("export type { A } from 'x' with { 'a': 'b' };", "export type { A } from 'x' with { 'a': 'b' };"),
+        (
+            "export declare namespace A.B { interface C { d: 1 } } interface D { e: 1 }",
+            "export declare namespace A.B { interface C {} } interface D {}",
+        ),
+        (
+            "declare module 'x' { interface A { b: 1 } } export {};",
+            "declare module 'x' { interface A { b: 1 } } export {};",
+        ),
+        (
+            "declare global { interface A { b: 1 } } export {};",
+            "declare global { interface A { b: 1 } } export {};",
+        ),
+        ("export declare enum A { B = 'b' }", "export declare enum A { B = 'b' }"),
+        ("export declare const { a, b }: { a: 1; b: 2 };", "export declare const { a, b }: {};"),
+        (
+            "export interface A { a: import('x').B; b: typeof import ('y', { with: { c: 'd' } }); importer('e'): 1; import(f: 2): 3 }",
+            "export interface A {_:import('x');_:import ('y', { with: { c: 'd' } });}",
+        ),
+        ("export interface module { a: 1 }", "export interface module {}"),
+        (
+            "export type A = { a: import('x').B; b: import('x').C } | { c: import('x').D };",
+            "export type A = {_:import('x');} | {};",
+        ),
+        (
+            "declare const a: 1; type b = 2; declare namespace C { export { b, a as c }; } declare namespace D { export { b } } export {};",
+            "declare const a: 1; type b = 2; declare namespace C {0; export { b, a as c }; } declare namespace D { export { b } } export {};",
+        ),
+        (
+            "declare const a: 1; declare namespace C { type a = 1; export { a }; } export {};",
+            "declare const a: 1; declare namespace C { type a = 1; export { a }; } export {};",
+        ),
+        (
+            "/// <reference types='x' />\n/** a */ export /* b */ type A = B // c\n/** d\n */export type C = D;",
+            "/// <reference types='x' />\n/** a */ export   type A = B  \n\nexport type C = D;",
+        ),
+        ("export declare const a: { /* } */ b: 1 // }\n };", "export declare const a: {};"),
+        ("\u{feff}export interface A { a: '日本語' }", "\u{feff}export interface A {}"),
+    ]
+    for (text, expected) in cases { assert outlined(text) == expected }
+}
+
+test "leaves scripts and broken files alone" {
+    for text in [
+        "interface A { b: 1 }",
+        "type A = import('x').B;",
+        "export interface A { b: 1",
+        "export namespace A {",
+    ] { assert outlined(text) == "none" }
+}
+
+test "reads an import only outside comments and across white space" {
+    assert outlined("export type A = { a: 1; //import\n('x') };") == "export type A = {};"
+    assert outlined("export type A = { a: import\u{a0}\n(\u{3000}'x') };") == "export type A = {_:import\u{a0}\n(\u{3000}'x');};"
+}
