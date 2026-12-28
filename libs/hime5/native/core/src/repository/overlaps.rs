@@ -120,9 +120,9 @@ pub fn describe(values: &[OwnedValue]) -> String {
 }
 
 fn describe_owners(owners: &[&Owner]) -> String {
-    let described = owners
-        .iter()
-        .map(|Owner { concept, .. }| format!("{} ({})", concept.id, concept.name));
+    let described = owners.iter().map(|Owner { concept, .. }| {
+        format!("{} ({}) at {}", concept.id, concept.name, concept.place())
+    });
     described.collect::<Vec<_>>().join(", ")
 }
 

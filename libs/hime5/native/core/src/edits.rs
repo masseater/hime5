@@ -93,7 +93,8 @@ fn fix_of(file: P<SourceFile>, edit: Edit) -> Fix {
         |index: usize| syntax::utf16_offset(file, u32::try_from(index).unwrap_or(u32::MAX));
     let breaks = file.text().contains("\r\n");
     Fix {
-        range: (offset(edit.start), offset(edit.end)),
+        start: offset(edit.start),
+        end: offset(edit.end),
         text: if breaks {
             edit.replacement.replace('\n', "\r\n")
         } else {

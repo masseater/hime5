@@ -5,7 +5,7 @@ import {
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Record as Rec, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, Schema, String as Str, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
 import { readRepository } from "#/reading.ts";
@@ -57,14 +57,19 @@ const dependingOn = (...names: readonly string[]): Effect.Effect<string, Schema.
     ),
   });
 
-const findingsWhere = Effect.fn(function* findingsWhere(
-  files: Readonly<Record<string, string>>,
-  kept: (problem: Problem) => boolean,
-) {
+const problemsIn = Effect.fn(function* problemsIn(files: Readonly<Record<string, string>>) {
   const fixtures = yield* FixtureFiles;
   const root = yield* fixtureRepository(files);
   yield* fixtures.commitAll(root);
   const { problems } = yield* readRepository(root);
+  return problems;
+});
+
+const findingsWhere = Effect.fn(function* findingsWhere(
+  files: Readonly<Record<string, string>>,
+  kept: (problem: Problem) => boolean,
+) {
+  const problems = yield* problemsIn(files);
   return pipe(
     problems,
     Arr.filter(kept),
@@ -1041,4 +1046,51 @@ layer(fixtureLayer)("upstream .d.ts owners", (it) => {
     "enforces owner-value-set and owned-literal against upstream .d.ts owners",
     () => enforcesUpstreamDtsValueSetsAndOwnedLiterals,
   );
+});
+
+/** @hime5 hime5.test.owner-place.colors */
+const COLORS_FILE = pipe(
+  [
+    "/** @hime5 app.colors */",
+    'export const COLORS = ["red", "green"] as const;',
+    "export type Color = (typeof COLORS)[number];",
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.owner-place.use */
+const USE_FILE = pipe(
+  [
+    'import { COLORS } from "./colors.ts";',
+    'import type { Color } from "./colors.ts";',
+    'export type Restated = "red" | "green";',
+    'export const isRed = (color: Color): boolean => color === "red";',
+    'export const extended = [...COLORS, "blue"] as const;',
+    "/** @hime5 app.colors */",
+    'export const OTHER = ["cyan", "pink"] as const;',
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.owner-place.names-where-the-owner-is */
+const namesWhereTheOwnerIs = Effect.gen(function* namesWhereTheOwnerIs() {
+  const problems = yield* problemsIn({ "src/colors.ts": COLORS_FILE, "src/use.ts": USE_FILE });
+  const firstSentences = pipe(
+    problems,
+    Arr.filter((problem) => !isConceptTag(problem)),
+    Arr.map(({ line, message }) => `${String(line)} ${Arr.headNonEmpty(Str.split(message, ". "))}`),
+  );
+
+  expect(firstSentences).toStrictEqual([
+    '3 The values "green" | "red" are owned by app.colors (COLORS) at src/colors.ts:2',
+    '4 "red" is a value of app.colors (COLORS) at src/colors.ts:2',
+    '5 This set adds "blue" to app.colors (COLORS) at src/colors.ts:2',
+    "7 The concept app.colors is already defined at src/colors.ts:2.",
+  ]);
+});
+
+layer(fixtureLayer)("the place of an owner", (it) => {
+  it.effect("is in every message that names an owner", () => namesWhereTheOwnerIs);
 });

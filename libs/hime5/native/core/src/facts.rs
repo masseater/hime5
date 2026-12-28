@@ -9,7 +9,8 @@ pub type Known = &'static str;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Fix {
-    pub range: (u32, u32),
+    pub start: u32,
+    pub end: u32,
     pub text: String,
 }
 
@@ -33,6 +34,12 @@ pub struct Concept {
     pub column: usize,
     pub package: Option<Text>,
     pub upstream: bool,
+}
+
+impl Concept {
+    pub fn place(&self) -> String {
+        format!("{}:{}", self.file, self.line)
+    }
 }
 
 #[derive(Clone, Debug)]

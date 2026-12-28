@@ -10,7 +10,7 @@ fetchRetryMaxtimeout: 120000
 catalogMode: prefer
 
 catalog:
-  "@r_masseater/kestrion": 0.2.3
+  "@r_masseater/pnpm-files": 0.1.0
   "@effect/sql-sqlite-node": 4.2.2
   "@effect/platform-node": 4.2.2
   "@effect/platform-node-shared": 4.2.2
@@ -18,10 +18,10 @@ catalog:
   "@npmcli/package-json": 8.0.1
   "@r_masseater/msch": 0.208.1
   "@r_masseater/glossary": 0.2.2
-  "@r_masseater/node-repo": 0.20.4
+  "@r_masseater/node-repo": 0.21.0
   "@r_masseater/quinvaro": 0.5.3
-  "@r_masseater/vpa": 0.9.0
-  "@r_masseater/vpa-lintframe": 0.13.0
+  "@r_masseater/vpa": 0.10.0
+  "@r_masseater/vpa-lintframe": 0.14.0
   "@types/node": 26.6.12
   oxlint-tsgolint: 7.1.2000
   pathe: 2.0.3
@@ -50,7 +50,7 @@ permissions:
     skills: true
   "@r_masseater/msch":
     skills: true
-  "@r_masseater/kestrion":
+  "@r_masseater/pnpm-files":
     skills: true
   "@r_masseater/node-repo":
     skills: true

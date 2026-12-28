@@ -40,7 +40,7 @@ export interface Problem {
   readonly column: number;
   readonly rule: string;
   readonly message: string;
-  readonly fix?: { readonly range: readonly [start: number, end: number]; readonly text: string };
+  readonly fix?: { readonly start: number; readonly end: number; readonly text: string };
 }
 
 /** @hime5 hime5.types.concepts */

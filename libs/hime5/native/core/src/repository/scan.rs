@@ -105,12 +105,17 @@ impl<'facts> Scan<'facts> {
         let mut findings = Vec::new();
         for &concept in &self.concepts {
             let same = earlier.entry(&concept.id).or_default();
-            if !concept.upstream
-                && same
-                    .iter()
-                    .any(|other| !is_published_copy(other, &self.packages))
+            let first = same
+                .iter()
+                .find(|other| !is_published_copy(other, &self.packages));
+            if let Some(first) = first
+                && !concept.upstream
             {
-                let message = format!("The concept {} is already defined.", concept.id);
+                let message = format!(
+                    "The concept {} is already defined at {}.",
+                    concept.id,
+                    first.place()
+                );
                 findings.push(finding(concept, message));
             }
             same.push(concept);

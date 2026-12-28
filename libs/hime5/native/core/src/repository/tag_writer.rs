@@ -63,7 +63,7 @@ impl Units<'_> {
 }
 
 fn fixed(text: &str, fixes: &mut [&Fix]) -> String {
-    fixes.sort_by_key(|fix| fix.range);
+    fixes.sort_by_key(|fix| (fix.start, fix.end));
     let mut units = Units {
         text,
         byte: 0,
@@ -71,14 +71,15 @@ fn fixed(text: &str, fixes: &mut [&Fix]) -> String {
     };
     let mut written = String::with_capacity(text.len() + fixes.len() * 64);
     let mut from = 0;
-    for Fix {
-        range,
-        text: replacement,
+    for &&Fix {
+        start,
+        end,
+        text: ref replacement,
     } in fixes.iter()
     {
-        written.push_str(&text[from..units.byte_at(range.0)]);
+        written.push_str(&text[from..units.byte_at(start)]);
         written.push_str(replacement);
-        from = units.byte_at(range.1);
+        from = units.byte_at(end);
     }
     written.push_str(&text[from..]);
     written
@@ -200,7 +201,8 @@ mod tests {
             line: 1,
             column: 14,
             fix: Some(Fix {
-                range: (0, 0),
+                start: 0,
+                end: 0,
                 text: TAG.to_owned(),
             }),
             name: "LIMIT".into(),

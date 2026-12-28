@@ -18,6 +18,7 @@ const MISPLACED: &str = "@hime5 registers a concept only on a module-scope const
 pub struct Owner {
     pub key: Key,
     pub concept: String,
+    pub place: String,
     pub values: Values,
 }
 
@@ -80,6 +81,7 @@ impl Project<'_> {
             scan.owners.push(Rc::new(Owner {
                 key,
                 concept: concept.to_owned(),
+                place: placed.place(),
                 values,
             }));
         }
@@ -145,6 +147,7 @@ impl Project<'_> {
             scan.owners.push(Rc::new(Owner {
                 key,
                 concept: concept.to_owned(),
+                place: placed.place(),
                 values,
             }));
         }
