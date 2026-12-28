@@ -33,6 +33,7 @@ pub struct Dependency {
 pub struct Package {
     pub directory: String,
     pub name: Option<String>,
+    pub declared: Vec<String>,
     pub dependencies: Vec<Dependency>,
 }
 
@@ -44,6 +45,7 @@ pub struct Packages {
 struct Local {
     directory: String,
     name: Option<String>,
+    declared: Vec<String>,
     installed: Vec<Installed>,
 }
 
@@ -328,6 +330,7 @@ fn local_in(files: &impl Files, directory: String) -> Local {
     });
     Local {
         installed: installed.collect(),
+        declared: manifest.names().map(str::to_owned).collect(),
         name: manifest.name,
         directory,
     }
@@ -502,6 +505,7 @@ impl Packages {
                 dependencies: found.dependencies_of(&local),
                 directory: local.directory,
                 name: local.name,
+                declared: local.declared,
             })
             .collect();
         Self {

@@ -21,12 +21,6 @@ const DARK_CALL_LINE = 5;
 /** @hime5 hime5.test.report.light-compare-line */
 const LIGHT_COMPARE_LINE = 6;
 
-/** @hime5 hime5.test.report.step-compare-line */
-const STEP_COMPARE_LINE = 7;
-
-/** @hime5 hime5.test.report.matched-step-value */
-const MATCHED_STEP_VALUE = 2;
-
 /** @hime5 hime5.test.report.tsconfig */
 const TSCONFIG = {
   compilerOptions: {
@@ -122,6 +116,67 @@ const buildFixture = Effect.gen(function* buildFixture() {
   return root;
 });
 
+/** @hime5 hime5.test.report.positions-source */
+const POSITIONS_SOURCE = pipe(
+  [
+    "export const plain = (label: string): string => label;",
+    'plain("dark");',
+    "export const maybe = (label?: string | number): unknown => label;",
+    'maybe("dark");',
+    "export const isDark = <Label extends string>(label: Label): boolean =>",
+    '  label === "dark";',
+    'export const paint = (shade: "dark" | "pale" | undefined): unknown => shade;',
+    'paint("dark");',
+    'export const only = (shade: "dark"): unknown => shade;',
+    'only("dark");',
+    'plain("");',
+    'plain("0");',
+    "",
+  ],
+  Arr.join("\n"),
+);
+
+/** @hime5 hime5.test.report.lists-only-literals-that-an-owner-can-replace */
+const listsOnlyLiteralsThatAnOwnerCanReplace = Effect.gen(
+  function* listsOnlyLiteralsThatAnOwnerCanReplace() {
+    const fixtures = yield* FixtureFiles;
+    const tsconfig = yield* encodeJson(TSCONFIG);
+    const root = yield* directoryWith({
+      "package.json": yield* encodeJson({ name: "root" }),
+      "packages/theme/package.json": yield* encodeJson({ name: "theme" }),
+      "packages/theme/tsconfig.json": tsconfig,
+      "packages/theme/src/modes.ts":
+        '/** @hime5 theme.modes */\nexport const MODES = ["light", "dark", "", "0"] as const;\n',
+      "packages/theme/src/positions.ts": POSITIONS_SOURCE,
+      "packages/shop/package.json": yield* encodeJson({
+        name: "shop",
+        devDependencies: { theme: "workspace:*" },
+      }),
+      "packages/shop/tsconfig.json": tsconfig,
+      "packages/shop/src/positions.ts": POSITIONS_SOURCE,
+      "packages/apart/package.json": yield* encodeJson({ name: "apart" }),
+      "packages/apart/tsconfig.json": tsconfig,
+      "packages/apart/src/positions.ts": POSITIONS_SOURCE,
+    });
+    yield* fixtures.commitAll(root);
+    const report = yield* reportRepository(root);
+
+    expect(
+      pipe(
+        report.nonOwnerLiterals,
+        Arr.map((site) => site.location),
+      ),
+    ).toStrictEqual([
+      "packages/shop/src/positions.ts:2:7",
+      "packages/shop/src/positions.ts:4:7",
+      "packages/shop/src/positions.ts:6:13",
+      "packages/theme/src/positions.ts:2:7",
+      "packages/theme/src/positions.ts:4:7",
+      "packages/theme/src/positions.ts:6:13",
+    ]);
+  },
+);
+
 const assertClusterSections = (report: InspectionReport): void => {
   expect(
     pipe(
@@ -160,7 +215,6 @@ const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
   ).toStrictEqual([
     ["src/usage.ts", DARK_CALL_LINE, "dark", "string"],
     ["src/usage.ts", LIGHT_COMPARE_LINE, "light", "string"],
-    ["src/usage.ts", STEP_COMPARE_LINE, MATCHED_STEP_VALUE, "number"],
   ]);
 
   expect(
@@ -195,7 +249,7 @@ const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
 const assertFormattedSummary = (formatted: string): void => {
   expect(formatted).toContain("Similar shapes (1):");
   expect(formatted).toContain("Equal value sets (2):");
-  expect(formatted).toContain("Owner literals in non-owner positions (3):");
+  expect(formatted).toContain("Owner literals in non-owner positions (2):");
   expect(formatted).toContain("Distinct value sets (2):");
 };
 
@@ -219,5 +273,10 @@ layer(fixtureLayer)("reportRepository", (it) => {
   it.effect(
     "outputs similar shapes, equal value sets including numeric coincidences, non-owner literals, and @hime5-distinct rationales without blocking",
     () => reportsAllFourSectionsOnACleanRepository,
+  );
+
+  it.effect(
+    "lists a literal only where its position takes every value of the owner, the value is a name and its package can import the owner",
+    () => listsOnlyLiteralsThatAnOwnerCanReplace,
   );
 });

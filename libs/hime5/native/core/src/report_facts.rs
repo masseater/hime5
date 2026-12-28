@@ -9,7 +9,7 @@ use tsrs_core::P;
 use crate::analysis::Spans;
 use crate::consts::literal_value_at;
 use crate::facts::{ConceptDetail, LooseLiteral, ReportFacts};
-use crate::literals::{expected_owners_of, is_module_specifier};
+use crate::literals::{expected_owners_of, is_module_specifier, is_name};
 use crate::lookup::Lookup;
 use crate::owners::{Scan, owned_values};
 use crate::project::{Key, Place, Project, ProjectFile, key_of};
@@ -154,6 +154,14 @@ impl Project<'_> {
                 .checker
                 .get_base_type_of_literal_type_exported(own)
         });
+        let accepted = self.reader.accepted_by(t);
+        let is_coincidence = match value {
+            Value::Text(text) => accepted.any_text && !is_name(text),
+            Value::Number(_) => accepted.any_number,
+        };
+        if is_coincidence {
+            return None;
+        }
         let expected_type = self.type_text(t, None);
         let Place { file, line, column } = self.place_of(node);
         Some(LooseLiteral {
@@ -162,6 +170,7 @@ impl Project<'_> {
             column,
             value: value.into(),
             expected_type,
+            accepted,
         })
     }
 
@@ -185,7 +194,7 @@ impl Project<'_> {
         found
     }
 
-    pub fn report_facts(&mut self, scan: Scan) -> ReportFacts {
+    pub fn report_facts(&mut self, scan: Scan, dependencies: Vec<String>) -> ReportFacts {
         let files = Rc::clone(&self.files);
         let mut concepts = Vec::new();
         for file in files.iter().filter(|file| !file.is_test) {
@@ -200,6 +209,7 @@ impl Project<'_> {
             owner_scan: scan.facts,
             concepts,
             literals,
+            dependencies,
         }
     }
 }

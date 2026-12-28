@@ -14,6 +14,7 @@ use crate::value::OwnedValue;
 const OWNER_RULE: &str = "owner-annotation";
 const MISSING_ID: &str = "@hime5 needs a concept id.";
 const MISPLACED: &str = "@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.";
+const GENERIC: &str = "@hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.";
 
 pub struct Owner {
     pub key: Key,
@@ -91,7 +92,12 @@ impl Project<'_> {
     fn scan_annotated(&mut self, node: P<Node>, concept: &str, scan: &mut Scan) {
         let is_type = is_module_type(node);
         if !is_type && !is_module_const(node) {
-            let problem = self.scan_problem_at(node, MISPLACED);
+            let message = if syntax::is_generic(node) {
+                GENERIC
+            } else {
+                MISPLACED
+            };
+            let problem = self.scan_problem_at(node, message);
             scan.facts.problems.push(problem);
             return;
         }

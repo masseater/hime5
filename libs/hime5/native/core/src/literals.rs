@@ -18,7 +18,7 @@ use crate::value::Value;
 
 const REQUIRE: &str = "require";
 
-fn is_name(text: &str) -> bool {
+pub fn is_name(text: &str) -> bool {
     text.len() >= 2
         && text.bytes().all(|byte| {
             byte.is_ascii_alphanumeric()
