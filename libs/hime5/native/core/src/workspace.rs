@@ -8,11 +8,12 @@ use tsrs_ast::SourceFile;
 use tsrs_compiler::{Context, Program};
 use tsrs_core::arena::Region;
 use tsrs_core::{CompilerOptions, P};
+use tsrs_vfs::osvfs;
 
 use crate::analysis::facts_of;
 use crate::engine::{self, ConfigHost, Loaded, ProgramOwner, Shared};
 use crate::facts::{ProjectFacts, ReportFacts};
-use crate::inputs::{Dependency, Inputs, Package};
+use crate::inputs::{Dependency, Inputs, Package, Packages};
 use crate::library::{Detail, Libraries, Library};
 use crate::nodes::nodes_in;
 use crate::owners::Scan;
@@ -69,6 +70,17 @@ impl Workspace {
             },
             inputs,
         }
+    }
+
+    fn packages(&self) -> Packages {
+        let mut found = self.inputs.packages(&self.root, &self.configs);
+        if cfg!(windows) {
+            let packages = found.packages.iter_mut();
+            for dependency in packages.flat_map(|package| &mut package.dependencies) {
+                dependency.declarations = osvfs::fs().realpath(&dependency.declarations);
+            }
+        }
+        found
     }
 
     fn config_at(&self, path: &str) -> Option<Config> {
@@ -224,7 +236,7 @@ impl Workspace {
     ) -> Vec<Found> {
         let region = Region::new_scratch(FIRST_CHUNK);
         let (parsed, found) = std::thread::scope(|scope| {
-            let found = scope.spawn(|| self.inputs.packages(&self.root, &self.configs));
+            let found = scope.spawn(|| self.packages());
             let parsed: Vec<Option<Config>> = tsrs_compiler::worker_pool().install(|| {
                 let _scope = region.enter();
                 self.configs
