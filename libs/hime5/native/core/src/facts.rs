@@ -162,6 +162,25 @@ pub struct ConceptDetail {
     pub properties: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Accepted {
+    pub any_text: bool,
+    pub any_number: bool,
+    pub values: Vec<OwnedValue>,
+}
+
+impl Accepted {
+    pub fn holds_all(&self, values: &[OwnedValue]) -> bool {
+        values.iter().all(|value| {
+            let holds_kind = match value {
+                OwnedValue::Text(_) => self.any_text,
+                OwnedValue::Number(_) => self.any_number,
+            };
+            holds_kind || self.values.contains(value)
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct LooseLiteral {
     pub file: Text,
@@ -169,6 +188,7 @@ pub struct LooseLiteral {
     pub column: usize,
     pub value: OwnedValue,
     pub expected_type: String,
+    pub accepted: Accepted,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -176,4 +196,5 @@ pub struct ReportFacts {
     pub owner_scan: OwnerScan,
     pub concepts: Vec<ConceptDetail>,
     pub literals: Vec<LooseLiteral>,
+    pub dependencies: Vec<String>,
 }

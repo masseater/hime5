@@ -294,7 +294,7 @@ impl Workspace {
     pub fn report_facts(&self) -> Vec<ReportFacts> {
         self.each_project(|config, package| {
             self.with_project(config, package, |mut project, scan| {
-                project.report_facts(scan)
+                project.report_facts(scan, package.declared.clone())
             })
         })
     }

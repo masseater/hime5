@@ -8,9 +8,10 @@ use tsrs_checker::{
 use tsrs_compiler::Program;
 use tsrs_core::P;
 
+use crate::facts::Accepted;
 use crate::jsdoc::{Annotation, Marks};
 use crate::syntax::{self, NODE_MODULES};
-use crate::value::Value;
+use crate::value::{OwnedValue, Value};
 
 pub type Values = Rc<[Value<'static>]>;
 pub type Symbols = Rc<[P<Symbol>]>;
@@ -279,6 +280,27 @@ impl<'checker> Reader<'checker> {
             admits_unnamed: values.len() != members,
             values: values.into(),
         })
+    }
+
+    pub fn accepted_by(&mut self, t: P<Type>) -> Accepted {
+        let t = if t.flags().intersects(TypeFlags::Instantiable) {
+            let constraint = self.checker.get_base_constraint_of_type_exported(t);
+            constraint.unwrap_or_else(|| self.checker.get_unknown_type())
+        } else {
+            t
+        };
+        let string = self.checker.get_string_type();
+        let number = self.checker.get_number_type();
+        let members = if t.is_union() { t.types() } else { &[t] };
+        Accepted {
+            any_text: self.checker.is_type_assignable_to_exported(string, t),
+            any_number: self.checker.is_type_assignable_to_exported(number, t),
+            values: members
+                .iter()
+                .filter_map(|&member| literal_value_of(member))
+                .map(OwnedValue::from)
+                .collect(),
+        }
     }
 
     pub fn is_object_type(&mut self, t: P<Type>) -> bool {

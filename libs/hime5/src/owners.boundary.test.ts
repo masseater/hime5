@@ -30,6 +30,14 @@ const defaultFiles = Effect.gen(function* defaultFiles() {
   return { "package.json": packageJson, "tsconfig.json": tsconfig };
 });
 
+/** @hime5 hime5.test.owners.generic-type-message */
+const GENERIC_TYPE_MESSAGE =
+  "@hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.";
+
+/** @hime5 hime5.test.owners.misplaced-tag-message */
+const MISPLACED_TAG_MESSAGE =
+  "@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.";
+
 const fixtureRepository = Effect.fn(function* fixtureRepository(
   files: Readonly<Record<string, string>>,
 ) {
@@ -187,6 +195,40 @@ const reportsAnnotationsThatCannotRegisterAnOw = Effect.gen(
     ]);
   },
 );
+
+/** @hime5 hime5.test.owners.says-that-a-generic-type-takes-no-tag */
+const saysThatAGenericTypeTakesNoTag = Effect.gen(function* saysThatAGenericTypeTakesNoTag() {
+  const fixtures = yield* FixtureFiles;
+  const root = yield* fixtureRepository({
+    "src/job.ts": pipe(
+      [
+        "/** @hime5 app.job */",
+        "export interface Job<Asked> {",
+        "  readonly asked: Asked;",
+        "}",
+        "/** @hime5 app.pair */",
+        "export type Pair<Item> = readonly [Item, Item];",
+        "/** @hime5 app.run */",
+        "export function run(): void {}",
+        "",
+      ],
+      Arr.join("\n"),
+    ),
+  });
+  yield* fixtures.commitAll(root);
+  const { problems } = yield* readRepository(root);
+
+  expect(
+    pipe(
+      problems,
+      Arr.map(({ line, message }) => `${String(line)} ${message}`),
+    ),
+  ).toStrictEqual([
+    `2 ${GENERIC_TYPE_MESSAGE}`,
+    `6 ${GENERIC_TYPE_MESSAGE}`,
+    `8 ${MISPLACED_TAG_MESSAGE}`,
+  ]);
+});
 
 /** @hime5 hime5.test.owners.requires-a-concept-on-every-module-value */
 const requiresAConceptOnEveryModuleValue = Effect.gen(
@@ -454,6 +496,8 @@ layer(fixtureLayer)("repository owners", (it) => {
     "reports annotations that cannot register an owner",
     () => reportsAnnotationsThatCannotRegisterAnOw,
   );
+
+  it.effect("says that a generic type takes no tag", () => saysThatAGenericTypeTakesNoTag);
 
   it.effect(
     "requires a concept on every module-scope constant that holds a value",

@@ -7,7 +7,7 @@ use super::clusters::{
 use super::finding::compare_places;
 use super::overlaps::describe;
 use super::scan::{Holding, Scan, relation_of};
-use crate::facts::{Candidate, Known, LooseLiteral, ReportFacts};
+use crate::facts::{Candidate, Known, LooseLiteral, Owner, ReportFacts};
 use crate::strings;
 use crate::syntax::is_test_path;
 use crate::value::{OwnedValue, Value};
@@ -60,35 +60,58 @@ pub struct Report<'facts> {
     pub distinct_values: Vec<DistinctValues<'facts>>,
 }
 
-fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<Member<'facts>>> {
+fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<&'facts Owner>> {
     let mut owners = scan.owners.clone();
     owners.sort_by(|left, right| strings::compare(&left.concept.id, &right.concept.id));
-    let mut found: FxHashMap<Value<'_>, Vec<Member<'_>>> = FxHashMap::default();
+    let mut found: FxHashMap<Value<'_>, Vec<&Owner>> = FxHashMap::default();
     for owner in owners {
         for value in &owner.values {
-            let members = found.entry(value.borrowed()).or_default();
-            members.push((&owner.concept).into());
+            found.entry(value.borrowed()).or_default().push(owner);
         }
     }
     found
 }
 
+fn can_import(project: &ReportFacts, package: Option<&str>) -> bool {
+    project.owner_scan.package.as_deref() == package
+        || package.is_some_and(|name| project.dependencies.iter().any(|held| held == name))
+}
+
 fn owned_literals<'facts>(
     scan: &Scan<'facts>,
-    literals: impl Iterator<Item = &'facts LooseLiteral>,
+    projects: &'facts [ReportFacts],
 ) -> Vec<OwnedLiteral<'facts>> {
     let owners = owners_by_value(scan);
     let mut seen = FxHashSet::default();
-    let mut found: Vec<_> = literals
-        .filter_map(|literal| {
+    let mut found: Vec<_> = projects
+        .iter()
+        .flat_map(|project| {
+            project
+                .literals
+                .iter()
+                .map(move |literal| (project, literal))
+        })
+        .filter_map(|(project, literal)| {
             let LooseLiteral {
                 file,
                 line,
                 column,
                 value,
                 expected_type,
+                accepted,
             } = literal;
-            let owners = owners.get(&value.borrowed())?;
+            let owners: Vec<Member<'_>> = owners
+                .get(&value.borrowed())?
+                .iter()
+                .filter(|owner| {
+                    accepted.holds_all(&owner.values)
+                        && can_import(project, owner.concept.package.as_deref())
+                })
+                .map(|owner| (&owner.concept).into())
+                .collect();
+            if owners.is_empty() {
+                return None;
+            }
             seen.insert((file, line, column, value.borrowed()))
                 .then(|| OwnedLiteral {
                     file,
@@ -97,7 +120,7 @@ fn owned_literals<'facts>(
                     location: Location::new(file, *line, *column),
                     value,
                     expected_type,
-                    owners: owners.clone(),
+                    owners,
                 })
         })
         .collect();
@@ -171,7 +194,7 @@ pub fn report<'facts>(repository: &'facts str, facts: &'facts [ReportFacts]) -> 
         repository,
         similar_shapes: similar_shapes(&definitions),
         equal_values: equal_values(&definitions),
-        owned_literals: owned_literals(&scan, facts.iter().flat_map(|project| &project.literals)),
+        owned_literals: owned_literals(&scan, facts),
         distinct_values: all_distinct_values(&scan),
     }
 }

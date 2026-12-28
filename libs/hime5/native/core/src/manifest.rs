@@ -167,6 +167,11 @@ impl Manifest {
             .collect()
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.runtime()
+            .chain(self.development.iter().map(|(name, _)| name.as_str()))
+    }
+
     pub fn runtime(&self) -> impl Iterator<Item = &str> {
         self.dependencies
             .iter()

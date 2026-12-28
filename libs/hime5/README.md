@@ -59,7 +59,7 @@ vp exec hime5 concepts --json
 vp exec hime5 compare a.json b.json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in non-owner positions, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
 
 ## Write a rule
 

@@ -19,7 +19,7 @@ vp run hime5
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository, or for a file that `.gitignore` excludes or that no `tsconfig.json` includes, it reports nothing and still exits 0, so a clean result there proves nothing.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's, and every `@hime5-distinct` allowance with its reason.
+After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, and every `@hime5-distinct` allowance with its reason.
 
 ## Core Patterns
 
@@ -51,6 +51,7 @@ export const PAGE_SIZE = 25;
 - Effect values that only look constructible need a tag too: `Schema.Literals`, `Schema.Struct`, `Schema.Enum`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit` and `Workflow` constants.
 - No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedErrorClass`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
 - A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY: readonly CartLine[] = []`, needs no tag but may carry one.
+- Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept, and its value written elsewhere is not reported.
 - A constant in a test file needs a tag, but it never becomes an owner, and literals in test files are never reported as owned literals.
 
 ### Derive a set from its owner
@@ -107,6 +108,7 @@ A union of two owners, or a new tagged object that spreads the owner (`{ ...ORDE
 - `The concept <id> is already defined at <file>:<line>.`: if both declarations mean the same thing, keep one, export it, and derive or import at the other place. If they mean different things, rename one id so that each names its own meaning.
 - `@hime5 needs a concept id.`: write the id after the tag.
 - `@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.`: remove the tag from the function, class, property or local declaration.
+- `@hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.`: remove the tag, and tag the constants and types that fill the template if they name concepts.
 - The other `owner-annotation` messages concern `@hime5-distinct`; the next section gives its form.
 
 ### Allow a coincident set with @hime5-distinct only when the meanings are independent
