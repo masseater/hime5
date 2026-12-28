@@ -67,7 +67,6 @@ export default defineConfig({
         dependsOn: ["blood:dev"],
         cache: { input: ["native/blood/**"], output: [] },
       },
-      vitest: { command: "vp test run", dependsOn: ["native"], cache: false },
       test: { ...addonTest(), dependsOn: ["native", "cargo-test", "blood:test"] },
     },
   },

@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [windows-latest]
+        ref: [main, claude/blood-port, claude/rust-writeback]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -24,6 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ matrix.ref }}
       - uses: masseater/ecosystems/.github/shared-actions/setup@4d39213865b4f9b6960db907a304d5fcd7863e8e
         id: setup
         with:
@@ -32,8 +34,5 @@ jobs:
       - run: vp run -r native
         working-directory: ${{ steps.setup.outputs.root }}
       - if: always()
-        run: vp run -r blood:test
-        working-directory: ${{ steps.setup.outputs.root }}
-      - if: always()
-        run: vp run -r vitest
-        working-directory: ${{ steps.setup.outputs.root }}
+        run: vp test run
+        working-directory: libs/hime5
