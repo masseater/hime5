@@ -846,6 +846,43 @@ const acceptsThePublishedCopyOfTheSamePackage = Effect.gen(
   },
 );
 
+const projectOf = (include: string): Effect.Effect<string, Schema.SchemaError> =>
+  stringifyUnknown({
+    compilerOptions: { module: "preserve", moduleResolution: "bundler", noEmit: true, types: [] },
+    include: [include],
+  });
+
+/** @hime5 hime5.test.upstream-owners.published-copy-of-bundled-workspace */
+const acceptsThePublishedCopyOfABundledWorkspace = Effect.gen(
+  function* acceptsThePublishedCopyOfABundledWorkspace() {
+    const manifest = yield* UPSTREAM_MANIFEST;
+    const packageJson = yield* dependingOn("@r_masseater/upstream-pkg");
+    const publicPackage = yield* stringifyUnknown({ name: "@r_masseater/upstream-pkg" });
+    const bundledPackage = yield* stringifyUnknown({ name: "bundled", private: true });
+    const tsconfig = yield* projectOf("src");
+    const findings = yield* findingsIn({
+      ...upstreamWith(manifest),
+      "package.json": packageJson,
+      "libs/public/package.json": publicPackage,
+      "libs/public/tsconfig.json": tsconfig,
+      "libs/public/src/index.ts": 'export { UPSTREAM_STATUSES } from "../../bundled/src/status";\n',
+      "libs/bundled/package.json": bundledPackage,
+      "libs/bundled/tsconfig.json": tsconfig,
+      "libs/bundled/src/status.ts": pipe(
+        [
+          "/** @hime5 upstream.status */",
+          'export const UPSTREAM_STATUSES = ["open", "closed"] as const;',
+          "",
+        ],
+        Arr.join("\n"),
+      ),
+      "src/main.ts": 'export type { UpstreamStatus } from "@r_masseater/upstream-pkg";\n',
+    });
+
+    expect(findings).toStrictEqual([]);
+  },
+);
+
 /** @hime5 hime5.test.upstream-owners.stale-published-copy */
 const ignoresOwnersOfAStalePublishedCopy = Effect.gen(
   function* ignoresOwnersOfAStalePublishedCopy() {
@@ -988,6 +1025,11 @@ layer(fixtureLayer)("upstream .d.ts owners", (it) => {
   it.effect(
     "accepts the published copy of the package that defines the concepts",
     () => acceptsThePublishedCopyOfTheSamePackage,
+  );
+
+  it.effect(
+    "accepts the published copy of the package that bundles the workspace defining the concepts",
+    () => acceptsThePublishedCopyOfABundledWorkspace,
   );
 
   it.effect(

@@ -59,6 +59,7 @@ pub struct Candidate {
 
 #[derive(Clone, Debug, Default)]
 pub struct OwnerScan {
+    pub package: Option<Text>,
     pub concepts: Vec<Concept>,
     pub owners: Vec<Owner>,
     pub distinct_candidates: Vec<Candidate>,

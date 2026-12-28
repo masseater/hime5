@@ -18,6 +18,7 @@ pub struct Scan<'facts> {
     pub owners: Vec<&'facts Owner>,
     pub candidates: Vec<&'facts Candidate>,
     projects: Vec<&'facts OwnerScan>,
+    packages: FxHashSet<&'facts str>,
 }
 
 pub trait Keyed {
@@ -58,24 +59,17 @@ impl<'facts> Scan<'facts> {
         let found = || scans().flat_map(|scan| &scan.concepts);
         let mut concepts = unique(found());
         concepts.sort_by_key(|concept| !concept.upstream);
-        let local = found().filter(|concept| !concept.upstream);
-        let packages: FxHashSet<&str> = local
-            .filter_map(|concept| concept.package.as_deref())
-            .collect();
+        let packages: FxHashSet<&str> =
+            scans().filter_map(|scan| scan.package.as_deref()).collect();
         let mut owners = unique(scans().flat_map(|scan| &scan.owners));
-        owners.retain(|Owner { concept, .. }| {
-            !concept.upstream
-                || concept
-                    .package
-                    .as_deref()
-                    .is_none_or(|name| !packages.contains(name))
-        });
+        owners.retain(|Owner { concept, .. }| !is_published_copy(concept, &packages));
         let candidates = unique(scans().flat_map(|scan| &scan.distinct_candidates));
         Scan {
             concepts,
             owners,
             candidates,
             projects,
+            packages,
         }
     }
 
@@ -111,7 +105,11 @@ impl<'facts> Scan<'facts> {
         let mut findings = Vec::new();
         for &concept in &self.concepts {
             let same = earlier.entry(&concept.id).or_default();
-            if !concept.upstream && same.iter().any(|other| !is_published_copy(concept, other)) {
+            if !concept.upstream
+                && same
+                    .iter()
+                    .any(|other| !is_published_copy(other, &self.packages))
+            {
                 let message = format!("The concept {} is already defined.", concept.id);
                 findings.push(finding(concept, message));
             }
@@ -145,8 +143,12 @@ fn finding(concept: &Concept, message: String) -> Finding<'_> {
     Finding::new((&concept.file, concept.line, concept.column), RULE, message)
 }
 
-fn is_published_copy(concept: &Concept, other: &Concept) -> bool {
-    other.upstream && concept.package.is_some() && other.package == concept.package
+fn is_published_copy(concept: &Concept, packages: &FxHashSet<&str>) -> bool {
+    concept.upstream
+        && concept
+            .package
+            .as_deref()
+            .is_some_and(|name| packages.contains(name))
 }
 
 pub fn relation_of(candidate: &Candidate, holding: &Holding<'_>) -> Option<Known> {
