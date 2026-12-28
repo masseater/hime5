@@ -14,14 +14,12 @@ const HIME5: ReturnType<typeof defineTool<"hime5", Frame["settings"]["Type"], un
     module: import.meta.url,
     settings: linter.settings,
     check: linter.check,
+    rules: linter.rules,
     cli,
   });
 
 /** @stability experimental */
 export const hime5 = (): typeof HIME5 => HIME5;
-
-/** @stability experimental */
-export const lintRepository: Frame["check"] = linter.check;
 
 export const defineRule: Frame["defineRule"] = linter.defineRule;
 

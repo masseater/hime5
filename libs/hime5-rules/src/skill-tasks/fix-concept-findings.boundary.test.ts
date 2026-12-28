@@ -1,13 +1,8 @@
 import { layer } from "@effect/vitest";
-import { lintRepository, reportRepository } from "@r_masseater/hime5";
+import { hime5, reportRepository } from "@r_masseater/hime5";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
-import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
-import {
-  FixtureFiles,
-  directoryWith,
-  fixtureLayer,
-} from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Layer, Predicate, Record as Rec, Schema, pipe } from "effect";
+import { testRepository } from "@r_masseater/vpa-lintframe/testing";
+import { Array as Arr, Effect, Path, Predicate, Record as Rec, Schema, pipe } from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vite-plus/test";
 
@@ -29,7 +24,6 @@ const taskRepository = Effect.fn(function* taskRepository(
   starting: Readonly<Record<string, string>>,
   solution: Readonly<Record<string, string>>,
 ) {
-  const fixtures = yield* FixtureFiles;
   const manifest = yield* stringify({ name: "@acme/shop", type: "module" });
   const tsconfig = yield* stringify({
     compilerOptions: {
@@ -43,14 +37,12 @@ const taskRepository = Effect.fn(function* taskRepository(
     },
     include: ["src"],
   });
-  const root = yield* directoryWith({
+  return yield* testRepository(hime5(), {
     "package.json": manifest,
     "tsconfig.json": tsconfig,
     ...starting,
     ...solution,
   });
-  yield* fixtures.commitAll(root);
-  return root;
 });
 
 const locationsOf = (entries: readonly { readonly location: string }[]): readonly string[] =>
@@ -59,20 +51,15 @@ const locationsOf = (entries: readonly { readonly location: string }[]): readonl
     Arr.map((entry) => entry.location),
   );
 
-const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
-  const outcome = yield* TestClock.withLive(
-    lintRepository({
-      key: "hime5",
-      root,
-      configFiles: [],
-      settings: recommended(),
-      arguments: [],
-    }),
-  );
+const gradeRepository = Effect.fn(function* gradeRepository({
+  root,
+  lint,
+}: Effect.Success<ReturnType<typeof taskRepository>>) {
+  const findings = yield* TestClock.withLive(lint(recommended()));
   const report = yield* reportRepository(root);
   return {
     problems: pipe(
-      outcome.findings,
+      findings,
       Arr.map((finding) => `${finding.file}:${String(finding.line)} ${finding.rule}`),
     ),
     reported: [
@@ -94,8 +81,8 @@ const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
 });
 
 const moduleOf = Effect.fn(function* moduleOf(root: string, file: string) {
-  const files = yield* RepositoryFiles;
-  const target = files.join(root, file);
+  const path = yield* Path.Path;
+  const target = path.join(root, file);
   const loaded: unknown = yield* Effect.promise(() => import(target));
   return loaded;
 });
@@ -144,8 +131,9 @@ const FIX_BEHAVIOR = {
 };
 
 const gradeFix = Effect.fn(function* gradeFix(solution: Readonly<Record<string, string>>) {
-  const root = yield* taskRepository(FIX_FIXTURE, solution);
-  const graded = yield* gradeRepository(root);
+  const repository = yield* taskRepository(FIX_FIXTURE, solution);
+  const { root } = repository;
+  const graded = yield* gradeRepository(repository);
   const loaded = yield* moduleOf(root, "src/orders.ts");
   const orders = yield* Schema.decodeUnknownEffect(OrdersModule)(loaded);
   const behavior = {
@@ -216,7 +204,7 @@ const newConceptIdFails = Effect.gen(function* newConceptIdFails() {
   ]);
 });
 
-layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer))("skill task: fix-concept-findings", (it) => {
+layer(nodeServicesLayer)("skill task: fix-concept-findings", (it) => {
   it.effect("the starting files fail the check", () => startingFilesFail);
 
   it.effect("deriving every set from the owner passes", () => derivingFromOwnerPasses);

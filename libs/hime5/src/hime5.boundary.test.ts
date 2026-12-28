@@ -1,20 +1,18 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
+import { lintFiles, testRepository } from "@r_masseater/vpa-lintframe/testing";
 import { checkTool } from "@r_masseater/vpa/run";
-import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
 import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
-import { linter } from "./linter.ts";
+import type { linter } from "./linter.ts";
 
 type Hime5Settings = (typeof linter)["settings"]["Type"];
 
-type Outcome = ReturnType<typeof mergeOutcomes>;
-
-type ToolError = Effect.Error<typeof installAll>;
+type Findings = Effect.Success<ReturnType<typeof lintFiles>>;
 
 type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
@@ -70,49 +68,20 @@ const local = definePlugin({
   },
 });
 
-const repository = (
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "hime5-" }).pipe(Effect.orDie);
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, content]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, content)));
-      },
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    yield* spawner
-      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
-      .pipe(Effect.orDie);
-    return root;
-  });
+const linted = (
+  input: Parameters<typeof lintFiles<Hime5Settings>>[1],
+): ReturnType<typeof lintFiles> => TestClock.withLive(lintFiles(hime5(), input));
 
-const checked = (
-  root: string,
-  settings: Hime5Settings,
-  given: readonly string[] = [],
-): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  TestClock.withLive(
-    linter.check({ key: "hime5", root, configFiles: [], settings, arguments: given }),
-  );
-
-const pairsOf = (outcome: Outcome): readonly string[] =>
+const pairsOf = (findings: Findings): readonly string[] =>
   pipe(
-    outcome.findings,
+    findings,
     Arr.map(({ rule, file, line }) => `${rule} ${file}:${String(line)}`),
     Arr.sortBy(Str.Order),
   );
 
 /** @hime5 hime5.test.boundary.refuses-no-rules */
 const refusesNoRules = Effect.gen(function* refusesNoRules() {
-  const root = yield* repository({
+  const { root } = yield* testRepository(hime5(), {
     ...FILES,
     "vite.config.ts": "export default { hime5: {} };\n",
   });
@@ -122,16 +91,18 @@ const refusesNoRules = Effect.gen(function* refusesNoRules() {
 
 /** @hime5 hime5.test.boundary.runs-typescript-and-rust */
 const runsTypeScriptAndRust = Effect.gen(function* runsTypeScriptAndRust() {
-  const root = yield* repository(FILES);
-  const outcome = yield* checked(root, {
-    plugins: { local, rs: nativePlugin(NATIVE) },
-    rules: {
-      "local/concept-tag": "error",
-      "local/owner-count": "error",
-      "rs/small-owner": "error",
+  const findings = yield* linted({
+    files: FILES,
+    settings: {
+      plugins: { local, rs: nativePlugin(NATIVE) },
+      rules: {
+        "local/concept-tag": "error",
+        "local/owner-count": "error",
+        "rs/small-owner": "error",
+      },
     },
   });
-  assert.deepStrictEqual(pairsOf(outcome), [
+  assert.deepStrictEqual(pairsOf(findings), [
     "local/concept-tag src/skipped.ts:1",
     "local/concept-tag src/status.ts:4",
     "local/owner-count src/status.ts:2",
@@ -141,45 +112,52 @@ const runsTypeScriptAndRust = Effect.gen(function* runsTypeScriptAndRust() {
 
 /** @hime5 hime5.test.boundary.turns-one-rule-off */
 const turnsOneRuleOff = Effect.gen(function* turnsOneRuleOff() {
-  const root = yield* repository(FILES);
-  const outcome = yield* checked(root, {
-    plugins: { local, rs: nativePlugin(NATIVE) },
-    rules: {
-      "local/concept-tag": "off",
-      "local/owner-count": "error",
-      "rs/small-owner": ["error", { minimum: 2 }],
+  const findings = yield* linted({
+    files: FILES,
+    settings: {
+      plugins: { local, rs: nativePlugin(NATIVE) },
+      rules: {
+        "local/concept-tag": "off",
+        "local/owner-count": "error",
+        "rs/small-owner": ["error", { minimum: 2 }],
+      },
     },
   });
-  assert.deepStrictEqual(pairsOf(outcome), ["local/owner-count src/status.ts:2"]);
+  assert.deepStrictEqual(pairsOf(findings), ["local/owner-count src/status.ts:2"]);
 });
 
 /** @hime5 hime5.test.boundary.ignores-and-arguments */
 const ignoresAndArguments = Effect.gen(function* ignoresAndArguments() {
-  const root = yield* repository(FILES);
   const settings: Hime5Settings = {
     plugins: { local },
     rules: { "local/concept-tag": "error" },
     ignores: ["src/skipped.ts"],
   };
-  const ignored = yield* checked(root, settings);
+  const ignored = yield* linted({ files: FILES, settings });
   assert.deepStrictEqual(pairsOf(ignored), ["local/concept-tag src/status.ts:4"]);
-  const given = yield* checked(root, { ...settings, ignores: [] }, ["src/skipped.ts"]);
+  const given = yield* linted({
+    files: FILES,
+    settings: { ...settings, ignores: [] },
+    selected: ["src/skipped.ts"],
+  });
   assert.deepStrictEqual(pairsOf(given), ["local/concept-tag src/skipped.ts:1"]);
 });
 
 /** @hime5 hime5.test.boundary.reads-every-extension */
 const readsEveryExtension = Effect.gen(function* readsEveryExtension() {
-  const root = yield* repository({
-    ...FILES,
-    "src/common.cts": "export const COMMON = 3;\n",
-    "src/module.mts": "export const MODULE = 4;\n",
-    "src/view.tsx": "export const VIEW = 5;\n",
+  const findings = yield* linted({
+    files: {
+      ...FILES,
+      "src/common.cts": "export const COMMON = 3;\n",
+      "src/module.mts": "export const MODULE = 4;\n",
+      "src/view.tsx": "export const VIEW = 5;\n",
+    },
+    settings: {
+      plugins: { local },
+      rules: { "local/concept-tag": "error" },
+    },
   });
-  const outcome = yield* checked(root, {
-    plugins: { local },
-    rules: { "local/concept-tag": "error" },
-  });
-  assert.deepStrictEqual(pairsOf(outcome), [
+  assert.deepStrictEqual(pairsOf(findings), [
     "local/concept-tag src/common.cts:1",
     "local/concept-tag src/module.mts:1",
     "local/concept-tag src/skipped.ts:1",
@@ -220,12 +198,14 @@ const UNREAD_CASES: readonly UnreadCase[] = [
 
 const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never, FixtureServices> =>
   Effect.gen(function* refuse() {
-    const root = yield* repository(files);
     const settings: Hime5Settings = {
       plugins: { local },
       rules: { "local/concept-tag": "error" },
     };
-    const failure = yield* checked(root, settings, given).pipe(Effect.flip, Effect.orDie);
+    const failure = yield* linted({ files, settings, selected: given }).pipe(
+      Effect.flip,
+      Effect.orDie,
+    );
     assert.isTrue(
       Str.includes("対象の TypeScript ファイル 1 個を読む tsconfig.json が無い")(failure.message),
     );
@@ -265,26 +245,28 @@ const FILE_START = 0;
 const fixesTags = Effect.gen(function* fixesTags() {
   const missing = "export const LIMIT = 3;\r\n";
   const tag = "/** @hime5 fixture.derived.limit */\n";
-  const root = yield* repository({
-    ...FILES,
-    "src/missing.ts": missing,
-    "src/derived.ts": `import { LIMIT } from "./missing.ts";\n\n${tag}export type Limit = typeof LIMIT;\n`,
-  });
-  const outcome = yield* checked(root, {
-    plugins: { local },
-    rules: { "local/concept-tag": "error" },
+  const findings = yield* linted({
+    files: {
+      ...FILES,
+      "src/missing.ts": missing,
+      "src/derived.ts": `import { LIMIT } from "./missing.ts";\n\n${tag}export type Limit = typeof LIMIT;\n`,
+    },
+    settings: {
+      plugins: { local },
+      rules: { "local/concept-tag": "error" },
+    },
   });
   const fixes = pipe(
-    outcome.findings,
+    findings,
     Arr.filter(({ file }) => file === "src/missing.ts" || file === "src/derived.ts"),
     Arr.map(({ file, fix }) => ({ file, fix })),
   );
   const start = 'import { LIMIT } from "./missing.ts";\n\n'.length;
   assert.deepStrictEqual(fixes, [
-    { file: "src/derived.ts", fix: { range: [start, start + tag.length], text: "" } },
+    { file: "src/derived.ts", fix: { start, end: start + tag.length, text: "" } },
     {
       file: "src/missing.ts",
-      fix: { range: [FILE_START, FILE_START], text: "/** @hime5 shop.missing.limit */\r\n" },
+      fix: { start: FILE_START, end: FILE_START, text: "/** @hime5 shop.missing.limit */\r\n" },
     },
   ]);
 });

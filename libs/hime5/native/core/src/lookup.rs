@@ -5,7 +5,7 @@ use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 use crate::owners::Owner;
-use crate::project::{Key, Project, key_of};
+use crate::project::{Key, Place, Project, key_of};
 use crate::reader::Values;
 use crate::syntax::source_file_of;
 
@@ -23,6 +23,7 @@ pub struct Lookup {
 
 pub struct Holder {
     pub concept: String,
+    pub place: String,
     pub name: &'static str,
     pub values: Values,
 }
@@ -45,6 +46,7 @@ fn unique_owners(owners: Vec<Rc<Owner>>) -> Vec<Rc<Owner>> {
 pub fn holder_of(owner: &Owner) -> Holder {
     Holder {
         concept: owner.concept.clone(),
+        place: owner.place.clone(),
         name: owner.key.name,
         values: Rc::clone(&owner.values),
     }
@@ -53,7 +55,7 @@ pub fn holder_of(owner: &Owner) -> Holder {
 pub fn describe_holders(holders: &[Holder]) -> String {
     holders
         .iter()
-        .map(|holder| format!("{} ({})", holder.concept, holder.name))
+        .map(|holder| format!("{} ({}) at {}", holder.concept, holder.name, holder.place))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -165,8 +167,10 @@ pub fn tagged_type_holders_of(project: &mut Project<'_>, sources: &[P<Symbol>]) 
                 if let Some(values) = reader.finite_values_of(t)
                     && let Some(name) = declaration.name()
                 {
+                    let Place { file, line, .. } = project.place_of(declaration);
                     found.push(Holder {
                         concept,
+                        place: format!("{file}:{line}"),
                         name: name.text(),
                         values,
                     });

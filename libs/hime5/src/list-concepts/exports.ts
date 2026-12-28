@@ -1,4 +1,4 @@
-import { publicEntriesOf } from "@r_masseater/kestrion";
+import { publicEntriesOf } from "@r_masseater/pnpm-files";
 import { readManifest } from "@r_masseater/repo-kit/package-dependencies";
 import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import { declarationsOf, resolvedSymbol } from "@r_masseater/repo-kit/syntax";

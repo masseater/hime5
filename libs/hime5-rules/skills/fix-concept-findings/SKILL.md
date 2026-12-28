@@ -104,7 +104,7 @@ A union of two owners, or a new tagged object that spreads the owner (`{ ...ORDE
 
 ### Resolve owner-annotation findings
 
-- `The concept <id> is already defined.`: if both declarations mean the same thing, keep one, export it, and derive or import at the other place. If they mean different things, rename one id so that each names its own meaning.
+- `The concept <id> is already defined at <file>:<line>.`: if both declarations mean the same thing, keep one, export it, and derive or import at the other place. If they mean different things, rename one id so that each names its own meaning.
 - `@hime5 needs a concept id.`: write the id after the tag.
 - `@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.`: remove the tag from the function, class, property or local declaration.
 - The other `owner-annotation` messages concern `@hime5-distinct`; the next section gives its form.
