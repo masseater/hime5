@@ -1,0 +1,35 @@
+namespace hime5
+
+priv const ANSWERED: u8 = 1
+
+priv const NOTHING: u8 = 2
+
+priv extern service Answer {
+    fn to(receiver: u64, bytes: [u8]) = "hime5_answer"
+}
+
+@export("hime5_outline")
+pub fn outline(text: [u8], receiver: u64) -> u8 {
+    let outline = outline_of(text) ?? return NOTHING
+    provide { Answer } { Answer.to(receiver, outline) }
+    ANSWERED
+}
+
+@export("hime5_listing")
+pub fn listing(root: [u8], receiver: u64) -> u8 {
+    let root = std.text.from_utf8_lossy(root)
+    provide { Answer, std.sys.SystemProcess, std.tasks.PoolTasks } {
+        Answer.to(receiver, std.json.encode(listing_of(root)))
+    }
+    ANSWERED
+}
+
+@export("hime5_packages")
+pub fn packages(root: [u8], configs: [u8], receiver: u64) -> u8 {
+    let root = std.text.from_utf8_lossy(root)
+    let configs = std.text.split(std.text.from_utf8_lossy(configs), "\0")
+    provide { Answer, std.sys.SystemFs, std.tasks.PoolTasks } {
+        Answer.to(receiver, std.json.encode(packages_of(root, configs)))
+    }
+    ANSWERED
+}

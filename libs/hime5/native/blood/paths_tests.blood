@@ -1,0 +1,25 @@
+namespace hime5
+
+test "reads the parts of a path" {
+    assert parent("a/b/c.ts") == "a/b"
+    assert parent("/a") == "/"
+    assert parent("a") == "."
+    assert above("/a") is .Some(_)
+    assert above("/") is .None
+    assert base_name("/a/b/") == "b"
+}
+
+test "goes from one directory to another" {
+    assert relative("/r", "/r/a/b") == "a/b"
+    assert relative("/r/a", "/r/b") == "../b"
+    assert relative("/r", "/s") == "../s"
+}
+
+test "sorts by UTF-16 code units" {
+    assert compare("a", "b") is .Less
+    assert compare("a", "ab") is .Less
+    assert compare("\u{1f600}", "\u{ff01}") is .Less
+    assert compare("\u{ff01}", "\u{1f600}") is .Greater
+    assert compare("\u{65e5}", "\u{1f600}") is .Less
+    assert compare("a", "a") is .Equal
+}

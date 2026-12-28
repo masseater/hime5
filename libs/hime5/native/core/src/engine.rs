@@ -12,7 +12,7 @@ use tsrs_tsoptions::{
 };
 use tsrs_vfs::{FS, bundled, cachedvfs, osvfs, wrapvfs};
 
-use crate::outline::outline_of;
+use crate::inputs::Inputs;
 
 const BYTES_PER_CHARACTER: usize = 10;
 const SMALLEST_FILE_REGION: usize = 4 << 10;
@@ -51,8 +51,8 @@ impl FileCache {
     }
 }
 
-#[derive(Default)]
 pub struct Shared {
+    inputs: &'static dyn Inputs,
     references: tsrs_core::collections::SyncMap<String, Option<P<ParsedCommandLine>>>,
     files: FileCache,
     outlines: FileCache,
@@ -64,6 +64,19 @@ pub struct Shared {
 }
 
 impl Shared {
+    pub fn new(inputs: &'static dyn Inputs) -> Self {
+        Self {
+            inputs,
+            references: tsrs_core::collections::SyncMap::default(),
+            files: FileCache::default(),
+            outlines: FileCache::default(),
+            extended_configs: tsrs_core::collections::SyncMap::default(),
+            package_json_cache: OnceLock::new(),
+            module_resolutions: tsrs_core::collections::SyncMap::default(),
+            regions: Mutex::default(),
+        }
+    }
+
     fn keep<T>(&self, first_chunk: usize, make: impl FnOnce() -> T) -> T {
         let region = tsrs_core::arena::Region::new_in_large_slabs(first_chunk);
         let _scope = region.enter();
@@ -189,7 +202,8 @@ impl Host {
 
     fn outline(&self, opts: &SourceFileParseOptions) -> Option<P<SourceFile>> {
         self.shared.outlines.get(opts, || {
-            let outline = outline_of(&self.fs().read_file(&opts.file_name)?)?;
+            let text = self.fs().read_file(&opts.file_name)?;
+            let outline = self.shared.inputs.outline(&text)?;
             self.shared.keep_file(outline.len(), || {
                 Some(tsrs_parser::parse_source_file_owned(
                     opts.clone(),

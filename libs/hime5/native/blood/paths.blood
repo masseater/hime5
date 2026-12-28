@@ -1,0 +1,87 @@
+namespace hime5
+
+pub const HERE: str = "."
+
+priv const PARENT: str = ".."
+
+pub fn without_end_slashes(path: str) -> view str {
+    let end: u64 = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    path[..end]
+}
+
+priv fn last_slash(path: str) -> Option<u64> {
+    let at: u64 = path.len()
+    while at > 0 {
+        at -= 1
+        if path.byte(at) == '/' { return .Some(at) }
+    }
+    .None
+}
+
+pub fn parent(path: str) -> view str {
+    let end = without_end_slashes(path).len()
+    let at = last_slash(path[..end]) ?? return "."
+    path[..if at == 0 { 1 } else { at }]
+}
+
+pub fn above(directory: str) -> Option<view str> {
+    let up = parent(directory)
+    if up == directory || up == HERE { .None } else { .Some(up) }
+}
+
+pub fn base_name(path: str) -> view str {
+    let end = without_end_slashes(path).len()
+    let from = match last_slash(path[..end]) {
+        .Some(at) => at + 1
+        .None => 0
+    }
+    path[from..end]
+}
+
+priv fn below(path: str, directory: str) -> Option<view str> {
+    let directory = without_end_slashes(directory)
+    if path.len() > directory.len() && path.starts_with(directory) && path.byte(directory.len()) == '/' {
+        .Some(path[directory.len() + 1..])
+    } else {
+        .None
+    }
+}
+
+priv fn segments(path: str) -> Vec<view str> {
+    let found: Vec<view str> = []
+    for segment in move std.text.split_views(path, "/") {
+        if !segment.is_empty() { found.push(move segment) }
+    }
+    found
+}
+
+pub fn relative(from: str, to: str) -> str {
+    if below(to, from) is .Some(inside) { return inside.to_owned() }
+    let base = segments(from)
+    let target = segments(to)
+    let shared: u64 = 0
+    while shared < base.len() && shared < target.len() && base[shared] == target[shared] { shared += 1 }
+    let out: str = ""
+    for _ in shared..base.len() { push_segment(mut out, PARENT) }
+    for i in shared..target.len() { push_segment(mut out, target[i]) }
+    out
+}
+
+priv fn push_segment(mut out: str, segment: str) {
+    if !out.is_empty() { out.push("/") }
+    out.push(segment)
+}
+
+pub fn compare(left: [u8], right: [u8]) -> Ordering {
+    let at = std.bytes.common_prefix_len(left, right)
+    if at == left.len() || at == right.len() { return left.len().cmp(right.len()) }
+    let (one, other) = (left[at], right[at])
+    if one >= 0xf0 && (other == 0xee || other == 0xef) { return .Less }
+    if other >= 0xf0 && (one == 0xee || one == 0xef) { return .Greater }
+    one.cmp(other)
+}
+
+pub fn is_declaration_path(path: str) -> bool {
+    path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts")
+}
