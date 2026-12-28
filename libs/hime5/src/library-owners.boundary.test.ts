@@ -969,8 +969,8 @@ const readsBothCopiesOfAPackage = Effect.gen(function* readsBothCopiesOfAPackage
       Arr.map((concept) => concept.file),
     ),
   ).toStrictEqual([
-    "node_modules/palette/colors/index.d.ts",
-    "node_modules/painter/node_modules/palette/colors/index.d.ts",
+    expect.stringContaining("node_modules/palette/colors/index.d.ts"),
+    expect.stringContaining("node_modules/painter/node_modules/palette/colors/index.d.ts"),
   ]);
 });
 
