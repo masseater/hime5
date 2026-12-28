@@ -208,11 +208,12 @@ impl Workspace {
         let files = self.files_of(program, config);
         let name = package.name.as_deref().map(Arc::from);
         let mut project = Project::new(reader, &self.root, name, &package.directory, files);
-        let scan = if Self::has_owners(&mut project, config, dependencies) {
+        let mut scan = if Self::has_owners(&mut project, config, dependencies) {
             project.scan_owners()
         } else {
             Scan::default()
         };
+        scan.facts.package.clone_from(&project.package);
         read(project, scan)
     }
 
