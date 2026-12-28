@@ -34,5 +34,5 @@ jobs:
       - run: vp run -r native
         working-directory: ${{ steps.setup.outputs.root }}
       - if: always()
-        run: vp test run
-        working-directory: libs/hime5
+        run: vp exec --filter './libs/**' -- vp test run
+        working-directory: ${{ steps.setup.outputs.root }}
