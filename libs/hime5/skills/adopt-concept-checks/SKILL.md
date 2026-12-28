@@ -10,7 +10,7 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `hime5
 ## 前提
 
 - <skill:@r_masseater/hime5-rules#fix-concept-findings> explains how to fix each finding that step 3 reports.
-- Sources: [README](../../README.md), [tag and its output](../../native/core/src/repository/tag_writer.rs) and [its tests](../../src/tag.boundary.test.ts), [the commands](../../src/commands.ts), [the package manifest](../../package.json).
+- Sources: [README](https://github.com/masseater/hime5/blob/e90e908c4932a38b2c3318b3afa2216898d87f89/libs/hime5/README.md), [tag and its output](https://github.com/masseater/hime5/blob/e90e908c4932a38b2c3318b3afa2216898d87f89/libs/hime5/native/core/src/repository/tag_writer.rs) and [its tests](https://github.com/masseater/hime5/blob/e90e908c4932a38b2c3318b3afa2216898d87f89/libs/hime5/src/tag.boundary.test.ts), [the commands](https://github.com/masseater/hime5/blob/e90e908c4932a38b2c3318b3afa2216898d87f89/libs/hime5/src/commands.ts), [the package manifest](../../package.json).
 
 ## Setup
 

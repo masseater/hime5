@@ -269,7 +269,7 @@ version = "0.0.0"
 dependencies = [
  "hime5-core",
  "mimalloc",
- "serde_json",
+ "serde",
 ]
 
 [[package]]
@@ -1100,9 +1100,10 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "vpa-lintframe"
-version = "0.8.0"
-source = "git+https://github.com/masseater/vpa?tag=vpa-lintframe-v0.8.0#910089573e07737b4df0045a10b7ad3a9f764e69"
+version = "0.13.0"
+source = "git+https://github.com/masseater/vpa?tag=vpa-lintframe-v0.13.0#7602c2034effa8a8a32248a6d2498ca9f7fb18fd"
 dependencies = [
+ "memchr",
  "napi",
  "napi-derive",
  "serde",
