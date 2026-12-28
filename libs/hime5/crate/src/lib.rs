@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-pub use vpa_lintframe::{Context, Finding, Rule, plugin};
+pub use vpa_lintframe::{Context, Finding, NoOptions, Refused, Rule, plugin};
 
 pub type Read = ConceptList;
 
