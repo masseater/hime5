@@ -1,4 +1,3 @@
-/** @hime5 hime5.declaration-files.declaration-suffixes */
-const DECLARATION_SUFFIXES = [".d.ts", ".d.mts", ".d.cts"] as const;
+import { DECLARATION_EXTENSIONS } from "@r_masseater/glossary";
 
-export const declarationSuffixes = (): typeof DECLARATION_SUFFIXES => DECLARATION_SUFFIXES;
+export const declarationSuffixes = (): typeof DECLARATION_EXTENSIONS => DECLARATION_EXTENSIONS;
