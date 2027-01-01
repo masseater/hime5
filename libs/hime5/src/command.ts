@@ -1,6 +1,6 @@
 import { commandOf } from "@r_masseater/vpa/run";
 
-import { hime5 } from "./index.ts";
+import { hime5 } from "./hime5.ts";
 
 /**
  * @hime5 hime5.command
