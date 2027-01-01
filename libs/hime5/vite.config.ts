@@ -1,5 +1,7 @@
+import { SCRIPT_EXTENSIONS, TEST_FILE_MARKER } from "@r_masseater/glossary";
 import { addonTest, addonTasks } from "@r_masseater/msch/addon-tasks";
 import { library } from "@r_masseater/msch/library";
+import { Array as Arr, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -10,14 +12,12 @@ export default defineConfig({
     dts: true,
   }),
   test: {
-    include: ["src/**/*.test.ts"],
+    include: pipe(
+      SCRIPT_EXTENSIONS,
+      Arr.map((extension) => `src/**/*${TEST_FILE_MARKER}${extension}`),
+    ),
     isolate: false,
     testTimeout: 600_000,
-    server: {
-      deps: {
-        inline: ["@effect/vitest"],
-      },
-    },
   },
   run: {
     tasks: {

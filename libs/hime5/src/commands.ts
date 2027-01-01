@@ -7,12 +7,6 @@ import type { Native } from "#/native.ts";
 
 type ToolCli = NonNullable<Parameters<typeof defineTool>[0]["cli"]>;
 
-/** @hime5 hime5.cli.minimum-compare-files */
-const MINIMUM_COMPARE_FILES = 2;
-
-/** @hime5 hime5.cli.list-commands */
-const listCommands = Effect.promise(() => import("#/list-commands.ts"));
-
 const printAnswer = Effect.fn(function* printAnswer(
   directory: string,
   ask: (native: Native, root: string) => string,
@@ -32,43 +26,6 @@ const directory = Argument.String("directory").pipe(
 const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDescription("Prints the result as JSON"),
   Flag.withDefault(false),
-);
-
-/** @hime5 hime5.cli.compare-files */
-const compareFiles = Argument.String("file").pipe(
-  Argument.atLeast(MINIMUM_COMPARE_FILES),
-  Argument.withDescription("Concept report JSON files produced by `hime5 concepts --json`"),
-);
-
-/** @hime5 hime5.cli.similar */
-const similar = Command.make("similar", { directory }, (input) =>
-  listCommands.pipe(Effect.flatMap(({ printSimilar }) => printSimilar(input.directory))),
-).pipe(
-  Command.withDescription(
-    "List pairs of types whose own properties are nearly the same, as candidates for one concept.",
-  ),
-);
-
-/** @hime5 hime5.cli.concepts */
-const concepts = Command.make("concepts", { directory, json: jsonFlag }, (input) =>
-  listCommands.pipe(
-    Effect.flatMap(({ printConcepts }) => printConcepts(input.directory, input.json)),
-  ),
-).pipe(
-  Command.withDescription(
-    "List every concept in the repository with export paths, usage breakdown, and similarity clusters.",
-  ),
-);
-
-/** @hime5 hime5.cli.compare */
-const compare = Command.make("compare", { files: compareFiles, json: jsonFlag }, (input) =>
-  listCommands.pipe(
-    Effect.flatMap(({ printComparison }) => printComparison(input.files, input.json)),
-  ),
-).pipe(
-  Command.withDescription(
-    "Compare multiple `hime5 concepts --json` reports across repositories for duplicates and overlaps.",
-  ),
 );
 
 /** @hime5 hime5.cli.report */
@@ -94,4 +51,4 @@ const tag = Command.make("tag", { directory }, (input) =>
  * @stability experimental
  */
 export const cli: ToolCli = (command, commands) =>
-  command.pipe(Command.withSubcommands([...commands, tag, similar, concepts, compare, report]));
+  command.pipe(Command.withSubcommands([...commands, tag, report]));

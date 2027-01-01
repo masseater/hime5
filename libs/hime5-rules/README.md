@@ -22,13 +22,14 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
-vp add -D @r_masseater/hime5 @r_masseater/hime5-rules
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
 ```
+
+In `vite.config.ts`:
 
 ```ts
 import { hime5 } from "@r_masseater/hime5";
 import { recommended } from "@r_masseater/hime5-rules";
-// vite.config.ts
 import { defineConfig } from "@r_masseater/vpa";
 
 export default defineConfig({
@@ -44,7 +45,7 @@ export default defineConfig({
 vp run hime5
 ```
 
-`recommended()` turns on every rule above under the plugin name `concepts`, and `concepts()` gives the same rules on their own. Each rule is turned off one at a time with `"off"`. Every rule is also exported by its own name, such as `conceptTag`, for a plugin that registers only some of them.
+`recommended()` turns on every rule above under the plugin name `concepts`, and `concepts()` gives the same rules on their own. Each rule is turned off one at a time with `"off"`.
 
 ## Skills
 

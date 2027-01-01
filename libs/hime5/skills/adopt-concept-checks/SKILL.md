@@ -14,10 +14,10 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `hime5
 
 ## Setup
 
-Install the linter, its rules and the peer dependencies that the `hime5` command loads at run time, in the ranges its `package.json` declares:
+Install the linter, its rules and what they run on:
 
 ```sh
-vp add -D @r_masseater/hime5 @r_masseater/hime5-rules @r_masseater/vpa @r_masseater/vpa-lintframe "effect@^4.1.0" "@effect/platform-node-shared@^4.1.0" "tsrs@>=7.1.0-beta.tsrs7" string-width
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
 ```
 
 Turn the rules on in `vite.config.ts` and give the repository a task for the check. Without a rule the run fails.
@@ -35,7 +35,7 @@ export default defineConfig({
 
 It runs on Node.js 26.13.1 or later.
 
-Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored) and only those that a `tsconfig.json` includes. Outside a Git repository it finds no file and fails because no file is left to check. It also fails when no `tsconfig.json` includes any of the TypeScript files, which is the case for a `tsconfig.json` that only has `references`: give each project a `tsconfig.json` with an `include` of its own.
+Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored) and only those that a `tsconfig.json` includes. Outside a Git repository it fails with the error of `git ls-files`. It also fails when no `tsconfig.json` includes any of the TypeScript files, which is the case for a `tsconfig.json` that only has `references`: give each project a `tsconfig.json` with an `include` of its own.
 
 ## Core Patterns
 
@@ -85,7 +85,7 @@ export type CartStatus = Exclude<OrderStatus, "shipped">;
 export const isPaid = (status: OrderStatus): boolean => status === ORDER_STATUS.paid;
 ```
 
-Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> describes and run `vp run hime5` again until it prints nothing and exits 0.
+Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> describes and run `vp run hime5` again until it reports no finding and exits 0.
 
 ### Read the report and merge what it lists
 
@@ -111,11 +111,11 @@ The command exits 0 and reports success, but it leaves the skipped declarations 
 
 ### MEDIUM: Checking a directory that Git does not list
 
-Running in a copy without `.git`, or on files that `.gitignore` excludes, finds no file and fails because no file is left to check. Check that `git ls-files --cached --others --exclude-standard` lists the files you expect.
+A copy without `.git` fails with the error of `git ls-files`, and a file that `.gitignore` excludes is not checked; when every file is excluded, the run fails because no file is left to check. Check that `git ls-files --cached --others --exclude-standard` lists the files you expect.
 
 ## Completion
 
 1. `git diff` shows only tags, split statements, merged JSDoc blocks and code that now derives from owners; behavior is unchanged.
-2. `vp run hime5` prints nothing and exits 0.
+2. `vp run hime5` reports no finding and exits 0.
 3. `hime5 report` shows `(0)` for `Owner literals in non-owner positions`, and every other entry has been merged or kept on purpose.
 4. CI runs `vp run hime5`.

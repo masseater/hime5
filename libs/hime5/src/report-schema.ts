@@ -1,15 +1,44 @@
 import { Schema } from "effect";
 
-import {
-  ClusterConceptSchema,
-  ConceptKindSchema,
-  ConceptValueSchema,
-  EqualValuesClusterSchema,
-  SimilarShapeClusterSchema,
-} from "#/concept-report.ts";
+/** @hime5 hime5.report-schema.concept-kind */
+const ConceptKindSchema = Schema.Enum({
+  const: "const",
+  type: "type",
+} as const);
+
+/** @hime5 hime5.report-schema.concept-value-schema */
+const ConceptValueSchema = Schema.Union([Schema.String, Schema.Finite]);
+
+/** @hime5 hime5.report-schema.cluster-concept-schema */
+const ClusterConceptSchema = Schema.Struct({
+  conceptId: Schema.String,
+  name: Schema.String,
+  package: Schema.NullOr(Schema.String),
+  location: Schema.String,
+});
+
+/** @hime5 hime5.report-schema.equal-values-cluster-schema */
+const EqualValuesClusterSchema = Schema.Struct({
+  values: Schema.Array(ConceptValueSchema),
+  concepts: Schema.Array(ClusterConceptSchema),
+});
+
+/** @hime5 hime5.report-schema.similar-shape-pair-schema */
+const SimilarShapePairSchema = Schema.Struct({
+  left: Schema.String,
+  right: Schema.String,
+  sharedProperties: Schema.Array(Schema.String),
+});
+
+/** @hime5 hime5.report-schema.similar-shape-cluster-schema */
+const SimilarShapeClusterSchema = Schema.Struct({
+  concepts: Schema.Array(ClusterConceptSchema),
+  sharedProperties: Schema.Array(Schema.String),
+  pairs: Schema.Array(SimilarShapePairSchema),
+});
 
 /** @hime5 hime5.report-schema.non-owner-literal-site */
-export const NonOwnerLiteralSiteSchema = Schema.Struct({
+const NonOwnerLiteralSiteSchema = Schema.Struct({
   file: Schema.String,
   line: Schema.Finite,
   column: Schema.Finite,
@@ -20,14 +49,14 @@ export const NonOwnerLiteralSiteSchema = Schema.Struct({
 });
 
 /** @hime5 hime5.report-schema.distinct-overlap-relation */
-export const DistinctOverlapRelationSchema = Schema.Enum({
+const DistinctOverlapRelationSchema = Schema.Enum({
   equal: "equal",
   subset: "subset",
   extension: "extension",
 } as const);
 
 /** @hime5 hime5.report-schema.distinct-overlap */
-export const DistinctOverlapSchema = Schema.Struct({
+const DistinctOverlapSchema = Schema.Struct({
   relation: DistinctOverlapRelationSchema,
   conceptId: Schema.String,
   name: Schema.String,
@@ -36,7 +65,7 @@ export const DistinctOverlapSchema = Schema.Struct({
 });
 
 /** @hime5 hime5.report-schema.distinct-value-set */
-export const DistinctValueSetSchema = Schema.Struct({
+const DistinctValueSetSchema = Schema.Struct({
   conceptId: Schema.String,
   name: Schema.String,
   kind: ConceptKindSchema,
@@ -51,7 +80,7 @@ export const DistinctValueSetSchema = Schema.Struct({
 });
 
 /** @hime5 hime5.report-schema.inspection-report */
-export const InspectionReportSchema = Schema.Struct({
+const InspectionReportSchema = Schema.Struct({
   repository: Schema.String,
   similarShapes: Schema.Array(SimilarShapeClusterSchema),
   equalValues: Schema.Array(EqualValuesClusterSchema),

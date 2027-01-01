@@ -21,13 +21,14 @@ A concept linter for TypeScript repositories, configured in the `hime5` key of t
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later. The analysis is a native addon for `darwin-arm64`, `linux-x64-gnu` and `win32-x64-msvc`, and the package holds all three.
 
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width tsrs
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
 ```
+
+In `vite.config.ts`:
 
 ```ts
 import { hime5 } from "@r_masseater/hime5";
 import { recommended } from "@r_masseater/hime5-rules";
-// vite.config.ts
 import { defineConfig } from "@r_masseater/vpa";
 
 export default defineConfig({
@@ -54,12 +55,10 @@ The run fails without a rule turned on, and when no `tsconfig.json` includes any
 ```sh
 vp exec hime5 tag
 vp exec hime5 report
-vp exec hime5 similar
-vp exec hime5 concepts --json
-vp exec hime5 compare a.json b.json
+vp exec hime5 report --json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, and `@hime5-distinct` allowances without failing. `similar` lists only the shape candidates. `concepts` lists every concept with its export paths and usage, and `compare` compares such lists across repositories.
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, and `@hime5-distinct` allowances without failing. `--json` prints the same lists as JSON.
 
 ## Write a rule
 
@@ -85,7 +84,7 @@ const smallOwner = defineRule({
 export const local = definePlugin({ rules: { "small-owner": smallOwner } });
 ```
 
-A reported problem may carry `fix: { range: [start, end], text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list. Depend on the `hime5-core` crate at the git tag of the installed version, because the npm package does not hold the crate, and export the plugin with `nativePlugin(import.meta.url)`.
+A reported problem may carry `fix: { start, end, text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list. Depend on the `hime5-core` crate at the git tag of the installed version, because the npm package does not hold the crate.
 
 ```toml
 [lib]
@@ -93,6 +92,42 @@ crate-type = ["cdylib"]
 
 [dependencies]
 hime5-core = { git = "https://github.com/masseater/hime5", tag = "hime5-v<version>" }
+```
+
+```rust
+use hime5_core::{Context, Finding, NoOptions, Read, Refused, Rule, plugin};
+
+pub struct SmallOwner;
+
+impl Rule for SmallOwner {
+    type Read = Read;
+    type Options = NoOptions;
+    const NAME: &'static str = "small-owner";
+    const DESCRIPTION: &'static str = "An owner holds at least three values";
+
+    fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
+        for owner in context.read().owners.iter().filter(|owner| owner.values.len() < 3) {
+            context.report(Finding {
+                file: owner.file.clone(),
+                line: Some(owner.line),
+                column: Some(owner.column),
+                message: format!("{} holds fewer than three values", owner.id),
+                ..Finding::default()
+            });
+        }
+        Ok(())
+    }
+}
+
+plugin!(SmallOwner);
+```
+
+Export the plugin from a module next to the `Cargo.toml` of the crate, because the addon is looked for there:
+
+```ts
+import { nativePlugin } from "@r_masseater/hime5";
+
+export const local = nativePlugin(import.meta.url);
 ```
 
 ## Skills
@@ -103,4 +138,4 @@ The package ships agent skills in `skills/`. Add `permissions: { "@r_masseater/h
 
 ## License
 
-[MIT](LICENSE). See `THIRD-PARTY-NOTICES.txt` for tsrs and the library files of TypeScript in the addon.
+[MIT](LICENSE). See `THIRD-PARTY-NOTICES.txt` for the crates and the library files of TypeScript in the addon.

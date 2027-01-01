@@ -55,7 +55,6 @@
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "publint": "catalog:",
-    "tsrs": "catalog:stack",
     "vite": "catalog:",
     "vite-plus": "catalog:stack"
   },

@@ -15,8 +15,8 @@ The rules of this package run when `hime5` in `vite.config.ts` extends `recommen
 vp run hime5
 ```
 
-- It prints one line per finding with its rule id (`concepts/concept-tag`, `concepts/owner-value-set` and so on) and exits with code 1. With no findings it exits 0.
-- It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository, or for a file that `.gitignore` excludes or that no `tsconfig.json` includes, it reports nothing and still exits 0, so a clean result there proves nothing.
+- It prints each finding with its rule id (`concepts/concept-tag`, `concepts/owner-value-set` and so on), the source line and the message, then a summary line, and exits with code 1. With no findings it prints only the summary line and exits 0.
+- It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository it fails with the error of `git ls-files`. A file that `.gitignore` excludes or that no `tsconfig.json` includes is not checked, and the run still passes while other files are, so a clean result proves nothing about that file.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
 After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, and every `@hime5-distinct` allowance with its reason.
