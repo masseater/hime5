@@ -7,7 +7,7 @@ import { Array as Arr, Effect, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
 import { TestClock } from "effect/testing";
 
-import { definePlugin, defineRule, hime5, nativePlugin } from "./index.ts";
+import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
 
 type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
 
