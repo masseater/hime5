@@ -464,7 +464,8 @@ export type Moves = readonly ["near" | "far", ...("near" | "far")[]];
 `,
     },
     expected: [
-      'src/a.ts:1 owner-value-set The values "down" | "left" | "up" are owned by x.ways (WAYS) at src/ways.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/a.ts:1 concept-tag Turns is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/a.ts:1 owner-value-set The values "down" | "left" are owned by x.ways (WAYS) at src/ways.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/a.ts:2 owner-value-set The values "down" | "up" are owned by x.ways (WAYS) at src/ways.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
@@ -613,5 +614,91 @@ export const POWERS: { [lamp: string]: "on" | "off" } = { desk: "on", door: "off
 `,
     },
     expected: [],
+  },
+  {
+    name: "tuple types that put a fixed value beside a union",
+    files: {
+      "src/o.ts": `/** @hime5 o.switch */
+export const SWITCH = ["on", "off"] as const;
+`,
+      "src/a.ts": `/** @hime5 a.event */
+export type Event = readonly ["turned", "on" | "off"];
+/** @hime5 a.queue */
+export const QUEUE: readonly (readonly ["set", "on" | "off"])[] = [["set", "on"]];
+`,
+    },
+    expected: [
+      'src/a.ts:2 owner-value-set The values "off" | "on" are owned by o.switch (SWITCH) at src/o.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:4 owner-value-set The values "off" | "on" are owned by o.switch (SWITCH) at src/o.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "wider sets that the types of a constant spell",
+    files: {
+      "src/a.ts": `/** @hime5 log.shown-levels */
+export const SHOWN_LEVELS = ["info", "warn"] as const satisfies readonly (
+  | "debug"
+  | "info"
+  | "warn"
+)[];
+/** @hime5 app.permissions */
+export const APP_PERMISSIONS = { contents: "write", metadata: "read" } as const satisfies Record<
+  string,
+  "admin" | "read" | "write"
+>;
+`,
+      "src/o.ts": `/** @hime5 o.sizes */
+export const SIZES = ["small", "large", "huge"] as const;
+/** @hime5 o.shirts */
+export const SHIRTS = ["small", "large"] as const satisfies readonly (
+  | "small"
+  | "large"
+  | "huge"
+)[];
+`,
+    },
+    expected: [
+      'src/o.ts:5 owner-value-set The values "huge" | "large" | "small" are owned by o.sizes (SIZES) at src/o.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "texts typed by the set that they belong to",
+    files: {
+      "src/a.ts": `/** @hime5 a.open */
+export const OPEN = "open-state";
+/** @hime5 a.states */
+export const STATES = { OPEN, closed: "closed-state" } as const;
+/** @hime5 a.default-state */
+export const DEFAULT_STATE: (typeof STATES)[keyof typeof STATES] = "open-state";
+`,
+      "src/profiles.ts": `/** @hime5 p.profiles */
+export const PROFILES = { prod: 1, dev: 2 } as const;
+/** @hime5 p.default */
+export const DEFAULT_PROFILE: keyof typeof PROFILES = "prod";
+/** @hime5 p.ci */
+export const CI_PROFILE: keyof typeof PROFILES = "prod";
+`,
+    },
+    expected: [
+      'src/a.ts:6 owned-literal "open-state" is a value of a.states (STATES) at src/a.ts:4. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "keys of a map that is a concept of its own",
+    files: {
+      "src/o.ts": `/** @hime5 o.status */
+export const STATUS = ["open", "closed", "void"] as const;
+export type Status = (typeof STATUS)[number];
+`,
+      "src/a.ts": `import type { Status } from "./o.ts";
+/** @hime5 door.labels */
+export const DOOR_LABELS = new Map([["open", "Open"], ["closed", "Shut"]] as const);
+/** @hime5 door.texts */
+export const DOOR_TEXTS = new Map<Status, string>([["open", "Open"]]);
+`,
+    },
+    expected: [
+      'src/a.ts:5 owned-literal "open" is a value of o.status (STATUS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
   },
 ];

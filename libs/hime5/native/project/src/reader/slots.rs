@@ -308,9 +308,12 @@ impl Reader<'_> {
     }
 
     fn property_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
-        let assignment = expression
-            .parent()
-            .filter(|parent| parent.kind() == Kind::PropertyAssignment)?;
+        let assignment = expression.parent().filter(|parent| {
+            matches!(
+                parent.kind(),
+                Kind::PropertyAssignment | Kind::ShorthandPropertyAssignment
+            )
+        })?;
         let object = assignment
             .parent()
             .filter(|parent| parent.kind() == Kind::ObjectLiteralExpression)?;
@@ -474,7 +477,7 @@ impl Reader<'_> {
     }
 
     pub fn annotation_at(&mut self, expression: P<Node>) -> Option<P<Node>> {
-        self.symbol_at(expression)?
+        self.value_symbol_at(expression)?
             .value_declaration()
             .and_then(annotation_of)
     }

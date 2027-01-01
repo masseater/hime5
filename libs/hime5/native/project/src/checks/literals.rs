@@ -2,10 +2,12 @@ use hime5_facts::{FileFacts, Problem, Rule, Text, describe_concepts, is_name, un
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use super::sites::{Site, enclosing_declaration_of, types_written_on};
+use super::sites::{Site, enclosing_declaration_of};
 use crate::concepts::{Holder, Lookup, Project, ProjectFile, owner_spans_in};
 use crate::reader::Reader;
-use crate::syntax::{self, Spans, is_module_specifier, source_file_of};
+use crate::syntax::{self, Spans, is_module_specifier, source_file_of, types_written_on};
+
+const MAP: &str = "Map";
 
 fn is_module_constant(node: P<Node>) -> bool {
     let Some(declaration) = node.parent().filter(|parent| {
@@ -105,23 +107,47 @@ const fn advice_on(owner: &Holder) -> &'static str {
     }
 }
 
+fn outermost_list_of(list: P<Node>) -> P<Node> {
+    syntax::wrapping(list)
+        .parent()
+        .filter(|outer| outer.kind() == Kind::ArrayLiteralExpression)
+        .map_or(list, outermost_list_of)
+}
+
 fn holder_of(literal: P<Node>) -> Option<P<Node>> {
     let value = syntax::wrapping(literal);
     let parent = value.parent()?;
     match parent.kind() {
-        Kind::ArrayLiteralExpression => Some(parent),
+        Kind::ArrayLiteralExpression => Some(outermost_list_of(parent)),
         Kind::PropertyAssignment if parent.initializer() == Some(value) => parent.parent(),
         _ => Some(value),
     }
 }
 
+fn map_of(entries: P<Node>) -> Option<P<Node>> {
+    let argument = syntax::wrapping(entries);
+    argument.parent().filter(|call| {
+        call.kind() == Kind::NewExpression
+            && call.arguments() == [argument]
+            && call
+                .expression()
+                .is_some_and(|callee| callee.kind() == Kind::Identifier && callee.text() == MAP)
+    })
+}
+
 fn is_listed_in_its_own_set(reader: &mut Reader<'_>, literal: P<Node>) -> bool {
-    let Some(constant) = holder_of(literal).and_then(enclosing_declaration_of) else {
+    let Some(holder) = holder_of(literal) else {
         return false;
     };
+    let map = map_of(holder);
+    let Some(constant) = enclosing_declaration_of(map.unwrap_or(holder)) else {
+        return false;
+    };
+    let keyed = map.map_or(&[][..], |call| call.type_arguments());
     !types_written_on(constant)
-        .into_iter()
-        .any(|written| reader.names_a_declaration(written))
+        .iter()
+        .chain(keyed)
+        .any(|&written| reader.names_a_declaration(written))
 }
 
 fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<Problem> {

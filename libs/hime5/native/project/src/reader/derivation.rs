@@ -6,42 +6,62 @@ use tsrs_core::P;
 use super::Reader;
 use crate::syntax::{self, Key, key_of, source_file_of};
 
-fn contract_of(node: P<Node>) -> Option<P<Node>> {
-    let parent = node.parent()?;
-    match parent.kind() {
-        Kind::SatisfiesExpression if parent.expression() == Some(node) => {
-            Some(parent.as_satisfies_expression().type_)
+fn contracts_of(node: P<Node>) -> Vec<P<Node>> {
+    let mut found = Vec::new();
+    let mut inner = node;
+    while let Some(outer) = inner.parent() {
+        match outer.kind() {
+            Kind::SatisfiesExpression => found.push(outer.as_satisfies_expression().type_),
+            Kind::VariableDeclaration if outer.initializer() == Some(inner) => {
+                found.extend(outer.type_node());
+                break;
+            }
+            Kind::ParenthesizedExpression
+            | Kind::AsExpression
+            | Kind::CallExpression
+            | Kind::NewExpression
+            | Kind::PropertyAccessExpression
+            | Kind::PropertyAssignment
+            | Kind::ObjectLiteralExpression
+            | Kind::ArrayLiteralExpression => {}
+            _ => break,
         }
-        Kind::VariableDeclaration if parent.initializer() == Some(node) => parent.type_node(),
-        _ => None,
+        inner = outer;
     }
+    found
 }
 
 fn is_function(node: P<Node>) -> bool {
     matches!(node.kind(), Kind::ArrowFunction | Kind::FunctionExpression)
 }
 
-fn is_composition(type_node: P<Node>) -> bool {
-    matches!(
-        type_node.kind(),
-        Kind::TypeReference | Kind::IntersectionType
-    )
+fn member_types_of(node: P<Node>) -> Vec<P<Node>> {
+    node.members()
+        .iter()
+        .filter_map(|member| member.type_node())
+        .flat_map(composed_types_in)
+        .collect()
+}
+
+fn composed_types_in(type_node: P<Node>) -> Vec<P<Node>> {
+    let held = syntax::held_type(type_node);
+    match held.kind() {
+        Kind::TypeLiteral => member_types_of(held),
+        Kind::TypeReference | Kind::IntersectionType | Kind::UnionType | Kind::TupleType => {
+            vec![held]
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn composed_types_of(declaration: P<Node>) -> Vec<P<Node>> {
-    let types: Vec<_> = match declaration.kind() {
-        Kind::TypeAliasDeclaration => declaration.type_node().into_iter().collect(),
-        Kind::InterfaceDeclaration => declaration
-            .members()
-            .iter()
-            .filter_map(|member| member.type_node())
-            .collect(),
+    match declaration.kind() {
+        Kind::TypeAliasDeclaration => declaration
+            .type_node()
+            .map_or_else(Vec::new, composed_types_in),
+        Kind::InterfaceDeclaration => member_types_of(declaration),
         _ => Vec::new(),
-    };
-    types
-        .into_iter()
-        .filter(|&found| is_composition(found))
-        .collect()
+    }
 }
 
 fn derivation_of(declaration: P<Node>) -> Option<(Key, Vec<P<Node>>)> {
@@ -64,7 +84,7 @@ fn derivation_of(declaration: P<Node>) -> Option<(Key, Vec<P<Node>>)> {
 impl Reader<'_> {
     pub fn derived_declarations_of(&mut self, node: P<Node>) -> FxHashSet<P<Node>> {
         let mut found = FxHashSet::default();
-        for scope in std::iter::once(node).chain(contract_of(node)) {
+        for scope in std::iter::once(node).chain(contracts_of(node)) {
             self.collect_derived_declarations(scope, &mut found);
         }
         found

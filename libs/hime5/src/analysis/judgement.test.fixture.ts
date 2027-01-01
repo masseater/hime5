@@ -812,6 +812,27 @@ x(["Promise", "Map"]);
     },
     expected: [],
   },
+  {
+    name: "a copied union and a copied shape passed as shorthand properties",
+    files: {
+      "node_modules/sorter/package.json": '{"name":"sorter","types":"./index.d.ts"}',
+      "node_modules/sorter/index.d.ts": `export declare function list(options: { order?: "asc" | "desc" }): void;
+export declare function draw(options: {
+  range: { start: number; end: number; total: number };
+}): void;
+`,
+      "src/a.ts": `import { draw, list } from "sorter";
+export const sorted = (order: "asc" | "desc"): void => list({ order });
+/** @hime5 a.range */
+export interface Range { start: number; end: number; total: number }
+export const drawn = (range: Range): void => draw({ range });
+`,
+    },
+    expected: [
+      'src/a.ts:2 library-value-set The values "asc" | "desc" restate a dependency type: order from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/a.ts:4 library-shape This shape copies range from sorter. Derive it from the library type instead of copying its properties.",
+    ],
+  },
 ];
 /** @hime5 hime5.test.judgement.concept-tag-cases */
 export const CONCEPT_TAG_CASES: readonly JudgementCase[] = [

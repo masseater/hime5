@@ -11,7 +11,7 @@ use super::flows::{Flow, flows_in};
 use super::list_candidates;
 use super::sites::Site;
 use crate::concepts::{Holders, Lookup, Project, ProjectFile, tagged_type_holders_of};
-use crate::library::{Entry, Libraries, Library};
+use crate::library::{Entry, Libraries, Library, NamedValues};
 use crate::syntax::{self, spelled_values_in};
 
 type Values = Vec<Value<'static>>;
@@ -36,16 +36,15 @@ fn imported_entries<'library>(
         .filter(move |entry| entry.serves(format) && imported.contains(entry.specifier.as_ref()))
 }
 
-fn names_of(
-    library: &Library,
-    entry: &Entry,
+fn named_by<'library>(
+    library: &'library Library,
+    entry: &'library Entry,
     values: &[Value<'static>],
-) -> impl Iterator<Item = String> {
+) -> impl Iterator<Item = &'library NamedValues> {
     library
         .named_values_of(entry)
         .iter()
         .filter(|held| is_subset(values, &held.values))
-        .map(|held| format!("{} from {}", held.type_name, entry.specifier))
 }
 
 fn describe(holders: &Holders) -> String {
@@ -209,17 +208,24 @@ impl Judge<'_, '_, '_> {
         let imported = syntax::imports_of(site.file);
         let format = self.project.reader.module_format_of(site.file);
         let outline = self.libraries.outline();
-        let is_settled = imported_entries(outline, &imported, format).all(|entry| {
-            !outline.is_partial(entry) && names_of(outline, entry, &site.values).next().is_none()
+        let may_restate = imported_entries(outline, &imported, format).any(|entry| {
+            outline.is_partial(entry) || named_by(outline, entry, &site.values).next().is_some()
         });
-        if is_settled {
+        if !may_restate {
             return Vec::new();
         }
         let library = self.libraries.complete();
-        unique(
-            imported_entries(library, &imported, format)
-                .flat_map(|entry| names_of(library, entry, &site.values)),
-        )
+        let derived = self.project.reader.derived_declarations_of(site.node);
+        let mut found = Vec::new();
+        for entry in imported_entries(library, &imported, format) {
+            for held in named_by(library, entry, &site.values) {
+                if held.is_among(&derived) {
+                    return Vec::new();
+                }
+                found.push(format!("{} from {}", held.type_name, entry.specifier));
+            }
+        }
+        unique(found)
     }
 
     fn library_fallback(&mut self, at: usize) -> Fallback {

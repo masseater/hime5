@@ -181,7 +181,7 @@ impl<'checker> Reader<'checker> {
         self.raw_symbol_at(node).map(|symbol| self.resolved(symbol))
     }
 
-    fn value_symbol_at(&mut self, identifier: P<Node>) -> Option<P<Symbol>> {
+    pub fn value_symbol_at(&mut self, identifier: P<Node>) -> Option<P<Symbol>> {
         let shorthand = identifier
             .parent()
             .filter(|parent| parent.kind() == Kind::ShorthandPropertyAssignment);

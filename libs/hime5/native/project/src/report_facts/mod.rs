@@ -100,13 +100,11 @@ impl Project<'_> {
         let (values, properties) = match node.kind() {
             Kind::InterfaceDeclaration => (None, self.type_properties_of(node, t)),
             Kind::TypeAliasDeclaration => (
-                self.reader
-                    .finite_values_of(t)
-                    .or_else(|| self.reader.set_element_values_of(t)),
+                self.reader.own_values_of(node),
                 self.type_properties_of(node, t),
             ),
             _ => (
-                self.reader.declared_const_values_of(node),
+                self.reader.own_values_of(node),
                 self.struct_properties_of(node, t),
             ),
         };
