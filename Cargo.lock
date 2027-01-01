@@ -225,11 +225,74 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 name = "hime5-analysis-core"
 version = "0.1.0"
 dependencies = [
+ "hime5-facts",
+ "hime5-installed",
+ "hime5-judgement",
+ "hime5-project",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
+name = "hime5-core"
+version = "0.28.0"
+dependencies = [
+ "serde",
+ "vpa-lintframe",
+]
+
+[[package]]
+name = "hime5-facts"
+version = "0.1.0"
+dependencies = [
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "tsrs_core",
+]
+
+[[package]]
+name = "hime5-installed"
+version = "0.1.0"
+dependencies = [
+ "hime5-facts",
  "memchr",
  "rayon",
  "rustc-hash",
  "serde",
  "serde_json",
+ "tsrs_core",
+ "tsrs_vfs",
+]
+
+[[package]]
+name = "hime5-judgement"
+version = "0.1.0"
+dependencies = [
+ "hime5-facts",
+ "rustc-hash",
+ "serde",
+]
+
+[[package]]
+name = "hime5-node"
+version = "0.1.0"
+dependencies = [
+ "hime5-analysis-core",
+ "mimalloc",
+ "napi",
+ "napi-build",
+ "napi-derive",
+]
+
+[[package]]
+name = "hime5-project"
+version = "0.1.0"
+dependencies = [
+ "hime5-facts",
+ "hime5-installed",
+ "memchr",
+ "rustc-hash",
  "tsrs_ast",
  "tsrs_binder",
  "tsrs_checker",
@@ -242,25 +305,6 @@ dependencies = [
  "tsrs_scanner",
  "tsrs_tsoptions",
  "tsrs_vfs",
-]
-
-[[package]]
-name = "hime5-core"
-version = "0.28.0"
-dependencies = [
- "serde",
- "vpa-lintframe",
-]
-
-[[package]]
-name = "hime5-node"
-version = "0.1.0"
-dependencies = [
- "hime5-analysis-core",
- "mimalloc",
- "napi",
- "napi-build",
- "napi-derive",
 ]
 
 [[package]]

@@ -1,0 +1,29 @@
+[package]
+name = "hime5-project"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+hime5-facts = { path = "../facts" }
+hime5-installed = { path = "../installed" }
+memchr = "=2.8.4"
+rustc-hash = "=2.1.5"
+tsrs_ast = "=7.1.0"
+tsrs_binder = "=7.1.0"
+tsrs_checker = "=7.1.0"
+tsrs_compiler = "=7.1.0"
+tsrs_contentmapper = "=7.1.0"
+tsrs_core = "=7.1.0"
+tsrs_diagnostics = "=7.1.0"
+tsrs_module = "=7.1.0"
+tsrs_parser = "=7.1.0"
+tsrs_scanner = "=7.1.0"
+tsrs_tsoptions = "=7.1.0"
+tsrs_vfs = "=7.1.0"
+
+[lints]
+workspace = true

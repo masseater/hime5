@@ -1,13 +1,13 @@
 use std::io;
 use std::path::Path;
 
+use hime5_facts::paths;
+use hime5_installed::package_names;
+use hime5_judgement::{RepositoryNames, read, report};
+use hime5_project::{Workspace, free_later};
+
 use crate::git;
-use crate::paths;
-use crate::repository::{
-    RepositoryNames, format_report, format_tagged, package_names, read, report, write_missing_tags,
-};
-use crate::syntax;
-use crate::workspace::Workspace;
+use crate::tag_writer::{format_tagged, write_missing_tags};
 
 struct Repository {
     root: String,
@@ -28,7 +28,7 @@ impl Repository {
         let workspace = Workspace::new(&root, &listed, &generated);
         let sources = listed
             .iter()
-            .filter(|path| syntax::is_source_path(path) && !generated.contains(*path))
+            .filter(|path| paths::is_source_path(path) && !generated.contains(*path))
             .cloned()
             .collect();
         Ok(Self {
@@ -47,10 +47,6 @@ impl Repository {
             package_names(Path::new(&self.root), listed()),
         )
     }
-}
-
-fn free_later(held: impl Send + 'static) {
-    tsrs_compiler::worker_pool().spawn(move || drop(held));
 }
 
 pub fn read_repository(root: String) -> io::Result<String> {
@@ -76,7 +72,7 @@ pub fn report_repository(root: String, json: bool) -> io::Result<String> {
     let answer = if json {
         serde_json::to_string(&found)?
     } else {
-        format_report(&found)
+        found.to_string()
     };
     free_later((facts, repository));
     Ok(answer)
