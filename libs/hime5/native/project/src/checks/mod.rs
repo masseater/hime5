@@ -3,9 +3,12 @@ mod edits;
 mod literals;
 mod names;
 mod outcomes;
+mod renames;
 mod shapes;
+mod shared;
+mod texts;
 
-use hime5_facts::{ProjectFacts, Text};
+use hime5_facts::{ProjectFacts, SharedConstants, Text};
 
 use self::names::OutsideNames;
 use crate::concepts::{Lookup, Project, ProjectFile, Scan, sites_in};
@@ -26,6 +29,7 @@ pub fn facts_of(
     files: &[ProjectFile],
     scan: Scan,
     libraries: &Libraries<'_>,
+    shared: &SharedConstants,
 ) -> ProjectFacts {
     let read: Vec<Text> = files
         .iter()
@@ -38,12 +42,16 @@ pub fn facts_of(
     let mut problems = literals::owned_literal_problems(project, &mut lookup, files);
     let mut names = OutsideNames::new(libraries);
     let mut tags = Vec::new();
+    let mut constants = Vec::new();
     for file in files {
         problems.extend(shapes::problems_in(project, libraries, file));
         if !file.is_test {
             problems.extend(names.problems_in(project, file));
+            problems.extend(shared::problems_in(project, file, shared));
+            constants.extend(texts::constants_in(project, file.source, shared));
         }
-        tags.extend(changes::tag_problems_in(project, file.source));
+        problems.extend(renames::problems_in(project, file));
+        tags.extend(changes::tag_problems_in(project, file, shared));
     }
     ProjectFacts {
         files: read,
@@ -51,6 +59,7 @@ pub fn facts_of(
         problems,
         tags,
         sites: outcomes,
+        texts: constants,
         literals,
     }
 }

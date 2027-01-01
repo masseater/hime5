@@ -42,11 +42,13 @@
     "access": "public",
     "provenance": true
   },
+  "dependencies": {
+    "@r_masseater/glossary": "catalog:"
+  },
   "devDependencies": {
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@r_masseater/glossary": "catalog:",
     "@r_masseater/hime5": "workspace:*",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/repo-kit": "catalog:",

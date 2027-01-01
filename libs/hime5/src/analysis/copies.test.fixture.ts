@@ -1,0 +1,221 @@
+import type { JudgementCase } from "./judgement.test.fixture.ts";
+
+/** @hime5 hime5.test.copies.order-status */
+const ORDER_STATUS = `/** @hime5 order.status */
+export const ORDER_STATUSES = ["draft", "published", "archived"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+`;
+
+/** @hime5 hime5.test.copies.tag-message-cases */
+export const TAG_MESSAGE_CASES: readonly JudgementCase[] = [
+  {
+    name: "a statement of two constants, a split block and a name without words",
+    files: {
+      "src/a.ts": `export const LEFT = 1, RIGHT = 2;
+export const _ = 3;
+/** @internal */ /** y */ export const GAP = 4;
+`,
+    },
+    expected: [
+      "src/a.ts:1 concept-tag LEFT holds a value, so it names a concept. Its statement declares more than one constant, so one JSDoc block cannot name each of them. Declare it in a statement of its own, and write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:1 concept-tag RIGHT holds a value, so it names a concept. Its statement declares more than one constant, so one JSDoc block cannot name each of them. Declare it in a statement of its own, and write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:2 concept-tag _ holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:3 concept-tag GAP holds a value, so it names a concept. Its JSDoc is split across multiple blocks. Put everything in a single JSDoc block, with @hime5 <concept-id> on a line of its own.",
+    ],
+  },
+  {
+    name: "a declaration whose generated id is taken",
+    files: {
+      "src/a.ts": `export const pageSize = 10;
+export const PAGE_SIZE = 20;
+`,
+    },
+    expected: [
+      "src/a.ts:1 concept-tag pageSize holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:2 concept-tag PAGE_SIZE holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it. The id fixture.a.page-size is already defined, so choose another.",
+    ],
+  },
+  {
+    name: "a copy, whether or not it has a tag",
+    files: {
+      "src/status.ts": ORDER_STATUS,
+      "src/a.ts": `export const COPY = ["draft", "published", "archived"] as const;
+/** @hime5 a.tagged-copy */
+export const TAGGED_COPY = ["draft", "published", "archived"] as const;
+`,
+      "src/rules/alpha-check.ts": `/** @hime5 alpha.name */
+export const ALPHA = "alpha-check";
+`,
+      "src/rules/beta-check.ts": `/** @hime5 beta.name */
+export const BETA = "beta-check";
+`,
+      "src/list.ts": `export const PLAIN = ["alpha-check", "beta-check"] as const;
+`,
+      "src/tagged-list.ts": `/** @hime5 list.checks */
+export const CHECKS = ["alpha-check", "beta-check"] as const;
+`,
+      "src/kept-list.ts": `/**
+ * @hime5 list.kept-checks
+ * @hime5-distinct The checks that the first release had
+ */
+export const KEPT = ["alpha-check", "beta-check"] as const;
+`,
+    },
+    expected: [
+      'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/a.ts:3 owner-value-set The values "archived" | "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. The derived set takes no @hime5 tag.',
+      'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:5, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/status.ts:2 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. The derived set takes no @hime5 tag.',
+      'src/tagged-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+    ],
+  },
+  {
+    name: "an extension of an owner and of a tagged type",
+    files: {
+      "src/status.ts": ORDER_STATUS,
+      "src/a.ts": `import type { OrderStatus } from "./status.ts";
+export type Stored = OrderStatus | "deleted";
+/** @hime5 a.phase */
+export type Phase = "opening" | "closing";
+export type LongPhase = Phase | "paused";
+`,
+    },
+    expected: [
+      'src/a.ts:2 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/a.ts:5 owner-extension This set adds "paused" to a.phase (Phase) at src/a.ts:4. Add the values to that type. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+    ],
+  },
+];
+/** @hime5 hime5.test.copies.copy-cases */
+export const COPY_CASES: readonly JudgementCase[] = [
+  {
+    name: "the sets and lists that the type of the constant widens",
+    files: {
+      "src/status.ts": ORDER_STATUS,
+      "src/a.ts": `/** @hime5 a.tools */
+export const TOOLS: ReadonlySet<string> = new Set(["write-file", "edit-file"]);
+/** @hime5 a.levels */
+export const LEVELS = Object.freeze(["low-level", "top-level"]);
+`,
+      "src/b.ts": `import { ORDER_STATUSES } from "./status.ts";
+export const TYPED = new Set<string>(["write-file", "edit-file"]);
+export const LISTED: readonly string[] = ["low-level", "top-level"];
+export const PART: readonly string[] = ["draft", "published"];
+export const WIDER: readonly string[] = ["draft", "published", "archived", "deleted"];
+export const BUILT: readonly string[] = [...ORDER_STATUSES, "deleted"];
+export const MIXED: readonly string[] = ["draft", String(1)];
+`,
+      "src/b.test.ts": `export const EXPECTED = ["draft", "published"];
+`,
+    },
+    expected: [
+      'src/b.test.ts:1 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.ts:2 owner-value-set The values "write-file" | "edit-file" are owned by a.tools (TOOLS) at src/a.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.ts:3 owner-value-set The values "low-level" | "top-level" are owned by a.levels (LEVELS) at src/a.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.ts:4 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Derive from the owner or extend the owner instead of restating its values. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      "src/b.ts:6 concept-tag BUILT holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/b.ts:7 concept-tag MIXED holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "the constants that hold a text of another constant",
+    files: {
+      "src/a.ts": `/** @hime5 a.api */
+export const API = "https://api.example.com/v4";
+/** @hime5 a.comma */
+export const COMMA = ",";
+/** @hime5 a.limit */
+export const LIMIT = 4;
+`,
+      "src/b.ts": `/** @hime5 b.api */
+export const ENDPOINT = \`https://api.example.com/v4\`;
+/** @hime5 b.separator */
+export const SEPARATOR = ",";
+/** @hime5 b.retries */
+export const RETRIES = 4;
+/**
+ * @hime5 b.mirror
+ * @hime5-distinct The mirror moves on its own
+ */
+export const MIRROR = "https://api.example.com/v4";
+/**
+ * @hime5 b.lonely
+ * @hime5-distinct Nothing else holds it
+ */
+export const LONELY = "https://lonely.example.com";
+`,
+      "src/b.test.ts": `/** @hime5 b.test.api */
+const API = "https://api.example.com/v4";
+export const same = API === "https://api.example.com/v4";
+`,
+    },
+    expected: [
+      "src/b.test.ts:3 concept-tag same holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/b.ts:2 duplicate-text "https://api.example.com/v4" is already the value of a.api (API) at src/a.ts:2. Import that constant instead of declaring the text again, or write @hime5-distinct <reason> beside @hime5 when a change to one must not change the other. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      "src/b.ts:16 owner-annotation @hime5-distinct is unnecessary on LONELY because its values do not overlap any other owner.",
+    ],
+  },
+  {
+    name: "the types that only rename another",
+    files: {
+      "node_modules/sorter/package.json": '{"name":"sorter","types":"./index.d.ts"}',
+      "node_modules/sorter/index.d.ts": `export type Order = "asc" | "desc";
+export declare namespace Space { interface Held { readonly id: string; } }
+`,
+      "src/a.ts": `import type { Order, Space } from "sorter";
+export type Mine = Order;
+export type Held = Space.Held;
+export type Direct = import("sorter").Order;
+/** @hime5 a.tagged */
+export type Tagged = Order;
+/** @hime5 a.page */
+export interface Page { readonly at: number; readonly size: number }
+export type Sheet = (Page);
+export type List<Item> = ReadonlyArray<Item>;
+export type Texts = ReadonlyArray<string>;
+export type Swapped<Key extends string, Held> = Record<Key, Held>;
+export type Part = Pick<Page, "at">;
+export type Size = Page["size"];
+export type Maybe = Page | undefined;
+export type { Order } from "sorter";
+`,
+      "src/a.test.ts": `import type { Page } from "./a.ts";
+export type Given = Page;
+`,
+    },
+    expected: [
+      "src/a.test.ts:2 renamed-type Given only gives Page another name. Write Page where Given is used, and remove Given.",
+      "src/a.ts:2 renamed-type Mine only gives Order another name. Write Order where Mine is used, and remove Mine.",
+      "src/a.ts:3 renamed-type Held only gives Space.Held another name. Write Space.Held where Held is used, and remove Held.",
+      'src/a.ts:4 renamed-type Direct only gives import("sorter").Order another name. Write import("sorter").Order where Direct is used, and remove Direct.',
+      "src/a.ts:6 renamed-type Tagged only gives Order another name. Write Order where Tagged is used, and remove Tagged.",
+      "src/a.ts:9 renamed-type Sheet only gives Page another name. Write Page where Sheet is used, and remove Sheet.",
+      "src/a.ts:10 renamed-type List only gives ReadonlyArray<Item> another name. Write ReadonlyArray<Item> where List is used, and remove List.",
+      "src/a.ts:11 concept-tag Texts is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:12 renamed-type Swapped only gives Record<Key, Held> another name. Write Record<Key, Held> where Swapped is used, and remove Swapped.",
+      "src/a.ts:15 concept-tag Maybe is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "a copy of an owner that its package does not export",
+    files: {
+      "node_modules/sorter/package.json": '{"name":"sorter","types":"./index.d.ts"}',
+      "node_modules/sorter/index.d.ts": `/** @hime5 sorter.markers */
+declare const MARKERS: readonly ["Cargo.toml", "pom.xml"];
+/** @hime5 sorter.modes */
+declare const MODES: readonly ["fast-mode", "slow-mode"];
+export declare const modes: () => typeof MODES;
+export {};
+`,
+      "src/a.ts": `import {} from "sorter";
+export const FILES = ["Cargo.toml", "pom.xml"] as const;
+export const MODES = ["fast-mode", "slow-mode"] as const;
+`,
+    },
+    expected: [
+      'src/a.ts:2 owner-value-set The values "Cargo.toml" | "pom.xml" are owned by sorter.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and derive this set from it, or write @hime5-distinct <reason> beside @hime5 when a change to the owner must not change this set.',
+      'src/a.ts:3 owner-value-set The values "fast-mode" | "slow-mode" are owned by sorter.modes (MODES) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+    ],
+  },
+];

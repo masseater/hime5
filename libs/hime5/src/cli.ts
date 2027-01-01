@@ -37,18 +37,9 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
   ),
 );
 
-/** @hime5 hime5.cli.tag */
-const tag = Command.make("tag", { directory }, (input) =>
-  printAnswer(input.directory, (native, root) => native.tag(root)),
-).pipe(
-  Command.withDescription(
-    "Insert the missing @hime5 tags with generated ids, skipping every declaration that needs a decision.",
-  ),
-);
-
 /**
  * @hime5 hime5.cli.cli
  * @stability experimental
  */
 export const cli: ToolCli = (command, commands) =>
-  command.pipe(Command.withSubcommands([...commands, tag, report]));
+  command.pipe(Command.withSubcommands([...commands, report]));

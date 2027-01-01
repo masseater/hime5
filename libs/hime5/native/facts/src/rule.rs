@@ -7,6 +7,7 @@ pub const ACROSS_PACKAGES: &str = "If the packages involved do not depend on eac
 pub enum Rule {
     ConceptName,
     ConceptTag,
+    DuplicateText,
     DuplicateValueSet,
     HandWrittenNames,
     LibraryShape,
@@ -15,4 +16,6 @@ pub enum Rule {
     OwnerAnnotation,
     OwnerExtension,
     OwnerValueSet,
+    RenamedType,
+    SharedLiteral,
 }

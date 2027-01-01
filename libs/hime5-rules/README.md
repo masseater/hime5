@@ -8,7 +8,10 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 - `concept-name`: the name of a declaration and the last part of its concept id say what it means, not only a number (`ONE`), an order (`FIRST`) or a kind of data (`VALUES`).
 - `owner-annotation`: a concept id is defined once, and a `@hime5-distinct` allowance carries a reason.
 - `owner-value-set` and `owner-extension`: a finite value set is written only by the constant that owns it, and a set that extends an owner is built from it.
-- `owned-literal`: a literal that an owner holds is written through the owner.
+- `owned-literal`: a literal that an owner holds is written through the owner, wherever the expected type holds only values of that owner.
+- `shared-literal`: a text that [`@r_masseater/glossary`](https://www.npmjs.com/package/@r_masseater/glossary) names, such as `package.json`, is imported from it.
+- `duplicate-text`: two constants outside tests do not hold the same text.
+- `renamed-type`: a type does not only give another type a second name.
 - `duplicate-value-set` and `hand-written-names`: two places do not write the same set, and a list of names is derived from the declarations that hold them.
 - `library-value-set` and `library-shape`: a value set or an object shape that a dependency defines is taken from the dependency.
 
@@ -46,7 +49,7 @@ export default defineConfig({
 vp run hime5
 ```
 
-`recommended()` turns on every rule above under the plugin name `concepts`. Each rule is turned off one at a time with `"off"`.
+`recommended()` turns on every rule above under the plugin name `concepts`, and gives `shared-literal` the names of the constants of `@r_masseater/glossary`. Each rule is turned off one at a time with `"off"`.
 
 ## Skills
 

@@ -1,6 +1,7 @@
 use hime5_facts::paths::{self, is_test_path};
 use hime5_facts::{
-    FileFacts, OwnedValue, ProjectFacts, Rule, Text, Unowned, Value, describe_values, is_subset,
+    FileFacts, OwnedValue, ProjectFacts, Rule, Standing, Text, Value, ValueSite, describe_values,
+    is_subset,
 };
 use rustc_hash::FxHashMap;
 
@@ -13,7 +14,7 @@ const SHOWN_FILES: usize = 3;
 const SHARE: usize = 2;
 
 struct NameList<'facts> {
-    site: &'facts Unowned,
+    site: &'facts ValueSite,
     names: Vec<&'facts str>,
 }
 
@@ -24,7 +25,7 @@ fn name_of(value: &OwnedValue) -> Option<&str> {
     }
 }
 
-fn list_of(site: &Unowned) -> Option<NameList<'_>> {
+fn list_of(site: &ValueSite) -> Option<NameList<'_>> {
     if site.values.len() < LEAST || is_test_path(&site.place.file) {
         return None;
     }
@@ -137,7 +138,8 @@ impl<'facts> Lists<'facts> {
     }
 
     fn is_part(&self, list: &NameList<'facts>, other: &NameList<'facts>) -> bool {
-        list.names.len() * SHARE >= other.names.len()
+        other.site.standing != Standing::Distinct
+            && list.names.len() * SHARE >= other.names.len()
             && is_subset(&list.names, &other.names)
             && !is_subset(&other.names, &list.names)
             && self.are_connected(&list.site.place.file, &other.site.place.file)
@@ -177,10 +179,10 @@ fn listed_in(repository: &RepositoryNames<'_>, list: &NameList<'_>) -> Option<St
 }
 
 pub fn findings<'facts>(
-    sites: &[&'facts Unowned],
+    sites: &[&'facts ValueSite],
     facts: &'facts [ProjectFacts],
     repository: &RepositoryNames<'_>,
-) -> Vec<Finding<'facts>> {
+) -> Vec<(&'facts ValueSite, Finding<'facts>)> {
     let lists: Vec<NameList<'facts>> = sites.iter().filter_map(|site| list_of(site)).collect();
     if lists.is_empty() {
         return Vec::new();
@@ -195,11 +197,8 @@ pub fn findings<'facts>(
         if let Some(reason) = reason {
             let names = described(&list.names);
             let message = format!("The names {names} are listed by hand, but {reason}");
-            findings.push(Finding::new(
-                &list.site.place,
-                Rule::HandWrittenNames,
-                message,
-            ));
+            let finding = Finding::new(&list.site.place, Rule::HandWrittenNames, message);
+            findings.push((list.site, finding));
         }
     }
     findings

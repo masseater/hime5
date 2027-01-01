@@ -1063,11 +1063,10 @@ const COLORS_FILE = pipe(
 /** @hime5 hime5.test.owner-place.use */
 const USE_FILE = pipe(
   [
-    'import { COLORS } from "./colors.ts";',
     'import type { Color } from "./colors.ts";',
     'export type Restated = "red" | "green";',
     'export const isRed = (color: Color): boolean => color === "red";',
-    'export const extended = [...COLORS, "blue"] as const;',
+    'export type Extended = Color | "blue";',
     "/** @hime5 app.colors */",
     'export const OTHER = ["cyan", "pink"] as const;',
     "",
@@ -1085,10 +1084,10 @@ const namesWhereTheOwnerIs = Effect.gen(function* namesWhereTheOwnerIs() {
   );
 
   expect(firstSentences).toStrictEqual([
-    '3 The values "green" | "red" are owned by app.colors (COLORS) at src/colors.ts:2',
-    '4 "red" is a value of app.colors (COLORS) at src/colors.ts:2',
-    '5 This set adds "blue" to app.colors (COLORS) at src/colors.ts:2',
-    "7 The concept app.colors is already defined at src/colors.ts:2.",
+    '2 The values "green" | "red" are owned by app.colors (COLORS) at src/colors.ts:2',
+    '3 "red" is a value of app.colors (COLORS) at src/colors.ts:2',
+    '4 This set adds "blue" to app.colors (COLORS) at src/colors.ts:2',
+    "6 The concept app.colors is already defined at src/colors.ts:2.",
   ]);
 });
 

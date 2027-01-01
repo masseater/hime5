@@ -29,6 +29,7 @@ pub struct Concept {
     pub place: Place,
     pub package: Option<Text>,
     pub upstream: bool,
+    pub is_hidden: bool,
 }
 
 pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Concept>) -> String {
@@ -82,19 +83,26 @@ pub struct OwnerScan {
     pub problems: Vec<Problem>,
 }
 
-#[derive(Clone, Debug)]
-pub struct Comparison {
-    pub place: Place,
-    pub declaration: Option<Text>,
-    pub concept: Option<Text>,
-    pub values: Vec<OwnedValue>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    Free,
+    Owner,
+    Distinct,
 }
 
 #[derive(Clone, Debug)]
-pub struct Unowned {
+pub struct Declared {
+    pub key: Text,
+    pub place: Place,
+}
+
+#[derive(Clone, Debug)]
+pub struct ValueSite {
     pub place: Place,
     pub start: u32,
+    pub declared: Option<Declared>,
     pub concept: Option<Text>,
+    pub standing: Standing,
     pub values: Vec<OwnedValue>,
 }
 
@@ -102,13 +110,23 @@ pub struct Unowned {
 pub enum Fallback {
     Nothing,
     Problem(Problem),
-    Unowned(Unowned),
+    Unmatched,
 }
 
 #[derive(Clone, Debug)]
 pub struct SiteOutcome {
-    pub comparison: Option<Comparison>,
+    pub site: ValueSite,
+    pub compared: Vec<OwnedValue>,
     pub fallback: Fallback,
+}
+
+#[derive(Clone, Debug)]
+pub struct TextConstant {
+    pub place: Place,
+    pub name: Text,
+    pub concept: Option<Text>,
+    pub text: Text,
+    pub is_distinct: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -119,54 +137,8 @@ pub struct FileFacts {
 }
 
 #[derive(Clone, Debug)]
-pub struct NewTag {
-    pub concept: String,
-    pub fix: Fix,
-}
-
-#[derive(Clone, Debug)]
-pub enum Blocker {
-    SharedStatement(Option<String>),
-    SplitBlocks(Option<String>),
-    NoId,
-}
-
-impl fmt::Display for Blocker {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::SharedStatement(_) => {
-                "the statement declares more than one constant, so one JSDoc block cannot name each of them"
-            }
-            Self::SplitBlocks(_) => "its JSDoc tags are split across multiple blocks",
-            Self::NoId => "its name gives no concept id",
-        })
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct MissingTag {
-    pub place: Place,
-    pub name: Text,
-    pub text: Text,
-    pub tag: Result<NewTag, Blocker>,
-}
-
-impl MissingTag {
-    #[must_use]
-    pub fn concept(&self) -> Option<&str> {
-        match &self.tag {
-            Ok(tag) => Some(&tag.concept),
-            Err(Blocker::SharedStatement(concept) | Blocker::SplitBlocks(concept)) => {
-                concept.as_deref()
-            }
-            Err(Blocker::NoId) => None,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
 pub enum TagChange {
-    Add(MissingTag),
+    Add { concept: String, fix: Fix },
     Remove(Fix),
 }
 
@@ -174,6 +146,7 @@ pub enum TagChange {
 pub struct TagProblem {
     pub place: Place,
     pub message: String,
+    pub is_missing: bool,
     pub change: Option<TagChange>,
 }
 
@@ -184,6 +157,7 @@ pub struct ProjectFacts {
     pub problems: Vec<Problem>,
     pub tags: Vec<TagProblem>,
     pub sites: Vec<SiteOutcome>,
+    pub texts: Vec<TextConstant>,
     pub literals: Vec<FileFacts>,
 }
 

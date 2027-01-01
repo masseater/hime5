@@ -1,3 +1,4 @@
+mod collections;
 mod declarations;
 mod ids;
 mod jsdoc;
@@ -9,6 +10,7 @@ use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
+pub use self::collections::{collected_list, collecting};
 pub use self::declarations::{
     Key, has_split_blocks, host_of, is_declaration_const, is_module_const, is_module_type, key_of,
     module_declarations_in,

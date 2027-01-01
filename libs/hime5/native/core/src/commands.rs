@@ -1,13 +1,12 @@
 use std::io;
 use std::path::Path;
 
-use hime5_facts::paths;
+use hime5_facts::{SharedConstants, paths};
 use hime5_installed::package_names;
 use hime5_judgement::{RepositoryNames, read, report};
 use hime5_project::{Workspace, free_later};
 
 use crate::git;
-use crate::tag_writer::{format_tagged, write_missing_tags};
 
 struct Repository {
     root: String,
@@ -49,18 +48,11 @@ impl Repository {
     }
 }
 
-pub fn read_repository(root: String) -> io::Result<String> {
+pub fn read_repository(root: String, shared_constants: String) -> io::Result<String> {
+    let shared = SharedConstants::try_from(shared_constants)?;
     let repository = Repository::at(root)?;
-    let facts = repository.workspace.facts();
+    let facts = repository.workspace.facts(&shared);
     let answer = serde_json::to_string(&read(&facts, &repository.names(), &repository.sources))?;
-    free_later((facts, repository));
-    Ok(answer)
-}
-
-pub fn tag_repository(root: String) -> io::Result<String> {
-    let repository = Repository::at(root)?;
-    let facts = repository.workspace.facts();
-    let answer = format_tagged(&write_missing_tags(Path::new(&repository.root), &facts)?);
     free_later((facts, repository));
     Ok(answer)
 }
@@ -68,6 +60,12 @@ pub fn tag_repository(root: String) -> io::Result<String> {
 pub fn report_repository(root: String, json: bool) -> io::Result<String> {
     let repository = Repository::at(root)?;
     let facts = repository.workspace.report_facts();
+    if facts.is_empty() {
+        return Err(io::Error::other(format!(
+            "no tsconfig.json under {} reads a TypeScript file",
+            repository.root
+        )));
+    }
     let found = report(paths::base_name(&repository.root), &facts);
     let answer = if json {
         serde_json::to_string(&found)?

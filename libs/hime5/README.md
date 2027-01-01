@@ -43,22 +43,32 @@ export default defineConfig({
 
 ```sh
 vp run hime5
-vp exec hime5 --fix
+vp run hime5 --fix
 ```
 
-`--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with the id that `hime5 tag` would write, and removes the tag of a declaration that is derived from an owner.
+`--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with an id generated from the package, the module and the name, and removes the tag of a declaration that is derived from an owner. It tags no copy of another declaration, no declaration whose generated id is already defined, and none that shares its statement or splits its JSDoc into several blocks: those need a decision, and the finding says which.
 
 The run fails without a rule turned on, and when no `tsconfig.json` reads one of the `.ts`, `.tsx`, `.mts` and `.cts` files to check, which the message names. Add such a file to an `include` or leave it out with `ignores`. A `tsconfig.json` that only has `references` reads none. Declaration files and files that Git marks `linguist-generated` may stay unread. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
+
+## Shared constants
+
+`sharedConstants` names the texts that a package already exports as constants, by package and by name. A rule on `shared-literal` problems then stops the same text anywhere else outside tests, and the message says what to import. `recommended()` of `@r_masseater/hime5-rules` gives the constants of `@r_masseater/glossary`; your own packages go beside it:
+
+```ts
+hime5: {
+  extends: [recommended()],
+  sharedConstants: { "@acme/words": { MANIFEST_FILE: "manifest.json" } },
+},
+```
 
 ## Commands
 
 ```sh
-vp exec hime5 tag
-vp exec hime5 report
-vp exec hime5 report --json
+vp run hime5 report
+vp run hime5 report --json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, `@hime5-distinct` allowances, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. `--json` prints the same lists as JSON.
+`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, `@hime5-distinct` allowances, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
 
 ## Write a rule
 

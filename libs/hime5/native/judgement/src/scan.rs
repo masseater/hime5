@@ -1,7 +1,8 @@
 use std::fmt;
 
 use hime5_facts::{
-    Candidate, Concept, ConceptValues, OwnedValue, Owner, OwnerScan, Rule, is_subset, same_values,
+    Candidate, Concept, ConceptValues, OwnedValue, Owner, OwnerScan, Place, Rule, is_subset,
+    same_values,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
@@ -110,10 +111,10 @@ impl<'facts> Scan<'facts> {
             .collect()
     }
 
-    pub fn findings(&self) -> Vec<Finding<'facts>> {
+    pub fn findings(&self, excused: &FxHashSet<&Place>) -> Vec<Finding<'facts>> {
         let mut findings = self.conflicts();
         if !self.candidates.is_empty() {
-            findings.extend(self.needless_distinct_tags(&self.holdings()));
+            findings.extend(self.needless_distinct_tags(&self.holdings(), excused));
         }
         findings
     }
@@ -141,25 +142,29 @@ impl<'facts> Scan<'facts> {
         findings
     }
 
-    fn needless_distinct_tags(&self, holdings: &[Holding<'facts>]) -> Vec<Finding<'facts>> {
+    fn needless_distinct_tags(
+        &self,
+        holdings: &[Holding<'facts>],
+        excused: &FxHashSet<&Place>,
+    ) -> Vec<Finding<'facts>> {
         self.candidates
             .iter()
             .filter(|candidate| {
-                !holdings
-                    .iter()
-                    .any(|holding| relation_of(candidate, holding).is_some())
+                !excused.contains(&candidate.concept.place)
+                    && !holdings
+                        .iter()
+                        .any(|holding| relation_of(candidate, holding).is_some())
             })
-            .map(|Candidate { concept, .. }| {
-                let name = &concept.name;
-                finding(
-                    concept,
-                    format!(
-                        "@hime5-distinct is unnecessary on {name} because its values do not overlap any other owner."
-                    ),
-                )
-            })
+            .map(|Candidate { concept, .. }| needless_distinct(&concept.place, &concept.name))
             .collect()
     }
+}
+
+pub fn needless_distinct<'facts>(place: &'facts Place, name: &str) -> Finding<'facts> {
+    let message = format!(
+        "@hime5-distinct is unnecessary on {name} because its values do not overlap any other owner."
+    );
+    Finding::new(place, Rule::OwnerAnnotation, message)
 }
 
 fn finding(concept: &Concept, message: String) -> Finding<'_> {

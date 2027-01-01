@@ -41,6 +41,7 @@ export interface Problem extends Finding {
   readonly rule:
     | "concept-name"
     | "concept-tag"
+    | "duplicate-text"
     | "duplicate-value-set"
     | "hand-written-names"
     | "library-shape"
@@ -48,7 +49,9 @@ export interface Problem extends Finding {
     | "owned-literal"
     | "owner-annotation"
     | "owner-extension"
-    | "owner-value-set";
+    | "owner-value-set"
+    | "renamed-type"
+    | "shared-literal";
 }
 
 /** @hime5 hime5.types.concepts */

@@ -3,8 +3,8 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
-use super::{Reader, Values, literal_union_of};
-use crate::syntax::{self, source_file_of, spelled_values_in, unwrapped};
+use super::{Reader, Values, literal_union_of, set_of};
+use crate::syntax::{self, collected_list, source_file_of, spelled_values_in, unwrapped};
 
 fn can_hold_value_set(declarations: &[P<Node>]) -> bool {
     !declarations.iter().any(|&declaration| {
@@ -18,6 +18,32 @@ fn can_hold_value_set(declarations: &[P<Node>]) -> bool {
 }
 
 impl Reader<'_> {
+    fn spelled_element_values_of(
+        &mut self,
+        element: P<Node>,
+        found: &mut Vec<Value<'static>>,
+    ) -> Option<()> {
+        if element.kind() == Kind::SpreadElement {
+            let t = self.type_at(element.expression()?);
+            found.extend(self.finite_values_of(t)?.iter().copied());
+        } else {
+            found.push(self.literal_at(element)?);
+        }
+        Some(())
+    }
+
+    pub fn list_values_of(&mut self, list: P<Node>) -> Option<Values> {
+        let t = self.type_at(list);
+        if let Some(values) = self.finite_values_of(t) {
+            return Some(values);
+        }
+        let mut found = Vec::new();
+        for &element in list.elements() {
+            self.spelled_element_values_of(element, &mut found)?;
+        }
+        set_of(found)
+    }
+
     fn set_element_values_of(&mut self, t: P<Type>) -> Option<Values> {
         if t.is_union()
             || self.checker.is_array_like_type_exported(t)
@@ -96,8 +122,8 @@ impl Reader<'_> {
         }
         let initializer = unwrapped(declaration.initializer()?);
         match initializer.kind() {
-            Kind::ArrayLiteralExpression => self.finite_values_of(t),
             Kind::ObjectLiteralExpression => self.object_values_of(t),
+            _ if let Some(list) = collected_list(initializer) => self.list_values_of(list),
             Kind::CallExpression => self
                 .schema_type_of(t)
                 .and_then(literal_union_of)

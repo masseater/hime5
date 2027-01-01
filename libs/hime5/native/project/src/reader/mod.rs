@@ -1,6 +1,7 @@
 mod consts;
 mod contracts;
 mod derivation;
+mod exposure;
 mod slots;
 mod tags;
 
@@ -67,6 +68,17 @@ fn literal_values_of(types: impl Iterator<Item = P<Type>>) -> Option<Values> {
     for t in types {
         values.push(literal_value_of(t)?);
     }
+    set_of(values)
+}
+
+pub fn names_text(t: P<Type>, text: &str) -> bool {
+    let members = if t.is_union() { t.types() } else { &[t] };
+    members
+        .iter()
+        .any(|&member| literal_value_of(member) == Some(Value::Text(text)))
+}
+
+fn set_of(values: Vec<Value<'static>>) -> Option<Values> {
     let count = values.len();
     let values = unique(values);
     (count >= MINIMUM_SET_SIZE && values.len() == count).then(|| values.into())

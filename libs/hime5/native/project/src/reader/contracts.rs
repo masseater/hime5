@@ -18,6 +18,22 @@ fn queries_a_value(node: P<Node>) -> bool {
     }
 }
 
+fn passes_its_parameters(declaration: P<Node>, arguments: &[P<Node>]) -> bool {
+    let parameters = declaration.type_parameters();
+    parameters.len() == arguments.len()
+        && parameters
+            .iter()
+            .zip(arguments)
+            .all(|(parameter, argument)| {
+                argument.kind() == Kind::TypeReference
+                    && argument.type_arguments().is_empty()
+                    && parameter.name().is_some_and(|name| {
+                        let reference = argument.as_type_reference_node().type_name;
+                        reference.kind() == Kind::Identifier && reference.text() == name.text()
+                    })
+            })
+}
+
 fn is_record_utility(declaration: P<Node>) -> bool {
     declaration.type_node().is_some_and(|node| {
         node.kind() == Kind::MappedType
@@ -59,6 +75,27 @@ impl Reader<'_> {
         let found = self.computes_contracted(declaration);
         self.contracted.insert(declaration, found);
         found
+    }
+
+    pub fn renamed_by(&mut self, declaration: P<Node>) -> Option<P<Node>> {
+        if declaration.kind() != Kind::TypeAliasDeclaration {
+            return None;
+        }
+        let mut body = declaration.type_node()?;
+        while body.kind() == Kind::ParenthesizedType {
+            body = body.type_node()?;
+        }
+        let original = match body.kind() {
+            Kind::TypeReference => body.as_type_reference_node().type_name,
+            Kind::ImportType if !body.as_import_type_node().is_type_of() => {
+                body.as_import_type_node().qualifier?
+            }
+            _ => return None,
+        };
+        let names_a_type = self
+            .symbol_at(original)
+            .is_some_and(|symbol| syntax::declares_a_type(symbol.declarations()));
+        (names_a_type && passes_its_parameters(declaration, body.type_arguments())).then_some(body)
     }
 
     fn is_derivation_utility(&mut self, type_node: P<Node>) -> bool {
