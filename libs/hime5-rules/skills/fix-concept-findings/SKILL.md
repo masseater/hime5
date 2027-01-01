@@ -49,8 +49,8 @@ export const PAGE_SIZE = 25;
 - Put every tag of the declaration in one JSDoc block, one tag per line, with a single `@hime5` line, because a declaration means one thing. `--fix` leaves a declaration whose tags are split across blocks. Nothing may follow the id, neither on the `@hime5` line nor on the line under it, so the id itself must name what the value means. Prose goes above the tag in the same block.
 - An id is defined once in the repository and in the `.d.ts` files of its dependencies. Use dotted kebab-case, such as `shop.orders.page-size`.
 - Effect values that only look constructible need a tag too: `Schema.Literals`, `Schema.Struct`, `Schema.Enum`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit` and `Workflow` constants.
-- No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedError`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
-- A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY: readonly CartLine[] = []`, needs no tag but may carry one.
+- No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedError`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type, or on a constant that holds a function or a class, is itself a `concept-tag` finding.
+- A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY_CART: readonly CartLine[] = []`, needs no tag but may carry one, unless it is a list or a set built from an owner.
 - An `enum` is never an owner and takes no tag, but one whose values are texts is compared with the owners like any other set.
 - Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept, and its value written elsewhere is not reported.
 - A constant in a test file needs a tag, but it never becomes an owner, and literals in test files are never reported as owned literals.
@@ -72,7 +72,7 @@ export const OrderStatusSchema = Schema.Literals([ORDER_STATUS.draft, ORDER_STAT
 export const ALL_STATUSES = Object.values(ORDER_STATUS);
 ```
 
-Literals inside `Exclude<...>` and `Extract<...>` are type arguments and are not reported. With an array owner, `[...ORDER_STATUSES]` and `Schema.Literals(ORDER_STATUSES)` derive from it; with a `Schema.Literals` owner, `Schema.Literals([...OrderStatus.literals])`. When two untagged sets are equal (`duplicate-value-set`), tag one of them as the owner and derive the other from it. A list is compared by the values it spells, so `new Set([...])`, `Object.freeze([...])` and an annotation such as `readonly string[]` change nothing.
+Literals inside `Exclude<...>` and `Extract<...>` are type arguments and are not reported. With an array owner, `[...ORDER_STATUSES]` and `Schema.Literals(ORDER_STATUSES)` derive from it; with a `Schema.Literals` owner, `Schema.Literals([...OrderStatus.literals])`. When two untagged sets are equal (`duplicate-value-set`), tag one of them as the owner and derive the other from it. When the message names a concept id instead, that type or constant is the original, so derive the set from it: use the type itself, `Extract`, `Exclude` or `satisfies readonly <type>[]`, or build from the constant. A list is compared by the values it spells, so `new Set([...])`, `Object.freeze([...])` and an annotation such as `readonly string[]` change nothing.
 
 When the message says `The package does not export them`, the owner is private to a dependency. Let that package export it if you can change the package; otherwise give the copy a concept id of its own.
 
@@ -156,7 +156,7 @@ When a finding is `library-value-set`, `library-shape` or `hand-written-names`, 
 ### Import a text that another constant holds
 
 - `duplicate-text`: two constants outside tests hold the same text. Import the constant that the message names and delete this one. When the packages do not depend on each other, move it into a package that both depend on. When a change to one must not change the other, such as two services that happen to share a path, give each an id of its own.
-- `shared-literal`: the text is a constant of `@r_masseater/glossary` or of a package under `sharedConstants`. Import the constant that the message names, and add the package to the nearest `package.json` when the message says so. An id of its own does not settle the finding, because the shared constant is the one name of that text. A text that a literal type already checks, and a text in a test file, are not reported.
+- `shared-literal`: the text is a constant of `@r_masseater/glossary` or of a package under `sharedConstants`. Import the constant that the message names, and add the package to the nearest `package.json` when the message says so. An id of its own does not settle the finding, because the shared constant is the one name of that text. A text that a literal type already checks is not reported, unless it is the whole value of a constant, and neither is a text in a test file.
 
 ### Remove a second name of a type
 
@@ -184,5 +184,5 @@ If a finding persists after a fix, read its message again: it names the owner (`
 ## 出典
 
 - [README](github:masseater/hime5/libs/hime5-rules/README.md)
-- [the rules](github:masseater/hime5/libs/hime5-rules/src/index.ts)
+- [the rules](github:masseater/hime5/libs/hime5-rules/src/hime5-rules.ts)
 - [the task check](github:masseater/hime5/libs/hime5-rules/src/skill-tasks/fix-concept-findings.boundary.test.ts)

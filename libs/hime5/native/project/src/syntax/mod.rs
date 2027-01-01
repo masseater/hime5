@@ -17,7 +17,7 @@ pub use self::declarations::{
     is_module_type, key_of, module_declarations_in,
 };
 pub use self::ids::concept_id_of;
-pub use self::jsdoc::{Annotation, annotations_of, blocks_of, first_annotations_in, is_marked};
+pub use self::jsdoc::{Tag, blocks_of, first_tags_in, is_marked, tags_of};
 pub use self::literals::{Spans, is_module_specifier, literal_value_at, spelled_values_in};
 pub use self::nodes::{Nodes, nodes_in};
 pub use self::spaces::{is_space, trim, trim_end};
@@ -88,7 +88,7 @@ fn members_of(declaration: P<Node>) -> &'static [P<Node>] {
     }
 }
 
-fn is_tag_named(member: P<Node>, name: &str) -> bool {
+fn spells_name(member: P<Node>, name: &str) -> bool {
     matches!(
         member.kind(),
         Kind::PropertySignature | Kind::PropertyDeclaration
@@ -100,11 +100,11 @@ fn is_tag_named(member: P<Node>, name: &str) -> bool {
     })
 }
 
-pub fn carries_tag(declarations: &[P<Node>], name: &str) -> bool {
+pub fn spells_its_name(declarations: &[P<Node>], name: &str) -> bool {
     declarations
         .iter()
         .flat_map(|&declaration| members_of(declaration))
-        .any(|&member| is_tag_named(member, name))
+        .any(|&member| spells_name(member, name))
 }
 
 pub fn is_generic(declaration: P<Node>) -> bool {

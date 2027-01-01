@@ -137,11 +137,11 @@ pub fn owned(values: &[Value<'_>]) -> Vec<OwnedValue> {
     values.iter().copied().map(OwnedValue::from).collect()
 }
 
-pub fn unique<Item: Copy + Eq + Hash>(items: impl IntoIterator<Item = Item>) -> Vec<Item> {
+pub fn unique<Item: Clone + Eq + Hash>(items: impl IntoIterator<Item = Item>) -> Vec<Item> {
     let mut seen = FxHashSet::default();
     items
         .into_iter()
-        .filter(|&item| seen.insert(item))
+        .filter(|item| seen.insert(item.clone()))
         .collect()
 }
 

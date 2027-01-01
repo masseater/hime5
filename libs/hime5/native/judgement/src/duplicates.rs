@@ -1,4 +1,4 @@
-use hime5_facts::{ACROSS_PACKAGES, Rule, Value, ValueSite, describe_values};
+use hime5_facts::{ACROSS_PACKAGES, Naming, Rule, Value, ValueSite, describe_values};
 use rustc_hash::FxHashMap;
 
 use super::finding::Finding;
@@ -13,22 +13,35 @@ fn finding<'facts>(
     site: &'facts ValueSite,
     group: &[&ValueSite],
 ) -> Option<(&'facts ValueSite, Finding<'facts>)> {
-    let related: Vec<String> = group
-        .iter()
-        .filter(|other| !std::ptr::eq(**other, site))
-        .map(|other| other.place.line_text())
-        .collect();
-    (!related.is_empty()).then(|| {
-        let message = format!(
-            "The values {} are also declared at {}. Register one owner with /** @hime5 <concept> */ and derive the others from it. {ACROSS_PACKAGES}",
-            describe_values(&site.values),
-            related.join(", ")
-        );
-        (
-            site,
-            Finding::new(&site.place, Rule::DuplicateValueSet, message),
+    let others = || {
+        group
+            .iter()
+            .copied()
+            .filter(|other| !std::ptr::eq(*other, site))
+    };
+    let tagged = others().find_map(|other| match &other.naming {
+        Naming::Concept(id) => Some(format!("{id} at {}", other.place.line_text())),
+        Naming::Untagged | Naming::Tagged(_) => None,
+    });
+    let values = describe_values(&site.values);
+    let message = if let Some(tagged) = tagged {
+        format!(
+            "The values {values} are the values of {tagged}. Derive this set from it instead of writing the values again. {ACROSS_PACKAGES}"
         )
-    })
+    } else {
+        let places: Vec<String> = others().map(|other| other.place.line_text()).collect();
+        if places.is_empty() {
+            return None;
+        }
+        format!(
+            "The values {values} are also declared at {}. Register one owner with /** @hime5 <concept> */ and derive the others from it. {ACROSS_PACKAGES}",
+            places.join(", ")
+        )
+    };
+    Some((
+        site,
+        Finding::new(&site.place, Rule::DuplicateValueSet, message),
+    ))
 }
 
 pub fn findings<'facts>(sites: &[&'facts ValueSite]) -> Vec<(&'facts ValueSite, Finding<'facts>)> {
@@ -39,7 +52,7 @@ pub fn findings<'facts>(sites: &[&'facts ValueSite]) -> Vec<(&'facts ValueSite, 
     groups
         .values()
         .flat_map(|group| {
-            let copies = group.iter().filter(|site| !site.is_concept);
+            let copies = group.iter().filter(|site| !site.naming.is_concept());
             copies.filter_map(|site| finding(site, group))
         })
         .collect()

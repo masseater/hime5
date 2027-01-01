@@ -71,15 +71,15 @@ struct Direct {
     reach: Option<Reach>,
 }
 
-struct Place {
+struct Package {
     declares: bool,
     required: Vec<usize>,
 }
 
 #[derive(Default)]
-struct Places {
+struct PackageGraph {
     directories: Vec<String>,
-    known: Vec<Option<Place>>,
+    known: Vec<Option<Package>>,
     at: FxHashMap<String, usize>,
 }
 
@@ -158,7 +158,7 @@ fn import_name_of(package: &str) -> String {
     }
 }
 
-impl Places {
+impl PackageGraph {
     fn at(&mut self, directory: String) -> usize {
         if let Some(&at) = self.at.get(&directory) {
             return at;
@@ -172,7 +172,7 @@ impl Places {
 
     fn put(&mut self, at: usize, reach: Reach) {
         let required = reach.required.into_iter();
-        self.known[at] = Some(Place {
+        self.known[at] = Some(Package {
             declares: reach.declares,
             required: required.map(|directory| self.at(directory)).collect(),
         });
@@ -182,13 +182,13 @@ impl Places {
         let mut marks: Vec<bool> = self
             .known
             .iter()
-            .map(|place| place.as_ref().is_some_and(|place| place.declares))
+            .map(|package| package.as_ref().is_some_and(|package| package.declares))
             .collect();
         let mut is_settled = false;
         while !is_settled {
             is_settled = true;
-            for (at, place) in self.known.iter().enumerate().rev() {
-                let mut required = place.iter().flat_map(|place| &place.required);
+            for (at, package) in self.known.iter().enumerate().rev() {
+                let mut required = package.iter().flat_map(|package| &package.required);
                 if !marks[at] && required.any(|&next| marks[next]) {
                     marks[at] = true;
                     is_settled = false;
@@ -207,7 +207,7 @@ impl Places {
                 continue;
             }
             match &self.known[at] {
-                Some(place) => pending.extend(&place.required),
+                Some(package) => pending.extend(&package.required),
                 None => unknown.push(at),
             }
         }
@@ -239,16 +239,16 @@ impl Places {
 
 impl Installation {
     fn of(files: &impl Files, locals: &[Vec<Installed>]) -> Self {
-        let mut places = Places::default();
+        let mut graph = PackageGraph::default();
         let mut names: Vec<Vec<String>> = Vec::new();
         for installed in locals.iter().flatten() {
-            let at = places.at(installed.directory.clone());
-            names.resize_with(places.directories.len(), Vec::new);
+            let at = graph.at(installed.directory.clone());
+            names.resize_with(graph.directories.len(), Vec::new);
             if !names[at].contains(&installed.name) {
                 names[at].push(installed.name.clone());
             }
         }
-        let directs: Vec<Direct> = places
+        let directs: Vec<Direct> = graph
             .directories
             .par_iter()
             .zip(&names)
@@ -261,14 +261,14 @@ impl Installation {
             declarations.push(direct.declarations);
             if let Some(reach) = direct.reach {
                 starts.push(at);
-                places.put(at, reach);
+                graph.put(at, reach);
             }
         }
         Self {
             names,
             declarations,
-            marks: places.marks_of(files, &starts),
-            at: places.at,
+            marks: graph.marks_of(files, &starts),
+            at: graph.at,
         }
     }
 
@@ -343,7 +343,7 @@ pub fn scope_around(file: &str, root: &str) -> Scope {
     let directory = package_around(&Disk, file, root);
     let manifest = manifest_in(&Disk, &directory).unwrap_or_default();
     Scope {
-        declared: manifest.names().map(str::to_owned).collect(),
+        declared: manifest.declared_names().map(str::to_owned).collect(),
         name: manifest.name,
         directory,
     }
@@ -353,12 +353,15 @@ fn local_in(files: &impl Files, directory: &str) -> Vec<Installed> {
     let manifest = manifest_in(files, directory).unwrap_or_default();
     let real = files.real(directory);
     let installed = real.iter().flat_map(|real| {
-        manifest.declared().into_iter().filter_map(|name| {
-            Some(Installed {
-                name: name.to_owned(),
-                directory: installed_directory_of(files, name, real)?,
+        manifest
+            .declared_outside_workspace()
+            .into_iter()
+            .filter_map(|name| {
+                Some(Installed {
+                    name: name.to_owned(),
+                    directory: installed_directory_of(files, name, real)?,
+                })
             })
-        })
     });
     installed.collect()
 }
@@ -513,7 +516,7 @@ impl Packages {
 
     fn around(files: &impl Files, root: &str, configs: &[&str]) -> Self {
         let mut directories: Vec<String> = Vec::new();
-        let mut place_of = |config: &str| {
+        let mut index_of = |config: &str| {
             let directory = package_around(files, config, root);
             let known = directories.iter().position(|held| *held == directory);
             known.unwrap_or_else(|| {
@@ -521,7 +524,7 @@ impl Packages {
                 directories.len() - 1
             })
         };
-        let of_configs = configs.iter().map(|config| place_of(config)).collect();
+        let of_configs = configs.iter().map(|config| index_of(config)).collect();
         let locals: Vec<Vec<Installed>> = directories
             .par_iter()
             .with_max_len(1)

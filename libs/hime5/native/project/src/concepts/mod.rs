@@ -10,7 +10,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Node, SourceFile, Symbol};
 use tsrs_core::P;
 
-pub use self::lookup::{Holders, Lookup, owner_spans_in, tagged_type_holders_of};
+pub use self::lookup::{Holders, LiteralUse, Lookup, owner_spans_in, tagged_type_holders_of};
 pub use self::owners::{Holder, Scan, scan_owners};
 use crate::reader::Reader;
 use crate::syntax::{self, Key, Nodes, source_file_of};

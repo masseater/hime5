@@ -4,10 +4,8 @@ use tsrs_core::P;
 
 use super::sites::Site;
 use crate::concepts::{Holder, Lookup, Project, ProjectFile, owner_spans_in};
-use crate::reader::{Reader, is_value_position};
-use crate::syntax::{
-    self, Spans, is_module_specifier, literal_value_at, source_file_of, without_const_assertions,
-};
+use crate::reader::Reader;
+use crate::syntax::{self, Spans, is_module_specifier, source_file_of};
 
 fn is_module_constant(node: P<Node>) -> bool {
     let Some(declaration) = node.parent().filter(|parent| {
@@ -108,13 +106,7 @@ const fn advice_on(owner: &Holder) -> &'static str {
 }
 
 fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<Problem> {
-    let value = literal_value_at(node)?;
-    let outer = without_const_assertions(node);
-    if !is_value_position(outer) {
-        return None;
-    }
-    let expected = project.reader.expected_type_of(outer);
-    let owners = lookup.expected_owners_of(project, outer, expected, value);
+    let owners = lookup.literal_use_at(project, node)?.owners;
     let advice = advice_on(owners.first()?);
     let message = format!(
         "{} is a value of {}. {advice}",

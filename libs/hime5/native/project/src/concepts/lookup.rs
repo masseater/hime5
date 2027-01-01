@@ -8,9 +8,20 @@ use tsrs_core::P;
 
 use super::owners::Holder;
 use super::{Project, ProjectFile};
-use crate::syntax::{Key, Spans, enclosing_constant_of, key_of, source_file_of};
+use crate::reader::{is_value_position, vocabulary_of};
+use crate::syntax::{
+    Key, Spans, enclosing_constant_of, key_of, literal_value_at, source_file_of,
+    without_const_assertions,
+};
 
 pub type Holders = Vec<Rc<Holder>>;
+
+pub struct LiteralUse {
+    pub value: Value<'static>,
+    pub expected: Option<P<Type>>,
+    pub owners: Holders,
+}
+
 pub struct Lookup {
     known: FxHashMap<Key, Rc<Holder>>,
     outside: FxHashMap<P<SourceFile>, FxHashMap<Key, Rc<Holder>>>,
@@ -137,7 +148,25 @@ impl Lookup {
         found
     }
 
-    pub fn expected_owners_of(
+    pub fn literal_use_at(
+        &mut self,
+        project: &mut Project<'_>,
+        literal: P<Node>,
+    ) -> Option<LiteralUse> {
+        let value = literal_value_at(literal)?;
+        let node = without_const_assertions(literal);
+        if !is_value_position(node) {
+            return None;
+        }
+        let expected = project.reader.expected_type_of(node);
+        Some(LiteralUse {
+            value,
+            expected,
+            owners: self.expected_owners_of(project, node, expected, value),
+        })
+    }
+
+    fn expected_owners_of(
         &mut self,
         project: &mut Project<'_>,
         node: P<Node>,
@@ -147,7 +176,7 @@ impl Lookup {
         let Some(t) = expected else {
             return Vec::new();
         };
-        let vocabulary = project.reader.vocabulary_of(t);
+        let vocabulary = vocabulary_of(t);
         let Some(vocabulary) = vocabulary.filter(|vocabulary| !vocabulary.admits_unnamed) else {
             return Vec::new();
         };

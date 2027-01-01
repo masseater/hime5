@@ -67,19 +67,33 @@ pub struct Declared {
 }
 
 #[derive(Clone, Debug)]
+pub enum Naming {
+    Untagged,
+    Tagged(Text),
+    Concept(Text),
+}
+
+impl Naming {
+    #[must_use]
+    pub const fn is_concept(&self) -> bool {
+        matches!(self, Self::Concept(_))
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct ValueSite {
     pub place: Place,
     pub start: u32,
     pub declared: Option<Declared>,
-    pub concept: Option<Text>,
-    pub is_concept: bool,
+    pub naming: Naming,
     pub values: Vec<OwnedValue>,
 }
 
 #[derive(Clone, Debug)]
 pub enum Fallback {
     Nothing,
-    Problem(Problem),
+    Source(Problem),
+    Dependency(Problem),
     Unmatched,
 }
 
@@ -145,7 +159,7 @@ pub struct ConceptDetail {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum SlotKind {
+pub enum Role {
     ElementAccess,
     BinaryOffset,
     Multiplicative,
@@ -157,7 +171,7 @@ pub enum SlotKind {
     Other,
 }
 
-impl fmt::Display for SlotKind {
+impl fmt::Display for Role {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.serialize(formatter)
     }
@@ -167,7 +181,7 @@ impl fmt::Display for SlotKind {
 pub struct Use {
     pub concept: Text,
     pub place: Place,
-    pub slot: SlotKind,
+    pub role: Role,
     pub label: Option<String>,
     pub enclosing: Option<String>,
     pub expression: String,

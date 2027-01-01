@@ -2,9 +2,7 @@ use hime5_facts::{CONCEPT_MARKER, Fix};
 use tsrs_ast::{Node, SourceFile};
 use tsrs_core::P;
 
-use crate::syntax::{
-    self, Annotation, end_of, host_of, index_of, is_space, start_of, trim, trim_end,
-};
+use crate::syntax::{self, Tag, end_of, host_of, index_of, is_space, start_of, trim, trim_end};
 
 const OPEN: &str = "/**";
 const CLOSE: &str = "*/";
@@ -142,7 +140,7 @@ pub fn reads_a_tag_as_text(declaration: P<Node>, file: P<SourceFile>) -> bool {
             &text[edit.end..block.end]
         );
         !matches!(
-            syntax::first_annotations_in(edited).as_slice(),
+            syntax::first_tags_in(edited).as_slice(),
             [read] if read.concept == PROBE && !read.described
         )
     })
@@ -177,9 +175,9 @@ fn tag_end_in(text: &str, start: usize, concept: &str) -> Option<usize> {
         .then(|| text.len() - spaced.len() + concept.len())
 }
 
-fn tag_in(text: &str, block: &Block, annotation: &Annotation) -> Option<Edit> {
-    let start = index_of(annotation.start);
-    let end = tag_end_in(text, start, &annotation.concept)?;
+fn tag_in(text: &str, block: &Block, tag: &Tag) -> Option<Edit> {
+    let start = index_of(tag.start);
+    let end = tag_end_in(text, start, &tag.concept)?;
     let (open, close) = (block.start + OPEN.len(), block.end - CLOSE.len());
     if start < open || end > close {
         return None;
@@ -213,26 +211,19 @@ fn tag_in(text: &str, block: &Block, annotation: &Annotation) -> Option<Edit> {
     })
 }
 
-pub fn removal_of(
-    declaration: P<Node>,
-    file: P<SourceFile>,
-    annotations: &[Annotation],
-) -> Option<Fix> {
+pub fn removal_of(declaration: P<Node>, file: P<SourceFile>, tags: &[Tag]) -> Option<Fix> {
     let text = file.text();
     let host = host_of(declaration);
     let block = last_block_of(host, file)?;
-    if annotations.iter().any(|annotation| annotation.described) {
+    if tags.iter().any(|tag| tag.described) {
         return None;
     }
     let body = &text[block.start + OPEN.len()..block.end - CLOSE.len()];
-    let tags: String = annotations
-        .iter()
-        .map(|annotation| tag_of(&annotation.concept))
-        .collect();
-    let edit = if undecorated(body).eq(undecorated(&tags)) {
+    let written: String = tags.iter().map(|tag| tag_of(&tag.concept)).collect();
+    let edit = if undecorated(body).eq(undecorated(&written)) {
         whole_block(text, &block, index_of(start_of(host, file)))
-    } else if let [annotation] = annotations {
-        tag_in(text, &block, annotation)
+    } else if let [tag] = tags {
+        tag_in(text, &block, tag)
     } else {
         None
     };

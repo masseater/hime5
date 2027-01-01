@@ -1,12 +1,13 @@
 use hime5_facts::paths::is_test_path;
-use hime5_facts::{Place, ProjectFacts, TagFix, Text, ValueSite};
+use hime5_facts::{ProjectFacts, TagFix, Text, ValueSite};
 use rustc_hash::FxHashSet;
 
 use super::finding::{self, Finding, Restated};
 use super::names::RepositoryNames;
 use super::overlaps::settle;
 use super::scan::Scan;
-use super::texts::repeated_texts;
+use super::settled::Settled;
+use super::texts::settle_texts;
 use super::{concept_names, duplicates, lists, tag_fixes};
 
 #[derive(Debug)]
@@ -33,31 +34,28 @@ pub fn judge<'facts>(
         .flat_map(|project| &project.owner_scan.problems);
     let reported = facts.iter().flat_map(|project| &project.problems);
     let mut findings: Vec<Finding<'facts>> = scanned.chain(reported).map(Finding::from).collect();
-    let mut settled = settle(&scan.owners, facts);
-    let sites = unique_sites(std::mem::take(&mut settled.unmatched));
+    let mut settled = Settled::default();
+    let sites = unique_sites(settle(&scan.owners, facts, &mut settled));
     for (site, finding) in duplicates::findings(&sites) {
-        settled.add(site, finding);
+        settled.add_site(site, finding);
     }
     for (site, finding) in lists::findings(&sites, facts, names) {
-        settled.add_copy(site, finding);
+        settled.add_site_copy(site, finding);
     }
-    let texts = repeated_texts(facts);
-    let is_copy = |place: &Place| settled.copies.contains(place) || texts.copies.contains(place);
+    settle_texts(facts, &mut settled);
     let tags = facts.iter().flat_map(|project| &project.tags);
     findings.extend(
         tags.filter(|problem| {
-            !(matches!(problem.fix, TagFix::Missing(_)) && is_copy(&problem.place))
+            !(matches!(problem.fix, TagFix::Missing(_)) && settled.is_copy(&problem.place))
         })
         .map(Finding::from),
     );
     findings.extend(scan.findings());
     findings.extend(concept_names::findings(&scan.concepts));
     findings.extend(settled.findings);
-    findings.extend(texts.findings);
     finding::sort(&mut findings);
     tag_fixes::attach(facts, &mut findings);
     let mut restated = settled.restated;
-    restated.extend(texts.restated);
     restated.retain(|Restated { finding, .. }| !is_test_path(&finding.place.file));
     restated.sort_by(|left, right| finding::compare(&left.finding, &right.finding));
     restated.dedup_by(|next, kept| finding::are_same(&next.finding, &kept.finding));

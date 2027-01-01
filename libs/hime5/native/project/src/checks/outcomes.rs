@@ -1,6 +1,7 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, Declared, Fallback, MINIMUM_SET_SIZE, OwnedValue, Problem, Rule, SiteOutcome,
-    Value, ValueSite, WIDER_SET, describe_concepts, describe_values, has_text, is_subset, owned,
+    ACROSS_PACKAGES, Declared, Fallback, MINIMUM_SET_SIZE, Naming, OwnedValue, Problem, Rule,
+    SiteOutcome, Text, Value, ValueSite, WIDER_SET, describe_concepts, describe_values, has_text,
+    is_subset, owned, unique,
 };
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
@@ -45,14 +46,6 @@ fn names_of(
         .map(|held| format!("{} from {}", held.type_name, entry.specifier))
 }
 
-fn unique_texts(texts: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut seen = FxHashSet::default();
-    texts
-        .into_iter()
-        .filter(|text| seen.insert(text.clone()))
-        .collect()
-}
-
 fn describe(holders: &Holders) -> String {
     describe_concepts(holders.iter().map(|holder| &holder.concept))
 }
@@ -95,8 +88,10 @@ impl Judge<'_, '_, '_> {
                 key: self.project.text_of(key),
                 place: self.project.place_of(declaration),
             }),
-            concept: site.concept.as_deref().map(Into::into),
-            is_concept: site.is_concept || self.owns(site),
+            naming: match &site.naming {
+                Naming::Tagged(id) if self.owns(site) => Naming::Concept(Text::clone(id)),
+                naming => naming.clone(),
+            },
             values: owned(&site.values),
         }
     }
@@ -143,11 +138,12 @@ impl Judge<'_, '_, '_> {
             .iter()
             .flat_map(|holder| holder.values.iter().copied())
             .collect();
+        let spelled = spelled_values_in(site.node);
         let added: Values = site
             .values
             .iter()
             .copied()
-            .filter(|value| !held.contains(value))
+            .filter(|value| spelled.contains(value) && !held.contains(value))
             .collect();
         let compared = if self.owns(site) {
             compared(&added)
@@ -176,7 +172,7 @@ impl Judge<'_, '_, '_> {
         };
         (
             compared,
-            problem.map_or(Fallback::Nothing, Fallback::Problem),
+            problem.map_or(Fallback::Nothing, Fallback::Source),
         )
     }
 
@@ -184,7 +180,7 @@ impl Judge<'_, '_, '_> {
         let flows = self
             .flows
             .get_or_insert_with(|| flows_in(&mut self.project.reader, self.files, self.sites));
-        unique_texts(
+        unique(
             flows
                 .iter()
                 .filter(|flow| flow.site == at)
@@ -207,7 +203,7 @@ impl Judge<'_, '_, '_> {
             return Vec::new();
         }
         let library = self.libraries.complete();
-        unique_texts(
+        unique(
             imported_entries(library, &imported)
                 .flat_map(|entry| names_of(library, entry, &site.values)),
         )
@@ -225,7 +221,7 @@ impl Judge<'_, '_, '_> {
             list_candidates(&candidates),
             advice_on(site)
         );
-        Fallback::Problem(
+        Fallback::Dependency(
             self.project
                 .problem_at(site.node, Rule::LibraryValueSet, message),
         )

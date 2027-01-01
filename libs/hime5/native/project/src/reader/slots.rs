@@ -3,7 +3,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
-use super::Reader;
+use super::{Reader, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
@@ -470,7 +470,7 @@ impl Reader<'_> {
     pub fn slot_target(&mut self, expression: P<Node>) -> Option<String> {
         let slot = self.external_slot_of(expression)?;
         let t = self.type_at(slot);
-        self.vocabulary_of(t).map(|_| describe_slot(slot))
+        vocabulary_of(t).map(|_| describe_slot(slot))
     }
 
     pub fn annotation_at(&mut self, expression: P<Node>) -> Option<P<Node>> {

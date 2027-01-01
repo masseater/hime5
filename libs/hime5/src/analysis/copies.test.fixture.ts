@@ -24,6 +24,37 @@ export const _ = 3;
     ],
   },
   {
+    name: "a tag that cannot stand as it is written",
+    files: {
+      "src/a.ts": `/** {@link foo */
+export const WIDTH = 3;
+/** @hime5 a.sizes */
+export const SIZES = ["small", "large"] as const;
+/** @hime5 a.copied-sizes */
+export const COPIED = [...SIZES] as const;
+/**
+ * @hime5 a.height
+ * @hime5 a.depth
+ */
+export const HEIGHT = 4;
+/** @hime5 a.shirts the sizes of a shirt */
+export const SHIRTS = ["small", "large"] as const;
+/** @hime5 */
+export const LENGTH = 5;
+/** @hime5 a.measured */
+export const measured = (): number => 6;
+`,
+    },
+    expected: [
+      "src/a.ts:2 concept-tag WIDTH holds a value, so it names a concept. Its JSDoc leaves a code fence or an inline tag open, so a tag below it is read as text. Close it, and write @hime5 <concept-id> on a line of its own in the same block.",
+      "src/a.ts:6 concept-tag COPIED is derived from an existing concept or library type, so it does not define a new concept. Remove the @hime5 tag from the constant.",
+      "src/a.ts:11 concept-tag HEIGHT has more than one @hime5 tag, so it names more than one concept. Keep one id.",
+      "src/a.ts:13 concept-tag The concept tag of SHIRTS has a description. Write /** @hime5 <concept-id> */ with nothing after the id, and let the id name what the value means.",
+      "src/a.ts:15 owner-annotation @hime5 needs a concept id.",
+      "src/a.ts:17 concept-tag measured holds a function or a class, so it is not a concept. Remove the @hime5 tag from the constant.",
+    ],
+  },
+  {
     name: "a declaration whose generated id is taken",
     files: {
       "src/a.ts": `export const pageSize = 10;
@@ -82,6 +113,7 @@ export type LongPhase = Phase | "paused";
     ],
   },
 ];
+
 /** @hime5 hime5.test.copies.copy-cases */
 export const COPY_CASES: readonly JudgementCase[] = [
   {
@@ -112,6 +144,36 @@ export const MIXED: readonly string[] = ["draft", String(1)];
       'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
       "src/b.ts:6 concept-tag BUILT holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
       "src/b.ts:7 concept-tag MIXED holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "a set that two owners hold together, a set of a tagged type, and two untagged sets",
+    files: {
+      "src/owners.ts": `/** @hime5 shop.cap */
+export const CAPS = ["small", "medium"] as const;
+/** @hime5 shop.hat */
+export const HATS = ["small", "large"] as const;
+/** @hime5 css.media */
+export type Css = "light" | "dark";
+/** @hime5 grid.columns */
+export const COLUMNS = [1, 2, 3] as const;
+`,
+      "src/a.ts": `export type Size = "small" | "medium" | "large";
+export type Other = "light" | "dark";
+/** @hime5 a.counts */
+export const COUNTS = [7, 8] as const;
+export const SPANS = [1, 2, 3] as const;
+export type Plain = "open" | "closed";
+`,
+      "src/b.ts": `export type Same = "closed" | "open";
+`,
+    },
+    expected: [
+      "src/a.ts:1 owner-extension This set holds the values of shop.cap (CAPS) at src/owners.ts:2, shop.hat (HATS) at src/owners.ts:4 together. Build this set from those owners instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.",
+      'src/a.ts:2 duplicate-value-set The values "dark" | "light" are the values of css.media at src/owners.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      "src/a.ts:5 duplicate-value-set The values 1 | 2 | 3 are the values of grid.columns at src/owners.ts:8. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.",
+      'src/a.ts:6 duplicate-value-set The values "closed" | "open" are also declared at src/b.ts:1. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:1 duplicate-value-set The values "closed" | "open" are also declared at src/a.ts:6. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
     ],
   },
   {

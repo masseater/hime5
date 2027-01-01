@@ -6,11 +6,10 @@ use hime5_facts::{
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 
-use super::clusters::{
-    EqualValues, Member, SimilarShapes, as_text, definitions, equal_values, similar_shapes,
-};
+use super::clusters::{EqualValues, SimilarShapes, definitions, equal_values, similar_shapes};
 use super::finding::{Finding, Restated};
 use super::judge::judge;
+use super::member::{Member, as_text};
 use super::names::RepositoryNames;
 use super::roles::{MixedRoles, mixed_roles};
 use super::scan::Scan;
@@ -173,7 +172,7 @@ fn text_of(report: &Report<'_>) -> String {
         format!(
             "{id} ({location}) {}: {}",
             describe_values([mixed.value]),
-            mixed.roles().join(", ")
+            mixed.described_roles().join(", ")
         )
     });
     let mut sections = vec![

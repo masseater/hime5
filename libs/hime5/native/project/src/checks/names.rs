@@ -14,7 +14,7 @@ pub struct OutsideNames<'project, 'load> {
     libraries: &'project Libraries<'load>,
     known: FxHashMap<&'static str, bool>,
     exported: OnceCell<FxHashSet<&'project str>>,
-    tags: OnceCell<FxHashSet<&'project str>>,
+    self_named: OnceCell<FxHashSet<&'project str>>,
     values: OnceCell<FxHashSet<&'project str>>,
 }
 
@@ -36,7 +36,7 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
             libraries,
             known: FxHashMap::default(),
             exported: OnceCell::new(),
-            tags: OnceCell::new(),
+            self_named: OnceCell::new(),
             values: OnceCell::new(),
         }
     }
@@ -67,7 +67,7 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
                     Value::Text(text) => Some(*text),
                     Value::Number(_) => None,
                 })
-                .chain(library.tag_names())
+                .chain(library.self_named_types())
                 .collect()
         });
         values.contains(name)
@@ -94,10 +94,10 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
                 continue;
             }
             let libraries = self.libraries;
-            let tags = self
-                .tags
-                .get_or_init(|| libraries.outline().tag_names().collect());
-            outside.retain(|&name| !tags.contains(name));
+            let self_named = self
+                .self_named
+                .get_or_init(|| libraries.outline().self_named_types().collect());
+            outside.retain(|&name| !self_named.contains(name));
             if !are_mostly_outside(&outside, &names) {
                 continue;
             }

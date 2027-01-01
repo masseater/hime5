@@ -9,7 +9,7 @@ pub struct Candidate {
 
 #[derive(Default)]
 pub struct Nodes {
-    pub annotatable: Vec<P<Node>>,
+    pub taggable: Vec<P<Node>>,
     pub literals: Vec<P<Node>>,
     pub arrays: Vec<P<Node>>,
     pub flow_sources: Vec<P<Node>>,
@@ -18,7 +18,7 @@ pub struct Nodes {
     pub candidates: Vec<Candidate>,
 }
 
-const fn is_annotatable(kind: Kind) -> bool {
+const fn is_taggable(kind: Kind) -> bool {
     matches!(
         kind,
         Kind::VariableDeclaration
@@ -48,8 +48,8 @@ impl Collector {
     fn record(&mut self, node: P<Node>) -> Option<usize> {
         let kind = node.kind();
         let nodes = &mut self.nodes;
-        if is_annotatable(kind) {
-            nodes.annotatable.push(node);
+        if is_taggable(kind) {
+            nodes.taggable.push(node);
         }
         match kind {
             Kind::StringLiteral

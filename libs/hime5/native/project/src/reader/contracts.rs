@@ -7,6 +7,7 @@ use crate::syntax;
 fn queries_a_value(node: P<Node>) -> bool {
     match node.kind() {
         Kind::TypeQuery => true,
+        Kind::ImportType if node.as_import_type_node().is_type_of() => true,
         Kind::UnionType
         | Kind::IntersectionType
         | Kind::TupleType
@@ -45,7 +46,7 @@ fn is_record_utility(declaration: P<Node>) -> bool {
 }
 
 impl Reader<'_> {
-    pub fn references_a_contract(&mut self, node: P<Node>) -> bool {
+    fn references_a_contract(&mut self, node: P<Node>) -> bool {
         self.referenced_symbols(node).iter().any(|symbol| {
             symbol.declarations().iter().any(|&declaration| {
                 syntax::declares_a_type(&[declaration]) && !self.is_default_library(declaration)

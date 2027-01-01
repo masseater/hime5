@@ -1,35 +1,10 @@
-use std::cmp::Ordering;
-
-use hime5_facts::{Concept, ConceptDetail, OwnedValue, Place, Value};
+use hime5_facts::{ConceptDetail, OwnedValue, Value};
 use rustc_hash::FxHashMap;
-use serde::{Serialize, Serializer};
+use serde::Serialize;
+
+use super::member::{Member, by_id_and_place};
 
 const FEWEST_SHARED: usize = 3;
-
-pub fn as_text<S: Serializer>(place: &Place, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.collect_str(place)
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct Member<'facts> {
-    #[serde(rename = "conceptId")]
-    pub id: &'facts str,
-    pub name: &'facts str,
-    pub package: Option<&'facts str>,
-    #[serde(serialize_with = "as_text")]
-    pub location: &'facts Place,
-}
-
-impl<'facts> From<&'facts Concept> for Member<'facts> {
-    fn from(concept: &'facts Concept) -> Self {
-        Member {
-            id: &concept.id,
-            name: &concept.name,
-            package: concept.package.as_deref(),
-            location: &concept.place,
-        }
-    }
-}
 
 #[derive(Debug, Serialize)]
 pub struct EqualValues<'facts> {
@@ -80,10 +55,6 @@ pub fn definitions<'facts>(
     }
     found.sort_by(|left, right| by_id_and_place(&left.member, &right.member));
     found
-}
-
-pub fn by_id_and_place(left: &Member<'_>, right: &Member<'_>) -> Ordering {
-    (left.id, left.location).cmp(&(right.id, right.location))
 }
 
 pub fn equal_values<'facts>(definitions: &[Definition<'facts>]) -> Vec<EqualValues<'facts>> {
@@ -213,7 +184,8 @@ pub fn similar_shapes<'facts>(definitions: &[Definition<'facts>]) -> Vec<Similar
 mod tests {
     use hime5_facts::{Concept, ConceptDetail, OwnedValue, Place};
 
-    use super::{Member, definitions, equal_values, similar_shapes};
+    use super::{definitions, equal_values, similar_shapes};
+    use crate::member::Member;
 
     const ORDER: [&str; 3] = ["id: string", "title: string", "total: number"];
     const PERSON: [&str; 3] = ["age: number", "email: string", "name: string"];

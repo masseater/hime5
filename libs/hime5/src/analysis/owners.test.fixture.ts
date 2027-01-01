@@ -152,16 +152,6 @@ export const DEFAULT_MODE = "light";
     expected: ["src/a.ts:6 owner-annotation"],
   },
   {
-    name: "reports the same unregistered set declared twice",
-    files: {
-      "src/a.ts": `export type Mode = "light" | "dark";
-`,
-      "src/b.ts": `export const MODES = ["dark", "light"] as const;
-`,
-    },
-    expected: ["src/a.ts:1 duplicate-value-set", "src/b.ts:1 duplicate-value-set"],
-  },
-  {
     name: "reports duplicates between packages that do not depend on each other",
     files: {
       "one/package.json": '{"name":"one","dependencies":{"shared":"workspace:*"}}',
@@ -219,18 +209,6 @@ export const STATUSES = ["draft", "published", "archived"] as const;
       "src/status.test.ts": `import type { OrderStatus } from "./status.ts";
 export const set = (status: OrderStatus): OrderStatus => status;
 set("draft");
-`,
-    },
-    expected: [],
-  },
-  {
-    name: "exempts derived types and contracted data consts from requiring @hime5",
-    files: {
-      "src/contracted.ts": `/** @hime5 order.status */
-export const ORDER_STATUSES = ["draft", "published"] as const;
-export type OrderStatus = (typeof ORDER_STATUSES)[number];
-/** @hime5 order.subset */
-export const SUBSET: readonly OrderStatus[] = [ORDER_STATUSES[0], ORDER_STATUSES[1]];
 `,
     },
     expected: [],
@@ -468,9 +446,114 @@ export interface SameRecord extends OrderRecord {}
 export type BadPick = Pick<OrderRecord, "id">;
 export const DEFAULT_ORDER: OrderRecord = { id: "1", status: ORDER_STATUSES[0], count: 0 };
 export const SATISFIED_ORDER = { id: "2", status: ORDER_STATUSES[1], count: 1 } satisfies OrderRecord;
+export const SUBSET: readonly OrderStatus[] = [ORDER_STATUSES[0], ORDER_STATUSES[1]];
 `,
     },
     expected: ["src/derived.ts:17 concept-tag"],
+  },
+  {
+    name: "reads the values that an optional property takes, whether or not it may be undefined",
+    files: {
+      "tsconfig.json":
+        '{"compilerOptions":{"strict":true,"exactOptionalPropertyTypes":true,"module":"nodenext","moduleResolution":"nodenext","target":"esnext","noEmit":true,"skipLibCheck":true},"include":["src"]}',
+      "src/status.ts": `/** @hime5 order.status */
+export const ORDER_STATUSES = ["draft", "paid"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+/** @hime5 order.filter */
+export interface Filter { readonly exact?: OrderStatus; readonly loose?: OrderStatus | undefined; readonly open: OrderStatus | null }
+`,
+      "src/use.ts": `import type { Filter } from "./status.ts";
+export const byExact = (filter: Filter) => filter.exact === "draft";
+export const byLoose = (filter: Filter) => filter.loose === "draft";
+export const byOpen = (filter: Filter) => filter.open === "draft";
+export const defaulted = ({ exact = "draft" }: Filter) => exact;
+export const chosen = (filter: Filter) => filter.exact ?? "draft";
+`,
+    },
+    expected: [
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+    ],
+  },
+  {
+    name: "compares the sets of fields of a schema, but not a schema that only names a list",
+    files: {
+      "package.json": EFFECT_DEPENDENT,
+      "src/a.ts": `import { Array as Arr, Schema } from "effect";
+/** @hime5 order.detail */
+export const Detail = Schema.Literals(["index", "full"]);
+/** @hime5 order.query */
+export const Query = Schema.Struct({ detail: Schema.Literals(["index", "full"]) });
+/** @hime5 order.store */
+export const STORE = { memory: "memory", life: "life" } as const;
+/** @hime5 order.chat */
+export const CHAT = "chat-log";
+const STORES = [STORE.memory, STORE.life] as const;
+/** @hime5 order.origins */
+export const ORIGINS = Arr.append(STORES, CHAT);
+/** @hime5 order.entry */
+export const Entry = Schema.Struct({ origin: Schema.Literals(ORIGINS) });
+`,
+    },
+    expected: ["src/a.ts:5 owner-value-set"],
+  },
+  {
+    name: "refuses a tag on a constant that holds a function or a class, and on the type of a module",
+    files: {
+      "src/a.ts": `/** @hime5 order.totalled */
+export const totalled = () => 1;
+/** @hime5 order.basket */
+export const Basket = class {};
+/** @hime5 order.totalled */
+export const TOTALLED = "totalled-order";
+export type Plain = typeof import("./b.ts");
+export type Sent = (typeof import("./b.ts"))["sent"];
+/** @hime5 order.tagged-module */
+export type TaggedModule = typeof import("./b.ts");
+`,
+      "src/b.ts": `export const sent = () => 1;
+`,
+    },
+    expected: ["src/a.ts:2 concept-tag", "src/a.ts:4 concept-tag", "src/a.ts:10 concept-tag"],
+  },
+  {
+    name: "refuses a tag on a list built from an owner, however its type is written, but not on a mapping or one value",
+    files: {
+      "src/a.ts": `/** @hime5 order.status */
+export const ORDER_STATUSES = ["draft", "published", "archived"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+/** @hime5 order.listed */
+export const LISTED: readonly OrderStatus[] = [ORDER_STATUSES[0], ORDER_STATUSES[1]];
+/** @hime5 order.spread */
+export const SPREAD: readonly OrderStatus[] = [...ORDER_STATUSES];
+/** @hime5 order.indexed */
+export const INDEXED: readonly (typeof ORDER_STATUSES)[number][] = [ORDER_STATUSES[0], ORDER_STATUSES[1]];
+/** @hime5 order.satisfied */
+export const SATISFIED = [ORDER_STATUSES[0], ORDER_STATUSES[1]] as const satisfies readonly OrderStatus[];
+/** @hime5 order.held */
+export const HELD: ReadonlySet<OrderStatus> = new Set([ORDER_STATUSES[0], ORDER_STATUSES[1]]);
+/** @hime5 order.starting */
+export const STARTING: OrderStatus = ORDER_STATUSES[0];
+/** @hime5 order.unseen */
+export const UNSEEN: readonly OrderStatus[] = [];
+/** @hime5 order.labels */
+export const LABELS: Readonly<Record<OrderStatus, string>> = { draft: "A", published: "B", archived: "C" };
+/** @hime5 order.status-by-code */
+export const STATUS_BY_CODE: Readonly<Record<string, OrderStatus>> = { D: ORDER_STATUSES[0], P: ORDER_STATUSES[1] };
+/** @hime5 order.status-by-key */
+export const STATUS_BY_KEY = { d: ORDER_STATUSES[0], p: ORDER_STATUSES[1] } as const satisfies Readonly<Record<string, OrderStatus>>;
+`,
+    },
+    expected: [
+      "src/a.ts:5 concept-tag",
+      "src/a.ts:7 concept-tag",
+      "src/a.ts:9 concept-tag",
+      "src/a.ts:11 concept-tag",
+      "src/a.ts:13 concept-tag",
+    ],
   },
   {
     name: "accepts Schema.Literals derived from object and Schema.Enum owners",
