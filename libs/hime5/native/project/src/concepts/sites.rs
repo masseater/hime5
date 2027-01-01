@@ -17,7 +17,7 @@ pub struct Site {
     pub sources: Vec<P<Symbol>>,
     pub declared: Option<(Key, P<Node>)>,
     pub concept: Option<String>,
-    pub is_distinct: bool,
+    pub is_concept: bool,
 }
 
 fn is_named_value(element: P<Node>) -> bool {
@@ -237,7 +237,9 @@ impl Reader<'_> {
             sources: self.site_sources_of(node),
             declared: enclosing.and_then(|found| Some((key_of(found)?, found))),
             concept: enclosing.and_then(|found| self.concept_id_of(found)),
-            is_distinct: enclosing.is_some_and(|found| self.distinct_reason_of(found).is_some()),
+            is_concept: enclosing.is_some_and(|found| {
+                self.concept_id_of(found).is_some() && self.raw_values_of(found).is_some()
+            }),
         }
     }
 

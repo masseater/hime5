@@ -179,7 +179,7 @@ fn is_followable(project: &mut Project<'_>, declaration: P<Node>) -> bool {
         return false;
     }
     let file = source_file_of(declaration);
-    !file.is_declaration_file() || project.reader.marks_of(file).concept
+    !file.is_declaration_file() || project.reader.is_marked(file)
 }
 
 pub fn tagged_type_holders_of(project: &mut Project<'_>, sources: &[P<Symbol>]) -> Holders {

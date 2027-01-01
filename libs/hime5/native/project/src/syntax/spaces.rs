@@ -19,10 +19,6 @@ pub fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
-pub fn trim_start(text: &str) -> &str {
-    text.trim_start_matches(is_space)
-}
-
 pub fn trim_end(text: &str) -> &str {
     text.trim_end_matches(is_space)
 }

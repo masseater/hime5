@@ -7,8 +7,7 @@ use tsrs_core::P;
 
 use super::{Reader, Values};
 use crate::syntax::{
-    self, Annotation, Distinct, Marks, has_split_blocks, is_module_const, is_module_type,
-    source_file_of,
+    self, Annotation, has_split_blocks, is_module_const, is_module_type, source_file_of,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -85,11 +84,11 @@ impl TagFault {
 }
 
 impl Reader<'_> {
-    pub fn marks_of(&mut self, file: P<SourceFile>) -> Marks {
+    pub fn is_marked(&mut self, file: P<SourceFile>) -> bool {
         *self
-            .marks
+            .marked
             .entry(file)
-            .or_insert_with(|| syntax::marks_in(file))
+            .or_insert_with(|| syntax::is_marked(file))
     }
 
     pub fn annotations_of(&mut self, node: P<Node>) -> Rc<[Annotation]> {
@@ -97,21 +96,13 @@ impl Reader<'_> {
             return Rc::clone(found);
         }
         let file = source_file_of(node);
-        let found: Rc<[Annotation]> = if self.marks_of(file).concept {
+        let found: Rc<[Annotation]> = if self.is_marked(file) {
             syntax::annotations_of(node, file).into()
         } else {
             Rc::default()
         };
         self.annotations.insert(node, Rc::clone(&found));
         found
-    }
-
-    pub fn distinct_annotations_of(&mut self, node: P<Node>) -> Vec<Distinct> {
-        let file = source_file_of(node);
-        if !self.marks_of(file).distinct {
-            return Vec::new();
-        }
-        syntax::distinct_annotations_of(node, file)
     }
 
     fn is_callable(&mut self, t: P<Type>) -> bool {
@@ -162,24 +153,8 @@ impl Reader<'_> {
             .map(|first| first.concept.clone())
     }
 
-    pub fn distinct_reason_of(&mut self, declaration: P<Node>) -> Option<String> {
-        let mut tags = self.distinct_annotations_of(declaration);
-        if tags.len() != 1
-            || has_split_blocks(declaration, source_file_of(declaration))
-            || self.concept_id_of(declaration).is_none()
-        {
-            return None;
-        }
-        tags.pop()
-            .filter(|tag| !tag.reason.is_empty() && !tag.multiline)
-            .map(|tag| tag.reason)
-    }
-
     pub fn owner_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
-        let malformed = !self.distinct_annotations_of(declaration).is_empty()
-            && self.distinct_reason_of(declaration).is_none();
-        if malformed
-            || is_test_path(source_file_of(declaration).file_name())
+        if is_test_path(source_file_of(declaration).file_name())
             || self.is_contracted(declaration)
             || self.is_derived_value(declaration)
         {
@@ -268,33 +243,5 @@ impl Reader<'_> {
             return self.format_fault_of(declaration);
         }
         (!is_untagged).then_some(TagFault::Derived)
-    }
-
-    pub fn distinct_problem_of(&mut self, node: P<Node>) -> Option<&'static str> {
-        let tags = self.distinct_annotations_of(node);
-        if tags.is_empty() {
-            return None;
-        }
-        if !self.is_eligible(node) {
-            return Some(
-                "@hime5-distinct is only allowed on an un-derived module-scope value const or type.",
-            );
-        }
-        if self.concept_id_of(node).is_none() {
-            return Some("@hime5-distinct requires @hime5 <concept-id> in the same block.");
-        }
-        if tags.len() > 1 || tags.iter().any(|tag| tag.multiline) {
-            return Some(
-                "Write a single @hime5-distinct <reason> on one line in the same JSDoc block as @hime5.",
-            );
-        }
-        if tags.iter().any(|tag| tag.reason.is_empty()) {
-            return Some(
-                "@hime5-distinct needs a reason explaining why this value set is a distinct concept.",
-            );
-        }
-        (self.raw_values_of(node).is_none() && self.constant_text_of(node).is_none()).then_some(
-            "@hime5-distinct is only allowed on a raw finite value set or a text that another constant also holds.",
-        )
     }
 }

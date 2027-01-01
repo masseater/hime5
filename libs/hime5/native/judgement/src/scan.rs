@@ -1,40 +1,12 @@
-use std::fmt;
-
-use hime5_facts::{
-    Candidate, Concept, ConceptValues, OwnedValue, Owner, OwnerScan, Place, Rule, is_subset,
-    same_values,
-};
+use hime5_facts::{Concept, Owner, OwnerScan, Rule};
 use rustc_hash::{FxHashMap, FxHashSet};
-use serde::Serialize;
 
 use super::finding::Finding;
-
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Relation {
-    Equal,
-    Subset,
-    Extension,
-}
-
-impl fmt::Display for Relation {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.serialize(formatter)
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Holding<'facts> {
-    pub concept: &'facts Concept,
-    pub values: &'facts [OwnedValue],
-}
 
 #[derive(Debug)]
 pub struct Scan<'facts> {
     pub concepts: Vec<&'facts Concept>,
     pub owners: Vec<&'facts Owner>,
-    pub candidates: Vec<&'facts Candidate>,
-    projects: Vec<&'facts OwnerScan>,
     packages: FxHashSet<&'facts str>,
 }
 
@@ -49,12 +21,6 @@ impl Keyed for Concept {
 }
 
 impl Keyed for Owner {
-    fn concept(&self) -> &Concept {
-        &self.concept
-    }
-}
-
-impl Keyed for Candidate {
     fn concept(&self) -> &Concept {
         &self.concept
     }
@@ -82,44 +48,14 @@ impl<'facts> Scan<'facts> {
             .collect();
         let mut owners = unique(scans().flat_map(|scan| &scan.owners));
         owners.retain(|Owner { concept, .. }| !is_published_copy(concept, &packages));
-        let candidates = unique(scans().flat_map(|scan| &scan.distinct_candidates));
         Scan {
             concepts,
             owners,
-            candidates,
-            projects,
             packages,
         }
     }
 
-    pub fn holdings(&self) -> Vec<Holding<'facts>> {
-        let owned = self.owners.iter().map(
-            |Owner {
-                 concept, values, ..
-             }| (concept, values),
-        );
-        let held = self
-            .projects
-            .iter()
-            .flat_map(|project| &project.value_holders)
-            .map(|ConceptValues { concept, values }| (concept, values));
-        let mut seen = FxHashSet::default();
-        owned
-            .chain(held)
-            .filter(|(concept, _)| seen.insert(&*concept.key))
-            .map(|(concept, values)| Holding { concept, values })
-            .collect()
-    }
-
-    pub fn findings(&self, excused: &FxHashSet<&Place>) -> Vec<Finding<'facts>> {
-        let mut findings = self.conflicts();
-        if !self.candidates.is_empty() {
-            findings.extend(self.needless_distinct_tags(&self.holdings(), excused));
-        }
-        findings
-    }
-
-    fn conflicts(&self) -> Vec<Finding<'facts>> {
+    pub fn findings(&self) -> Vec<Finding<'facts>> {
         let mut earlier: FxHashMap<&str, Vec<&Concept>> = FxHashMap::default();
         let mut findings = Vec::new();
         for &concept in &self.concepts {
@@ -141,30 +77,6 @@ impl<'facts> Scan<'facts> {
         }
         findings
     }
-
-    fn needless_distinct_tags(
-        &self,
-        holdings: &[Holding<'facts>],
-        excused: &FxHashSet<&Place>,
-    ) -> Vec<Finding<'facts>> {
-        self.candidates
-            .iter()
-            .filter(|candidate| {
-                !excused.contains(&candidate.concept.place)
-                    && !holdings
-                        .iter()
-                        .any(|holding| relation_of(candidate, holding).is_some())
-            })
-            .map(|Candidate { concept, .. }| needless_distinct(&concept.place, &concept.name))
-            .collect()
-    }
-}
-
-pub fn needless_distinct<'facts>(place: &'facts Place, name: &str) -> Finding<'facts> {
-    let message = format!(
-        "@hime5-distinct is unnecessary on {name} because its values do not overlap any other owner."
-    );
-    Finding::new(place, Rule::OwnerAnnotation, message)
 }
 
 fn finding(concept: &Concept, message: String) -> Finding<'_> {
@@ -177,16 +89,4 @@ fn is_published_copy(concept: &Concept, packages: &FxHashSet<&str>) -> bool {
             .package
             .as_deref()
             .is_some_and(|name| packages.contains(name))
-}
-
-pub fn relation_of(candidate: &Candidate, holding: &Holding<'_>) -> Option<Relation> {
-    if holding.concept.key == candidate.concept.key {
-        None
-    } else if same_values(&candidate.values, holding.values) {
-        Some(Relation::Equal)
-    } else if is_subset(&candidate.values, holding.values) {
-        Some(Relation::Subset)
-    } else {
-        is_subset(holding.values, &candidate.values).then_some(Relation::Extension)
-    }
 }

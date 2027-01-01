@@ -34,7 +34,7 @@ A schema constant that copies the shape is reported the same way. Tie it to the 
 
 ## hand-written-names: a list repeats names declared elsewhere
 
-The message says why the list is a copy and what to derive it from:
+The message says why the list is a copy and what to derive it from. A concept id on the list does not settle the finding, because adding one name would still mean editing two places:
 
 - `are each written in another module`: each name is a constant of another module, such as `export const RULE = "alpha-check"` in one file per check. Type those constants with the list (`export const RULE: RuleName = "alpha-check"`), or build the list from them.
 - `they are a part of <list> at <file>:<line>`: the names are a subset of another list in the same module, or in a module that this one imports or that imports it. Name the list once and select with `Extract` or `Exclude`.

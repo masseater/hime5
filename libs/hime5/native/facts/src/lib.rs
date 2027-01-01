@@ -9,12 +9,11 @@ mod value;
 mod words;
 
 pub use facts::{
-    Accepted, Candidate, Concept, ConceptDetail, ConceptKind, ConceptValues, Declared, Fallback,
-    FileFacts, Fix, LooseLiteral, Owner, OwnerScan, Problem, ProjectFacts, ReportFacts, Scope,
-    SiteOutcome, SlotKind, Standing, TagChange, TagProblem, TextConstant, Use, ValueSite,
-    describe_concepts,
+    Accepted, Concept, ConceptDetail, Declared, Fallback, FileFacts, Fix, LooseLiteral, Owner,
+    OwnerScan, Problem, ProjectFacts, ReportFacts, Scope, SiteOutcome, SlotKind, TagChange,
+    TagProblem, TextConstant, Use, ValueSite, describe_concepts,
 };
-pub use markers::{CONCEPT_MARKER, DISTINCT_MARKER};
+pub use markers::CONCEPT_MARKER;
 pub use place::{Place, Text};
 pub use rule::{ACROSS_PACKAGES, Rule};
 pub use shared::{SharedConstant, SharedConstants};

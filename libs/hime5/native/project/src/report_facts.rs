@@ -175,20 +175,19 @@ impl Project<'_> {
 pub fn report_facts_of(
     project: &mut Project<'_>,
     files: &[ProjectFile],
-    scan: Scan,
+    scan: &Scan,
 ) -> ReportFacts {
     let mut concepts = Vec::new();
     for file in files.iter().filter(|file| !file.is_test) {
-        if project.reader.marks_of(file.source).concept {
+        if project.reader.is_marked(file.source) {
             for node in module_declarations_in(file.source) {
                 concepts.extend(project.detail_of(node));
             }
         }
     }
-    let literals = project.loose_literals(files, &scan);
+    let literals = project.loose_literals(files, scan);
     let uses = uses_in(project, files);
     ReportFacts {
-        owner_scan: scan.facts,
         concepts,
         literals,
         uses,

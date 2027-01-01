@@ -33,7 +33,7 @@ const report = Command.make("report", { directory, json: jsonFlag }, (input) =>
   printAnswer(input.directory, (native, root) => native.report(root, input.json)),
 ).pipe(
   Command.withDescription(
-    "Report similar shapes, equal value sets across concept ids, owner literals in non-owner positions, @hime5-distinct allowances, and constants used in more than one role without failing.",
+    "Report similar shapes, equal value sets across concept ids, owner literals in non-owner positions, concepts that restate values another declaration holds, and constants used in more than one role without failing.",
   ),
 );
 

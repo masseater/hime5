@@ -48,29 +48,7 @@ pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Conc
 pub struct Owner {
     pub concept: Concept,
     pub values: Vec<OwnedValue>,
-    pub distinct_reason: Option<String>,
     pub derived_from: Vec<Text>,
-}
-
-#[derive(Clone, Debug)]
-pub struct ConceptValues {
-    pub concept: Concept,
-    pub values: Vec<OwnedValue>,
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ConceptKind {
-    Const,
-    Type,
-}
-
-#[derive(Clone, Debug)]
-pub struct Candidate {
-    pub concept: Concept,
-    pub values: Vec<OwnedValue>,
-    pub kind: ConceptKind,
-    pub reason: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -78,16 +56,7 @@ pub struct OwnerScan {
     pub packages: Vec<String>,
     pub concepts: Vec<Concept>,
     pub owners: Vec<Owner>,
-    pub distinct_candidates: Vec<Candidate>,
-    pub value_holders: Vec<ConceptValues>,
     pub problems: Vec<Problem>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Standing {
-    Free,
-    Owner,
-    Distinct,
 }
 
 #[derive(Clone, Debug)]
@@ -102,7 +71,7 @@ pub struct ValueSite {
     pub start: u32,
     pub declared: Option<Declared>,
     pub concept: Option<Text>,
-    pub standing: Standing,
+    pub is_concept: bool,
     pub values: Vec<OwnedValue>,
 }
 
@@ -126,7 +95,6 @@ pub struct TextConstant {
     pub name: Text,
     pub concept: Option<Text>,
     pub text: Text,
-    pub is_distinct: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -258,7 +226,6 @@ pub struct LooseLiteral {
 
 #[derive(Clone, Debug, Default)]
 pub struct ReportFacts {
-    pub owner_scan: OwnerScan,
     pub concepts: Vec<ConceptDetail>,
     pub literals: Vec<LooseLiteral>,
     pub uses: Vec<Use>,

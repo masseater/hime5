@@ -19,7 +19,6 @@ use crate::report_facts::report_facts_of;
 use crate::syntax::{self, nodes_in};
 
 const CONFIG_FILE: &str = "tsconfig.json";
-const NO_CHECK_PRAGMA: &str = "@ts-nocheck";
 const SKIPPED_DIRECTORIES: [&str; 3] = ["node_modules", "dist", "coverage"];
 const FIRST_CHUNK: usize = 1 << 20;
 const STACK_SIZE: usize = 512 << 20;
@@ -51,16 +50,6 @@ fn config_files_in(root: &str, listed: &[String]) -> Vec<String> {
     configs.sort_by(|left, right| compare(left, right));
     configs.dedup();
     configs
-}
-
-fn skips_type_checking(file: P<SourceFile>) -> bool {
-    let text = file.text();
-    tsrs_scanner::get_leading_comment_ranges(text, 0).any(|range| {
-        let comment = &text[syntax::index_of(range.pos())..syntax::index_of(range.end())];
-        comment
-            .strip_prefix("//")
-            .is_some_and(|line| syntax::trim_start(line).starts_with(NO_CHECK_PRAGMA))
-    })
 }
 
 pub fn free_later(held: impl Send + 'static) {
@@ -114,11 +103,7 @@ impl Workspace {
             .get_source_files()
             .iter()
             .copied()
-            .filter(|file| {
-                names.contains(file.file_name())
-                    && !file.is_declaration_file()
-                    && !skips_type_checking(*file)
-            })
+            .filter(|file| names.contains(file.file_name()) && !file.is_declaration_file())
             .map(|source| ProjectFile {
                 source,
                 nodes: nodes_in(source),
@@ -181,7 +166,7 @@ impl Workspace {
         &self,
         config: &Config,
         dependencies: &[Dependency],
-        read: impl FnOnce(Project<'_>, &[ProjectFile], Scan, &'static Program) -> Found,
+        read: impl FnOnce(&mut Project<'_>, &[ProjectFile], Scan, &Libraries<'_>) -> Found,
     ) -> Found {
         let mut roots = config.file_names.clone();
         roots.extend(
@@ -203,23 +188,12 @@ impl Workspace {
             .collect();
         let mut project = Project::new(reader, &self.root, &files, &entries);
         let scan = scan_owners(&mut project, &files);
-        read(project, &files, scan, program)
-    }
-
-    fn facts_at(
-        &self,
-        config: &Config,
-        dependencies: &[Dependency],
-        shared: &SharedConstants,
-    ) -> ProjectFacts {
-        self.with_project(config, dependencies, |mut project, files, scan, program| {
-            let libraries = Libraries::new(|detail| {
-                let loaded = (detail == Detail::Outline)
-                    .then(|| Arc::new(self.loaded_for(config, dependencies, program, files)));
-                self.library_of(config, dependencies, program, loaded)
-            });
-            facts_of(&mut project, files, scan, &libraries, shared)
-        })
+        let libraries = Libraries::new(|detail| {
+            let loaded = (detail == Detail::Outline)
+                .then(|| Arc::new(self.loaded_for(config, dependencies, program, &files)));
+            self.library_of(config, dependencies, program, loaded)
+        });
+        read(&mut project, &files, scan, &libraries)
     }
 
     fn each_project<Found: Send + Sync>(
@@ -269,15 +243,22 @@ impl Workspace {
 
     #[must_use]
     pub fn facts(&self, shared: &SharedConstants) -> Vec<ProjectFacts> {
-        self.each_project(|config, dependencies| self.facts_at(config, dependencies, shared))
+        self.each_project(|config, dependencies| {
+            self.with_project(config, dependencies, |project, files, scan, libraries| {
+                facts_of(project, files, scan, libraries, shared)
+            })
+        })
     }
 
     #[must_use]
-    pub fn report_facts(&self) -> Vec<ReportFacts> {
-        self.each_project(|config, dependencies| {
-            self.with_project(config, dependencies, |mut project, files, scan, _| {
-                report_facts_of(&mut project, files, scan)
+    pub fn report_facts(&self) -> (Vec<ProjectFacts>, Vec<ReportFacts>) {
+        let shared = SharedConstants::default();
+        let found = self.each_project(|config, dependencies| {
+            self.with_project(config, dependencies, |project, files, scan, libraries| {
+                let reported = report_facts_of(project, files, &scan);
+                (facts_of(project, files, scan, libraries, &shared), reported)
             })
-        })
+        });
+        found.into_iter().unzip()
     }
 }

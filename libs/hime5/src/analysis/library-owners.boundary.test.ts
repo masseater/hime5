@@ -316,13 +316,9 @@ const ignoresGenericSlotsNumericCoincidencesA = Effect.gen(
         ],
         Arr.join("\n"),
       ),
+      ".gitattributes": "src/generated.ts linguist-generated\n",
       "src/generated.ts": pipe(
-        [
-          "// @ts-nocheck",
-          'export type Paths = "/" | "/feed";',
-          'export type To = "/" | "/feed";',
-          "",
-        ],
+        ['export type Paths = "/" | "/feed";', 'export type To = "/" | "/feed";', ""],
         Arr.join("\n"),
       ),
     });

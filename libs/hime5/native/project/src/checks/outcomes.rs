@@ -1,6 +1,6 @@
 use hime5_facts::{
     ACROSS_PACKAGES, Declared, Fallback, MINIMUM_SET_SIZE, OwnedValue, Problem, Rule, SiteOutcome,
-    Standing, Value, ValueSite, describe_concepts, describe_values, has_text, is_subset, owned,
+    Value, ValueSite, describe_concepts, describe_values, has_text, is_subset, owned,
 };
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
@@ -62,8 +62,8 @@ fn is_constant(site: &Site) -> bool {
         .is_some_and(|(_, declaration)| declaration.kind() == Kind::VariableDeclaration)
 }
 
-fn compared(site: &Site, values: &[Value<'static>]) -> Vec<OwnedValue> {
-    if site.is_distinct || values.len() < MINIMUM_SET_SIZE {
+fn compared(values: &[Value<'static>]) -> Vec<OwnedValue> {
+    if values.len() < MINIMUM_SET_SIZE {
         Vec::new()
     } else {
         owned(values)
@@ -94,13 +94,7 @@ impl Judge<'_, '_, '_> {
                 place: self.project.place_of(declaration),
             }),
             concept: site.concept.as_deref().map(Into::into),
-            standing: if site.is_distinct {
-                Standing::Distinct
-            } else if self.owns(site) {
-                Standing::Owner
-            } else {
-                Standing::Free
-            },
+            is_concept: site.is_concept || self.owns(site),
             values: owned(&site.values),
         }
     }
@@ -154,7 +148,7 @@ impl Judge<'_, '_, '_> {
             .filter(|value| !held.contains(value))
             .collect();
         if self.owns(site) {
-            return (compared(site, &added), Fallback::Nothing);
+            return (compared(&added), Fallback::Nothing);
         }
         let problem = if holders.is_empty() || added.is_empty() {
             self.restated_problem(site, &owners, &held)
@@ -236,7 +230,7 @@ impl Judge<'_, '_, '_> {
     fn outcome_at(&mut self, at: usize) -> Option<SiteOutcome> {
         let site = &self.sites[at];
         let (compared, fallback) = if site.sources.is_empty() {
-            (compared(site, &site.values), self.library_fallback(at))
+            (compared(&site.values), self.library_fallback(at))
         } else {
             self.derived_outcome(site)
         };

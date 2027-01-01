@@ -1,11 +1,11 @@
 ---
 name: fix-concept-findings
-description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/concept-name`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/shared-literal`, `concepts/duplicate-text`, `concepts/renamed-type`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
+description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/concept-name`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/shared-literal`, `concepts/duplicate-text`, `concepts/renamed-type`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether two declarations with the same values are two concepts. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
 ---
 
 # fix-concept-findings
 
-hime5 keeps each concept of a TypeScript repository in one place. Every finding asks one question: is this value or type a new concept, or does it restate a concept that already has an owner? Answer it for each finding before you edit, because the two answers lead to opposite fixes: a new concept gets a `@hime5` tag, and a restated one is derived from its owner and gets no tag. A tag on a copy changes nothing: the finding stays.
+hime5 keeps each concept of a TypeScript repository in one place. Every finding asks one question: is this value or type a new concept, or does it restate a concept that already has an owner? Answer it for each finding before you edit, because the two answers lead to opposite fixes: a new concept gets a `@hime5` tag, and a restated one is derived from its owner and gets no tag. The check cannot tell a true answer from a false one: it lets a tagged declaration pass, and `vp run hime5 report` lists the values it shares with others. No comment exempts code from a rule.
 
 ## Setup
 
@@ -19,7 +19,7 @@ vp run hime5
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so a clean result proves nothing about it. A TypeScript file that no `tsconfig.json` reads fails the run, which names it: add it to an `include`, or to `ignores` when it is no code of the repository.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `vp run hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, every `@hime5-distinct` allowance with its reason, and the constants used in more than one role.
+After the check passes, run `vp run hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, the values that a declaration with an id of its own shares with another declaration, and the constants used in more than one role.
 
 ## Core Patterns
 
@@ -74,7 +74,7 @@ export const ALL_STATUSES = Object.values(ORDER_STATUS);
 
 Literals inside `Exclude<...>` and `Extract<...>` are type arguments and are not reported. With an array owner, `[...ORDER_STATUSES]` and `Schema.Literals(ORDER_STATUSES)` derive from it; with a `Schema.Literals` owner, `Schema.Literals([...OrderStatus.literals])`. When two untagged sets are equal (`duplicate-value-set`), tag one of them as the owner and derive the other from it. A list is compared by the values it spells, so `new Set([...])`, `Object.freeze([...])` and an annotation such as `readonly string[]` change nothing.
 
-When the message says `The package does not export them`, the owner is private to a dependency. Let that package export it if you can change the package; otherwise keep the copy with `@hime5-distinct <reason>`.
+When the message says `The package does not export them`, the owner is private to a dependency. Let that package export it if you can change the package; otherwise give the copy a concept id of its own.
 
 hime5 compares sets across the whole repository, so a finding can name a place in a package that the current one does not depend on. Do not add a dependency between such packages only to reach the owner: move the owner into a package that all of them depend on, creating a shared package when none exists, and derive the set from it in each place.
 
@@ -111,7 +111,7 @@ When the owner must stay narrow, write the wider set as a constant that spreads 
 export const STORED_STATUS = { ...ORDER_STATUS, deleted: "deleted" } as const;
 ```
 
-A type such as `OrderStatus | "deleted"` is reported with or without a tag.
+A type such as `OrderStatus | "deleted"` derives from the owner, so it is reported with or without a tag.
 
 ### Name a constant after its meaning
 
@@ -137,21 +137,17 @@ When the packages under `Equal value sets` each declare the same constant for th
 - `@hime5 needs a concept id.`: write the id after the tag.
 - `@hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.`: remove the tag from the function, class, property or local declaration.
 - `@hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.`: remove the tag, and tag the constants and types that fill the template if they name concepts.
-- The other `owner-annotation` messages concern `@hime5-distinct`; the next section gives its form.
 
-### Allow a coincident set with @hime5-distinct only when the meanings are independent
+### Declare another concept that holds the same values
 
-`@hime5-distinct <reason>` lets a raw finite value set keep values that another owner also holds. Use it only when a change to one set must not change the other, such as an outside vocabulary:
+Two concepts may hold the same values by chance. When a change to one set must not change the other, such as an outside vocabulary, declare the set in full with an id that names its own meaning:
 
 ```ts
-/**
- * @hime5 css.media-scheme
- * @hime5-distinct CSS prefers-color-scheme media query vocabulary
- */
+/** @hime5 css.media-scheme */
 export type CssMediaScheme = "light" | "dark" | "no-preference";
 ```
 
-It must sit in the same JSDoc block as a valid `@hime5` id, once, on one line, with a reason. It goes the same way on a constant that holds a text of another constant. It is rejected on a derived declaration, on any other scalar and where nothing else holds the same values or text. Every allowance appears under `Distinct value sets` in `vp run hime5 report`, so a reviewer reads each reason. Sets of numbers that merely coincide across different concept ids fail nothing and need no allowance; `vp run hime5 report` still lists them under `Equal value sets`.
+It passes `owner-value-set`, `owner-extension`, `duplicate-value-set`, `library-value-set` and `duplicate-text`. `vp run hime5 report` lists it under `Values that another declaration holds`, and under `Equal value sets` when the sets are equal. Read both lists after every change that adds a tag, and derive each entry that turns out to be the same concept. Inside an object type or a constant that has an id, a set of its own still restates the owner: the id names the whole, not the set.
 
 ### Dependency types and hand-written name lists
 
@@ -159,8 +155,8 @@ When a finding is `library-value-set`, `library-shape` or `hand-written-names`, 
 
 ### Import a text that another constant holds
 
-- `duplicate-text`: two constants outside tests hold the same text. Import the constant that the message names and delete this one. When the packages do not depend on each other, move it into a package that both depend on. When a change to one must not change the other, such as two services that happen to share a path, keep it with `@hime5-distinct <reason>`.
-- `shared-literal`: the text is a constant of `@r_masseater/glossary` or of a package under `sharedConstants`. Import the constant that the message names, and add the package to the nearest `package.json` when the message says so. A text that a literal type already checks, and a text in a test file, are not reported.
+- `duplicate-text`: two constants outside tests hold the same text. Import the constant that the message names and delete this one. When the packages do not depend on each other, move it into a package that both depend on. When a change to one must not change the other, such as two services that happen to share a path, give each an id of its own.
+- `shared-literal`: the text is a constant of `@r_masseater/glossary` or of a package under `sharedConstants`. Import the constant that the message names, and add the package to the nearest `package.json` when the message says so. An id of its own does not settle the finding, because the shared constant is the one name of that text. A text that a literal type already checks, and a text in a test file, are not reported.
 
 ### Remove a second name of a type
 
@@ -175,11 +171,7 @@ When a finding is `library-value-set`, `library-shape` or `hand-written-names`, 
 export const OPEN_STATUSES = ["draft", "paid"] as const;
 ```
 
-The id does not make it a new concept: identity is judged by the values, so this is still `owner-value-set`, and the owner now fails `owner-extension` because it extends the new set. Derive the set from the owner instead.
-
-### HIGH: Silencing a restated set with @hime5-distinct
-
-A made-up reason such as `Open statuses are their own concept` makes `vp run hime5` pass, but the set is still a copy that will drift from the owner, and `vp run hime5 report` lists it. Keep `@hime5-distinct` for sets whose meaning is independent of the owner.
+`vp run hime5` passes, but open statuses are statuses of an order: the set is still a copy that will drift from the owner, and `vp run hime5 report` lists it under `Values that another declaration holds`. Derive the set from the owner instead, and keep an id of its own for a set whose meaning is independent of the owner.
 
 ### MEDIUM: Writing a description after the id
 
@@ -200,7 +192,7 @@ Two `@hime5` lines in one block are a `concept-tag` finding, because a declarati
 ## Completion
 
 1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `vp run hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
+2. `vp run hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Values that another declaration holds` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.

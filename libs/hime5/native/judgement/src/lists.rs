@@ -1,7 +1,6 @@
 use hime5_facts::paths::{self, is_test_path};
 use hime5_facts::{
-    FileFacts, OwnedValue, ProjectFacts, Rule, Standing, Text, Value, ValueSite, describe_values,
-    is_subset,
+    FileFacts, OwnedValue, ProjectFacts, Rule, Text, Value, ValueSite, describe_values, is_subset,
 };
 use rustc_hash::FxHashMap;
 
@@ -138,8 +137,7 @@ impl<'facts> Lists<'facts> {
     }
 
     fn is_part(&self, list: &NameList<'facts>, other: &NameList<'facts>) -> bool {
-        other.site.standing != Standing::Distinct
-            && list.names.len() * SHARE >= other.names.len()
+        list.names.len() * SHARE >= other.names.len()
             && is_subset(&list.names, &other.names)
             && !is_subset(&other.names, &list.names)
             && self.are_connected(&list.site.place.file, &other.site.place.file)

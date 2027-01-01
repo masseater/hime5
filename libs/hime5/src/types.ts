@@ -24,7 +24,6 @@ interface ConceptEntry {
 /** @hime5 hime5.types.owner */
 interface OwnerEntry extends ConceptEntry {
   readonly values: readonly ConceptValue[];
-  readonly distinctReason?: string;
 }
 
 /** @hime5 hime5.types.finding */

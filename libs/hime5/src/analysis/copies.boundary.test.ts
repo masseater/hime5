@@ -40,7 +40,7 @@ const namesSharedConstants = Effect.gen(function* namesSharedConstants() {
   const root = yield* repositoryOf({
     "package.json": '{"name":"fixture","dependencies":{"words":"1.0.0"}}',
     "src/a.ts": `import { join } from "./manifest.json";
-export const MANIFEST = "manifest.json";
+/** @hime5 a.manifest */ export const MANIFEST = "manifest.json";
 export const near = (name: string): boolean => name === "manifest.json";
 export const section = { dependencies: "dependencies" };
 export const checked = (given: "manifest.json" | "lock.json"): boolean => given === "manifest.json";

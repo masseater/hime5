@@ -1,31 +1,31 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, DISTINCT_MARKER, Fallback, OwnedValue, Owner, Place, ProjectFacts, Rule,
-    SiteOutcome, Standing, Value, ValueSite, describe_concepts, describe_values, has_text,
-    is_subset,
+    ACROSS_PACKAGES, Fallback, OwnedValue, Owner, Place, ProjectFacts, Rule, SiteOutcome, Value,
+    ValueSite, describe_concepts, describe_values, has_text, is_subset, same_values,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::finding::Finding;
-
-const DERIVED_TAKES_NO_TAG: &str = " The derived set takes no @hime5 tag.";
+use super::finding::{Finding, Restated};
 
 #[derive(Debug, Default)]
 pub struct Settled<'facts> {
     pub findings: Vec<Finding<'facts>>,
+    pub restated: Vec<Restated<'facts>>,
     pub unmatched: Vec<&'facts ValueSite>,
     pub copies: FxHashSet<&'facts Place>,
-    pub excused: FxHashSet<&'facts Place>,
 }
 
 impl<'facts> Settled<'facts> {
-    pub fn add_copy(&mut self, site: &'facts ValueSite, finding: Finding<'facts>) {
-        let declaration = site.declared.as_ref().map(|declared| &declared.place);
-        if site.standing == Standing::Distinct {
-            self.excused.extend(declaration);
-        } else {
-            self.copies.extend(declaration);
-            self.findings.push(finding);
+    pub fn add(&mut self, site: &'facts ValueSite, finding: Finding<'facts>) {
+        match &site.concept {
+            Some(concept) if site.is_concept => self.restated.push(Restated::new(concept, finding)),
+            _ => self.add_copy(site, finding.or_another_concept()),
         }
+    }
+
+    pub fn add_copy(&mut self, site: &'facts ValueSite, finding: Finding<'facts>) {
+        self.copies
+            .extend(site.declared.as_ref().map(|declared| &declared.place));
+        self.findings.push(finding);
     }
 }
 
@@ -70,14 +70,16 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
             .candidates(outcome)
             .into_iter()
             .partition(|owner| is_subset(values, &owner.values));
+        let covering = covering
+            .into_iter()
+            .filter(|owner| !(site.is_concept && same_values(values, &owner.values)));
         let covering = blocking(site, covering, |_| values);
         if !covering.is_empty() {
             let message = format!(
-                "The values {} are owned by {}. {}{}",
+                "The values {} are owned by {}. {}",
                 describe(values),
                 describe_owners(&covering),
-                advice_on(&covering),
-                advice_on_tag(site)
+                advice_on(&covering)
             );
             return Some(Finding::new(&site.place, Rule::OwnerValueSet, message));
         }
@@ -102,30 +104,15 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
 
 fn advice_on(owners: &[&Owner]) -> String {
     if owners.iter().all(|owner| owner.concept.is_hidden) {
-        return format!(
-            "The package does not export them. Let the package export the owner and derive this set from it, or write {DISTINCT_MARKER} <reason> beside @hime5 when a change to the owner must not change this set."
-        );
+        return "The package does not export them. Let the package export the owner and derive this set from it.".to_owned();
     }
     format!("Derive this set from the owner instead of restating it. {ACROSS_PACKAGES}")
 }
 
-const fn advice_on_tag(site: &ValueSite) -> &'static str {
-    if site.concept.is_some() {
-        DERIVED_TAKES_NO_TAG
-    } else {
-        ""
-    }
-}
-
 fn may_own(site: &ValueSite, owner: &Owner) -> bool {
-    let is_own_declaration = site.declared.as_ref().is_some_and(|declared| {
+    !site.declared.as_ref().is_some_and(|declared| {
         declared.key == owner.concept.key || owner.derived_from.contains(&declared.key)
-    });
-    let is_named_apart = site
-        .concept
-        .as_ref()
-        .is_some_and(|id| *id == owner.concept.id || owner.distinct_reason.is_some());
-    !is_own_declaration && !is_named_apart
+    })
 }
 
 fn blocking<'facts>(
@@ -156,11 +143,14 @@ pub fn settle<'facts>(owners: &[&'facts Owner], facts: &'facts [ProjectFacts]) -
     for outcome in facts.iter().flat_map(|project| &project.sites) {
         let site = &outcome.site;
         if let Some(finding) = owners.overlap(outcome) {
-            settled.add_copy(site, finding);
+            settled.add(site, finding);
             continue;
         }
         match &outcome.fallback {
             Fallback::Nothing => {}
+            Fallback::Problem(problem) if problem.rule == Rule::LibraryValueSet => {
+                settled.add(site, problem.into());
+            }
             Fallback::Problem(problem) => settled.add_copy(site, problem.into()),
             Fallback::Unmatched => settled.unmatched.push(site),
         }

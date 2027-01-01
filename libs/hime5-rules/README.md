@@ -6,11 +6,11 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 
 - `concept-tag`: every constant that holds a value and every type that no value derives names its concept with one `@hime5` tag.
 - `concept-name`: the name of a declaration and the last part of its concept id say what it means, not only a number (`ONE`), an order (`FIRST`) or a kind of data (`VALUES`).
-- `owner-annotation`: a concept id is defined once, and a `@hime5-distinct` allowance carries a reason.
-- `owner-value-set` and `owner-extension`: a finite value set is written only by the constant that owns it, and a set that extends an owner is built from it.
+- `owner-annotation`: a concept id is defined once, on a declaration that can hold a concept.
+- `owner-value-set` and `owner-extension`: a finite value set that repeats or extends the set of an owner is built from it, unless it has a concept id of its own.
 - `owned-literal`: a literal that an owner holds is written through the owner, wherever the expected type holds only values of that owner.
 - `shared-literal`: a text that [`@r_masseater/glossary`](https://www.npmjs.com/package/@r_masseater/glossary) names, such as `package.json`, is imported from it.
-- `duplicate-text`: two constants outside tests do not hold the same text.
+- `duplicate-text`: two constants outside tests do not hold the same text, unless each has a concept id of its own.
 - `renamed-type`: a type does not only give another type a second name.
 - `duplicate-value-set` and `hand-written-names`: two places do not write the same set, and a list of names is derived from the declarations that hold them.
 - `library-value-set` and `library-shape`: a value set or an object shape that a dependency defines is taken from the dependency.
@@ -19,7 +19,7 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 
 - **Config function**: `recommended()`, put in `extends` to register the rules and turn them on.
 - **Concept and owner**: a named idea of the codebase and the one declaration that holds it, as `@r_masseater/hime5` finds them.
-- **Allowance**: a `@hime5-distinct` comment with a reason, which says two equal things are different concepts.
+- **Another concept with the same values**: a declaration with a concept id of its own. The rules let it pass, and `vp run hime5 report` lists what it shares with other declarations, so that someone reads the list.
 
 ## Usage
 
