@@ -26,7 +26,7 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules
 ```
 
 In `vite.config.ts`:

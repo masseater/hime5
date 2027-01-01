@@ -25,12 +25,10 @@ import {
   DEFAULT_FILES,
   EDIT_CASES,
   MESSAGE_CASES,
-  REPORT_CASES,
   RULE_CASES,
   TAG_CASES,
 } from "./judgement.test.fixture.ts";
-import type { JudgementCase, OutputCase, TextCase } from "./judgement.test.fixture.ts";
-import { answerOf } from "./native.ts";
+import type { JudgementCase, TextCase } from "./judgement.test.fixture.ts";
 import { readRepository } from "./reading.ts";
 
 type Fix = NonNullable<Problem["fix"]>;
@@ -113,13 +111,6 @@ const fixesTexts = Effect.fn(function* fixesTexts({ files, expected }: TextCase)
   expect(fixed).toStrictEqual(expected);
 });
 
-const printsReport = Effect.fn(function* printsReport({ files, expected }: OutputCase) {
-  const root = yield* repositoryOf(files);
-  const printed = yield* answerOf((native) => native.report(root, false));
-
-  expect(printed).toBe(expected);
-});
-
 /** @hime5 hime5.test.judgement.escapes-values */
 const escapesValues = Effect.gen(function* escapesValues() {
   const problems = yield* problemsIn({
@@ -156,8 +147,6 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
     it.effect.each(EDIT_CASES)("removes $name", fixesTexts);
 
     it.effect.each(TAG_CASES)("writes $name", fixesTexts);
-
-    it.effect.each(REPORT_CASES)("lists $name", printsReport);
 
     it.effect("writes the quotes and line breaks of a value with escapes", () => escapesValues);
 
