@@ -734,4 +734,23 @@ export const isDone = (status: OrderStatus): boolean => status === "shipped";
       'src/cart.ts:2 duplicate-value-set The values "draft" | "paid" are the values of shop.cart-status at src/order.ts:4. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
+  {
+    name: "one value of a declared type written with a cast",
+    files: {
+      "src/order.ts": `/** @hime5 o.sort-order */
+export const SORT_ORDERS = ["asc", "desc"] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+`,
+      "src/a.ts": `import type { SortOrder } from "./order.ts";
+/** @hime5 a.default-order */
+export const DEFAULT_ORDER = "asc" as SortOrder;
+/** @hime5 a.name-order */
+export const NAME_ORDER = "asc" as SortOrder;
+`,
+    },
+    expected: [
+      'src/a.ts:3 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:5 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
 ];

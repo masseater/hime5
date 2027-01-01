@@ -648,6 +648,31 @@ export const OTHER = ["cyan", "pink"] as const;
       "src/use.ts:6 owner-annotation The concept app.colors is already defined at src/colors.ts:2.",
     ],
   },
+  {
+    name: "a schema tied to a mapped or conditional form of a library type",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/dep/index.d.ts": `export interface Options { readonly order: string; readonly limit: number; readonly offset: number }
+export interface Made<T> { readonly Type: T }
+export declare function struct<T>(fields: T): Made<T>;
+export declare const text: string;
+export declare const count: number;
+`,
+      "src/a.ts": `import { count, struct, text, type Made, type Options } from "dep";
+type Editable = { -readonly [Name in keyof Options]: Options[Name] };
+type Chosen = Options extends { order: string } ? Options : never;
+export const Edited = struct({ order: text, limit: count, offset: count }) satisfies Made<Editable>;
+export const Picked = struct({ order: text, limit: count, offset: count }) satisfies Made<Chosen>;
+export const Copied = struct({ order: text, limit: count, offset: count });
+`,
+    },
+    expected: [
+      "src/a.ts:2 concept-tag Editable is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:3 concept-tag Chosen is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:6 library-shape This shape copies Options from dep. Use the library type instead of copying it.",
+    ],
+  },
 ];
 
 /** @hime5 hime5.test.library-owners.two-copies */

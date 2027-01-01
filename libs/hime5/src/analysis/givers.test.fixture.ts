@@ -213,6 +213,29 @@ export const WITH_BOTTOM = [...WITH_TOP, "y5"] as const;
     },
     expected: [],
   },
+  {
+    name: "no value that bounds a type parameter of a dependency",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export interface Options { mode: "asc" | "desc" }
+export declare function orderBy<Direction extends "asc" | "desc">(column: string, direction: Direction): void;
+export declare function many<Direction extends "asc" | "desc">(directions: readonly Direction[]): void;
+export declare function held<Mode extends Options["mode"]>(options: { mode: Mode }): void;
+export declare function named<Name extends string>(name: Name): void;
+`,
+      "src/owners.ts": `/** @hime5 o.directions */
+export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+`,
+      "src/use.ts": `import { held, many, named, orderBy, type Options } from "sorter";
+export const ordered = (): void => { orderBy("name", "asc"); };
+export const listed = (): void => { many(["asc"]); };
+export const kept = (): void => { held({ mode: "asc" }); };
+export const isUp = <Mode extends Options["mode"]>(mode: Mode): boolean => mode === "asc";
+export const called = (): void => { named("asc"); };
+`,
+    },
+    expected: [],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

@@ -23,6 +23,12 @@ pub struct Problem {
 }
 
 #[derive(Clone, Debug)]
+pub struct CopyProblem {
+    pub problem: Problem,
+    pub declared: Option<Place>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Concept {
     pub key: Text,
     pub id: Text,
@@ -32,13 +38,17 @@ pub struct Concept {
     pub upstream: bool,
 }
 
-pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Concept>) -> String {
+pub fn distinct_concepts<'facts>(
+    concepts: impl IntoIterator<Item = &'facts Concept>,
+) -> impl Iterator<Item = &'facts Concept> {
     let mut upstream = FxHashSet::default();
-    concepts
-        .into_iter()
-        .filter(|concept| {
-            !concept.upstream || upstream.insert((&concept.package, &concept.id, &concept.name))
-        })
+    concepts.into_iter().filter(move |concept| {
+        !concept.upstream || upstream.insert((&concept.package, &concept.id, &concept.name))
+    })
+}
+
+pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Concept>) -> String {
+    distinct_concepts(concepts)
         .map(
             |Concept {
                  id, name, place, ..
@@ -163,6 +173,7 @@ pub struct ProjectFacts {
     pub files: Vec<Text>,
     pub owner_scan: OwnerScan,
     pub problems: Vec<Problem>,
+    pub copies: Vec<CopyProblem>,
     pub tags: Vec<TagProblem>,
     pub sites: Vec<SiteOutcome>,
     pub texts: Vec<TextConstant>,

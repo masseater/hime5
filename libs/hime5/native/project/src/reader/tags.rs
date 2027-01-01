@@ -5,7 +5,7 @@ use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
-use super::{Reader, Values};
+use super::{Reader, Values, names_text};
 use crate::syntax::{self, Tag, is_module_const, is_module_type, source_file_of};
 
 impl Reader<'_> {
@@ -124,15 +124,18 @@ impl Reader<'_> {
         }
     }
 
-    fn is_typed_by_a_declaration(&mut self, constant: P<Node>) -> bool {
+    fn is_checked_by_a_declaration(&mut self, constant: P<Node>, text: &str) -> bool {
         let satisfied = constant
             .initializer()
             .map_or_else(Vec::new, syntax::collection_types_of);
-        constant
-            .type_node()
+        syntax::types_written_on(constant)
             .into_iter()
-            .chain(satisfied)
-            .any(|written| self.names_a_declaration(written))
+            .any(|written| {
+                let is_cast =
+                    constant.type_node() != Some(written) && !satisfied.contains(&written);
+                self.names_a_declaration(written)
+                    && (!is_cast || names_text(self.type_from(written), text))
+            })
     }
 
     pub fn constant_text_of(&mut self, declaration: P<Node>) -> Option<&'static str> {
@@ -143,7 +146,7 @@ impl Reader<'_> {
         if !matches!(
             initializer.kind(),
             Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
-        ) || self.is_typed_by_a_declaration(declaration)
+        ) || self.is_checked_by_a_declaration(declaration, initializer.text())
         {
             return None;
         }

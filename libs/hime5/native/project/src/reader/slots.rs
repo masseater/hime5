@@ -3,7 +3,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
-use super::{Reader, vocabulary_of};
+use super::{Reader, Symbols, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
@@ -353,7 +353,7 @@ impl Reader<'_> {
                 .filter(|&declaration| tsrs_ast::is_function_like(declaration))
                 .and_then(|declaration| declaration.type_node());
             if let Some(annotation) = returned {
-                found.extend(self.referenced_symbols(annotation).iter());
+                found.extend(self.symbols_named_by(annotation).iter());
             }
             return;
         }
@@ -364,7 +364,7 @@ impl Reader<'_> {
             let declaration = self.destructured_property_of(named).unwrap_or(named);
             if let Some(annotation) = annotation_of(declaration).or_else(|| schema_of(declaration))
             {
-                found.extend(self.referenced_symbols(annotation).iter());
+                found.extend(self.symbols_named_by(annotation).iter());
             } else if declaration.kind() == Kind::VariableDeclaration
                 && let Some(initializer) = declaration.initializer()
             {
@@ -391,7 +391,7 @@ impl Reader<'_> {
             ];
             let mut found = Vec::new();
             for annotation in annotations.into_iter().flatten() {
-                found.extend(self.referenced_symbols(annotation).iter());
+                found.extend(self.symbols_named_by(annotation).iter());
             }
             if let Some(target) = assigned_target_of(outer) {
                 self.annotated_symbols_of(target, &mut Vec::new(), &mut found);
@@ -430,11 +430,39 @@ impl Reader<'_> {
             .filter(|&bound| vocabulary_of(bound).is_some())
     }
 
+    fn bound_named_by(&mut self, annotation: P<Node>) -> Option<P<Node>> {
+        let held = syntax::held_type(annotation);
+        if held.kind() != Kind::TypeReference {
+            return None;
+        }
+        let parameter = self.symbol_at(held.as_type_reference_node().type_name)?;
+        let bound = parameter
+            .declarations()
+            .iter()
+            .find(|declaration| declaration.kind() == Kind::TypeParameter)?
+            .as_type_parameter_declaration()
+            .constraint?;
+        vocabulary_of(self.type_from(bound)).map(|_| bound)
+    }
+
+    pub fn bounding(&mut self, annotation: P<Node>) -> P<Node> {
+        self.bound_named_by(annotation).unwrap_or(annotation)
+    }
+
     fn bound_of_slot(&mut self, expression: P<Node>) -> Option<P<Type>> {
-        let annotation = self.argument_slot(expression).and_then(annotation_of)?;
-        let t = self.type_from(annotation);
-        let held = self.element_type_of(t).unwrap_or(t);
-        self.bound_of(held)
+        let mut outer = without_choices(expression);
+        loop {
+            if let Some(slot) = self.slot_of(outer) {
+                let bound = annotation_of(slot).and_then(|found| self.bound_named_by(found))?;
+                return Some(self.type_from(bound));
+            }
+            outer = without_choices(container_of(outer)?);
+        }
+    }
+
+    fn symbols_named_by(&mut self, annotation: P<Node>) -> Symbols {
+        let annotation = self.bounding(annotation);
+        self.referenced_symbols(annotation)
     }
 
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {

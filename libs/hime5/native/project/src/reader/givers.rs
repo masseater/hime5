@@ -24,14 +24,6 @@ fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
         .map(|statement| statement.as_for_in_or_of_statement().expression)
 }
 
-fn given_annotation_of(declaration: P<Node>) -> Option<P<Node>> {
-    if tsrs_ast::is_function_like(declaration) {
-        declaration.type_node()
-    } else {
-        annotation_of(declaration)
-    }
-}
-
 fn is_type_parameter(symbol: P<Symbol>) -> bool {
     symbol.flags().intersects(SymbolFlags::TypeParameter)
 }
@@ -57,8 +49,17 @@ struct Givers<'run, 'checker> {
 }
 
 impl Givers<'_, '_> {
+    fn given_annotation_of(&mut self, declaration: P<Node>) -> Option<P<Node>> {
+        let annotation = if tsrs_ast::is_function_like(declaration) {
+            declaration.type_node()
+        } else {
+            annotation_of(declaration)
+        };
+        annotation.map(|found| self.reader.bounding(found))
+    }
+
     fn template_of(&mut self, declaration: P<Node>) -> Option<Template> {
-        let annotation = given_annotation_of(declaration)?;
+        let annotation = self.given_annotation_of(declaration)?;
         let named = self.reader.referenced_symbols(annotation);
         let (signed, held): (Vec<_>, Vec<_>) = named
             .iter()
@@ -112,7 +113,7 @@ impl Givers<'_, '_> {
         if self.reader.is_outside(declaration) {
             return self.template_of(declaration).is_none();
         }
-        given_annotation_of(declaration)
+        self.given_annotation_of(declaration)
             .is_some_and(|annotation| self.annotates_outside(annotation, values))
     }
 

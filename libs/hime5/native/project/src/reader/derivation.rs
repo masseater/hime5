@@ -48,6 +48,8 @@ fn composed_types_in(type_node: P<Node>) -> Vec<P<Node>> {
     match held.kind() {
         Kind::TypeLiteral => member_types_of(held),
         Kind::TypeReference
+        | Kind::MappedType
+        | Kind::ConditionalType
         | Kind::IntersectionType
         | Kind::UnionType
         | Kind::TupleType

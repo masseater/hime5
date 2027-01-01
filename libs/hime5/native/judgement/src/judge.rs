@@ -45,6 +45,9 @@ pub fn judge<'facts>(
     for (site, finding) in lists::findings(&sites, facts, names, &copied) {
         settled.add_site_copy(site, finding);
     }
+    for copy in facts.iter().flat_map(|project| &project.copies) {
+        settled.add_copy(copy.declared.as_ref(), Finding::from(&copy.problem));
+    }
     settle_texts(facts, &mut settled);
     let tags = facts.iter().flat_map(|project| &project.tags);
     findings.extend(
