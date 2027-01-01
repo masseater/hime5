@@ -10,8 +10,8 @@ mod reporting;
 mod roles;
 mod scan;
 mod tag_fixes;
+mod texts;
 
 pub use names::RepositoryNames;
 pub use reading::{Reading, read};
 pub use reporting::{Report, report};
-pub use tag_fixes::{Assignment, Skip, assign_tags};

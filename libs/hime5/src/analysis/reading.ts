@@ -1,5 +1,6 @@
 import { Effect, Predicate, Schema } from "effect";
 
+import { SharedConstants } from "#/shared-constants.ts";
 import type { ToolError } from "#/tool-error.ts";
 import type { Concepts } from "#/types.ts";
 
@@ -16,10 +17,17 @@ const isAnswer = (value: unknown): value is Omit<Reading, "root"> =>
 /** @hime5 hime5.reading.answer-json */
 const AnswerJson = Schema.fromJsonString(Schema.declare(isAnswer));
 
+/** @hime5 hime5.reading.shared-constants-json */
+const SharedConstantsJson = Schema.fromJsonString(SharedConstants);
+
 /** @internal */
-export const readRepository = (root: string): Effect.Effect<Reading, ToolError> =>
+export const readRepository = (
+  root: string,
+  sharedConstants: typeof SharedConstants.Type = {},
+): Effect.Effect<Reading, ToolError> =>
   Effect.gen(function* read() {
-    const text = yield* answerOf((native) => native.read(root));
+    const constants = yield* Schema.encodeEffect(SharedConstantsJson)(sharedConstants);
+    const text = yield* answerOf((native) => native.read(root, constants));
     const answer = yield* Schema.decodeEffect(AnswerJson)(text);
     return { root, ...answer };
   });

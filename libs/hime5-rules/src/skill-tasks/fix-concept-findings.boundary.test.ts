@@ -157,16 +157,14 @@ const startingFilesFail = Effect.gen(function* startingFilesFail() {
 
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([
-    "src/orders.ts:6 concepts/concept-tag",
+    "src/order-status.ts:2 concepts/owner-extension",
+    "src/orders.ts:4 concepts/owner-value-set",
     "src/orders.ts:6 concepts/owner-value-set",
     "src/orders.ts:9 concepts/concept-tag",
     "src/orders.ts:14 concepts/owned-literal",
     "src/orders.ts:14 concepts/owned-literal",
   ]);
-  expect(graded.reported).toStrictEqual([
-    "literal src/orders.ts:4:50",
-    "literal src/orders.ts:4:59",
-  ]);
+  expect(graded.reported).toStrictEqual([]);
   expect(graded.behavior).toStrictEqual(FIX_BEHAVIOR);
 });
 

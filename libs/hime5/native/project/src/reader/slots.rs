@@ -26,6 +26,12 @@ pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     .flatten()
 }
 
+fn schema_of(property: P<Node>) -> Option<P<Node>> {
+    (property.kind() == Kind::PropertyAssignment)
+        .then(|| property.initializer())
+        .flatten()
+}
+
 const fn is_initialized(kind: Kind) -> bool {
     matches!(
         kind,
@@ -263,6 +269,13 @@ impl Reader<'_> {
         let element = expression.parent().filter(|parent| {
             parent.kind() == Kind::BindingElement && parent.initializer() == Some(expression)
         })?;
+        self.destructured_property_of(element)
+    }
+
+    fn destructured_property_of(&mut self, element: P<Node>) -> Option<P<Node>> {
+        if element.kind() != Kind::BindingElement {
+            return None;
+        }
         let pattern = element
             .parent()
             .filter(|parent| parent.kind() == Kind::ObjectBindingPattern)?;
@@ -325,8 +338,10 @@ impl Reader<'_> {
         let Some(symbol) = self.symbol_at(expression) else {
             return;
         };
-        for &declaration in symbol.declarations() {
-            if let Some(annotation) = annotation_of(declaration) {
+        for &named in symbol.declarations() {
+            let declaration = self.destructured_property_of(named).unwrap_or(named);
+            if let Some(annotation) = annotation_of(declaration).or_else(|| schema_of(declaration))
+            {
                 found.extend(self.referenced_symbols(annotation).iter());
             } else if declaration.kind() == Kind::VariableDeclaration
                 && let Some(initializer) = declaration.initializer()
@@ -431,6 +446,22 @@ impl Reader<'_> {
     pub fn external_slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {
         self.slot_of(expression)
             .filter(|&slot| self.is_external(slot))
+    }
+
+    pub fn is_given_outside(&mut self, expression: P<Node>, t: P<Type>) -> bool {
+        let mut givers: Vec<P<Node>> = self.slot_of(expression).into_iter().collect();
+        if let Some(peer) = comparison_peer_of(expression) {
+            let named = self.symbol_at(syntax::unwrapped(peer));
+            givers.extend(named.iter().flat_map(|symbol| symbol.declarations()));
+        }
+        givers.extend(
+            Self::alias_of(t)
+                .iter()
+                .flat_map(|symbol| symbol.declarations()),
+        );
+        givers
+            .into_iter()
+            .any(|declaration| self.is_external(declaration))
     }
 
     pub fn slot_target(&mut self, expression: P<Node>) -> Option<String> {

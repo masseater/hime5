@@ -117,11 +117,16 @@ impl Project<'_> {
         let Some(key) = key_of(node).filter(|_| self.reader.holds_value(node)) else {
             return;
         };
-        let placed = self.upstream_concept_at(node, key, concept);
+        let mut placed = self.upstream_concept_at(node, key, concept);
         let values = node.name().and_then(|name| {
             let t = self.reader.type_at(name);
             self.reader.finite_or_object_values_of(t)
         });
+        placed.is_hidden = values.is_some()
+            && node
+                .name()
+                .and_then(|name| self.reader.symbol_at(name))
+                .is_some_and(|symbol| !self.is_readable(symbol));
         if let Some(values) = values {
             scan.facts.owners.push(Owner {
                 concept: placed.clone(),

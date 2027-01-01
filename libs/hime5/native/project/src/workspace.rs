@@ -2,7 +2,7 @@ use std::num::NonZero;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use hime5_facts::{ProjectFacts, ReportFacts, compare, paths};
+use hime5_facts::{ProjectFacts, ReportFacts, SharedConstants, compare, paths};
 use hime5_installed::{Dependency, Packages};
 use rustc_hash::FxHashSet;
 use tsrs_ast::SourceFile;
@@ -196,19 +196,29 @@ impl Workspace {
         let mut checker = program.get_type_checker(&Context::default());
         let reader = Reader::new(&mut checker, program);
         let files = self.files_of(program, config);
-        let mut project = Project::new(reader, &self.root, &files);
+        let entries: Vec<P<SourceFile>> = dependencies
+            .iter()
+            .filter(|dependency| dependency.is_marked)
+            .filter_map(|dependency| program.get_source_file(dependency.root()))
+            .collect();
+        let mut project = Project::new(reader, &self.root, &files, &entries);
         let scan = scan_owners(&mut project, &files);
         read(project, &files, scan, program)
     }
 
-    fn facts_at(&self, config: &Config, dependencies: &[Dependency]) -> ProjectFacts {
+    fn facts_at(
+        &self,
+        config: &Config,
+        dependencies: &[Dependency],
+        shared: &SharedConstants,
+    ) -> ProjectFacts {
         self.with_project(config, dependencies, |mut project, files, scan, program| {
             let libraries = Libraries::new(|detail| {
                 let loaded = (detail == Detail::Outline)
                     .then(|| Arc::new(self.loaded_for(config, dependencies, program, files)));
                 self.library_of(config, dependencies, program, loaded)
             });
-            facts_of(&mut project, files, scan, &libraries)
+            facts_of(&mut project, files, scan, &libraries, shared)
         })
     }
 
@@ -258,8 +268,8 @@ impl Workspace {
     }
 
     #[must_use]
-    pub fn facts(&self) -> Vec<ProjectFacts> {
-        self.each_project(|config, dependencies| self.facts_at(config, dependencies))
+    pub fn facts(&self, shared: &SharedConstants) -> Vec<ProjectFacts> {
+        self.each_project(|config, dependencies| self.facts_at(config, dependencies, shared))
     }
 
     #[must_use]

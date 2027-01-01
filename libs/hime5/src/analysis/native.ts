@@ -7,8 +7,7 @@ import { toolName } from "#/tool-name.ts";
 
 /** @hime5 hime5.native.native */
 export interface Native {
-  readonly read: (root: string) => string;
-  readonly tag: (root: string) => string;
+  readonly read: (root: string, sharedConstants: string) => string;
   readonly report: (root: string, json: boolean) => string;
 }
 
@@ -16,7 +15,7 @@ const addon: Effect.Effect<Native, ToolError> = loadAddon({
   packageName: "@r_masseater/hime5",
   binary: toolName(),
   from: import.meta.url,
-  isAddon: exposes<Native>(["read", "tag", "report"]),
+  isAddon: exposes<Native>(["read", "report"]),
 });
 
 const failed = (cause: unknown): ToolError =>

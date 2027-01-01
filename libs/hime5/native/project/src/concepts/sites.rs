@@ -5,7 +5,7 @@ use tsrs_core::P;
 use super::ProjectFile;
 use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{
-    self, Key, Nodes, is_module_const, is_module_type, key_of, source_file_of, wrapping,
+    self, Key, Nodes, collecting, is_module_const, is_module_type, key_of, source_file_of, wrapping,
 };
 
 pub struct Site {
@@ -15,7 +15,7 @@ pub struct Site {
     pub end: u32,
     pub values: Values,
     pub sources: Vec<P<Symbol>>,
-    pub declaration: Option<Key>,
+    pub declared: Option<(Key, P<Node>)>,
     pub concept: Option<String>,
     pub is_distinct: bool,
 }
@@ -107,7 +107,7 @@ fn chained(node: P<Node>) -> P<Node> {
 }
 
 fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
-    let outer = chained(node);
+    let outer = chained(collecting(node));
     outer.parent().filter(|&parent| {
         (is_module_const(parent) && parent.initializer() == Some(outer))
             || (parent.kind() == Kind::TypeAliasDeclaration
@@ -166,6 +166,15 @@ impl Reader<'_> {
         (!self.selects_keys(node, &values) && !self.filters_by(node)).then_some(values)
     }
 
+    fn constant_list_values_of(&mut self, list: P<Node>) -> Option<Values> {
+        enclosing_declaration_of(list)?;
+        let mut elements = list.elements().iter();
+        if elements.any(|&element| self.has_finite_context(element)) {
+            return None;
+        }
+        self.list_values_of(list)
+    }
+
     fn site_values_of(&mut self, node: P<Node>) -> Option<Values> {
         match node.kind() {
             Kind::UnionType => self.union_values_of(node),
@@ -178,8 +187,10 @@ impl Reader<'_> {
                     return None;
                 }
                 let t = self.type_at(node);
-                self.finite_values_of(t)
-                    .filter(|_| !self.has_finite_context(node))
+                let values = self
+                    .finite_values_of(t)
+                    .or_else(|| self.constant_list_values_of(node));
+                values.filter(|_| !self.has_finite_context(node))
             }
             Kind::ObjectLiteralExpression => {
                 if !is_const_initializer(node)
@@ -224,7 +235,7 @@ impl Reader<'_> {
             end: syntax::end_of(node),
             values,
             sources: self.site_sources_of(node),
-            declaration: enclosing.and_then(key_of),
+            declared: enclosing.and_then(|found| Some((key_of(found)?, found))),
             concept: enclosing.and_then(|found| self.concept_id_of(found)),
             is_distinct: enclosing.is_some_and(|found| self.distinct_reason_of(found).is_some()),
         }

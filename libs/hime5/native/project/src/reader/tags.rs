@@ -12,24 +12,58 @@ use crate::syntax::{
 };
 
 #[derive(Clone, Copy, Debug)]
+pub enum Blocker {
+    SharedStatement,
+    SplitBlocks,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub enum TagFault {
-    Missing,
+    Missing(Option<Blocker>),
     Derived,
     SplitBlocks,
     SeveralIds,
     Described,
 }
 
+fn shares_its_statement(declaration: P<Node>) -> bool {
+    declaration.kind() == Kind::VariableDeclaration
+        && declaration.parent().is_some_and(|list| {
+            list.as_variable_declaration_list()
+                .declarations
+                .nodes()
+                .len()
+                > 1
+        })
+}
+
+fn blocker_of(declaration: P<Node>) -> Option<Blocker> {
+    if shares_its_statement(declaration) {
+        Some(Blocker::SharedStatement)
+    } else {
+        has_split_blocks(declaration, source_file_of(declaration)).then_some(Blocker::SplitBlocks)
+    }
+}
+
 impl TagFault {
     pub fn message(self, name: &str, is_const: bool) -> String {
         match self {
-            Self::Missing => {
+            Self::Missing(blocker) => {
                 let missing = if is_const {
                     "holds a value, so it names a concept."
                 } else {
                     "is a type that no value derives, so it names a concept of its own."
                 };
-                format!("{name} {missing} Write /** @hime5 <concept-id> */ on the line above it.")
+                let advice = match blocker {
+                    None => "Write /** @hime5 <concept-id> */ on the line above it.",
+                    Some(Blocker::SharedStatement) => {
+                        "Its statement declares more than one constant, so one JSDoc block cannot name each of them. Declare it in a statement of its own, and write /** @hime5 <concept-id> */ on the line above it."
+                    }
+                    Some(Blocker::SplitBlocks) => {
+                        "Its JSDoc is split across multiple blocks. Put everything in a single JSDoc block, with @hime5 <concept-id> on a line of its own."
+                    }
+                };
+                format!("{name} {missing} {advice}")
             }
             Self::Derived => {
                 let kind = if is_const { "constant" } else { "type" };
@@ -189,6 +223,21 @@ impl Reader<'_> {
         }
     }
 
+    pub fn constant_text_of(&mut self, declaration: P<Node>) -> Option<&'static str> {
+        if declaration.kind() != Kind::VariableDeclaration {
+            return None;
+        }
+        let initializer = syntax::unwrapped(declaration.initializer()?);
+        if !matches!(
+            initializer.kind(),
+            Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
+        ) || self.is_contracted(declaration)
+        {
+            return None;
+        }
+        Some(initializer.text()).filter(|text| text.chars().any(char::is_alphanumeric))
+    }
+
     fn format_fault_of(&mut self, declaration: P<Node>) -> Option<TagFault> {
         if has_split_blocks(declaration, source_file_of(declaration)) {
             return Some(TagFault::SplitBlocks);
@@ -205,13 +254,13 @@ impl Reader<'_> {
 
     pub fn tag_fault_of(&mut self, declaration: P<Node>) -> Option<TagFault> {
         let is_const = declaration.kind() == Kind::VariableDeclaration;
-        if is_const && !self.holds_value(declaration) {
+        if (is_const && !self.holds_value(declaration)) || self.renamed_by(declaration).is_some() {
             return None;
         }
         let is_untagged = self.annotations_of(declaration).is_empty();
         if self.is_eligible(declaration) {
             if is_untagged {
-                return Some(TagFault::Missing);
+                return Some(TagFault::Missing(blocker_of(declaration)));
             }
             return self.format_fault_of(declaration);
         }
@@ -244,8 +293,8 @@ impl Reader<'_> {
                 "@hime5-distinct needs a reason explaining why this value set is a distinct concept.",
             );
         }
-        self.raw_values_of(node).is_none().then_some(
-            "@hime5-distinct is only allowed on a raw finite value set that overlaps another owner.",
+        (self.raw_values_of(node).is_none() && self.constant_text_of(node).is_none()).then_some(
+            "@hime5-distinct is only allowed on a raw finite value set or a text that another constant also holds.",
         )
     }
 }

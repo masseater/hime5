@@ -1,6 +1,5 @@
 import { layer } from "@effect/vitest";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
-import { RepositoryFiles } from "@r_masseater/repo-kit/repository-files";
 import {
   FixtureFiles,
   directoryWith,
@@ -11,7 +10,6 @@ import {
   Effect,
   Layer,
   Number as Num,
-  Option,
   Order,
   Predicate,
   Record as Rec,
@@ -115,32 +113,6 @@ const fixesTexts = Effect.fn(function* fixesTexts({ files, expected }: TextCase)
   expect(fixed).toStrictEqual(expected);
 });
 
-const textsIn = Effect.fn(function* textsIn(root: string, names: readonly string[]) {
-  const files = yield* RepositoryFiles;
-  const texts = yield* Effect.forEach(
-    names,
-    (name) =>
-      files
-        .readFile(files.join(root, name))
-        .pipe(Effect.map((text) => [name, Option.getOrElse(text, () => "")] as const)),
-    { concurrency: 1 },
-  );
-  return Rec.fromEntries(texts);
-});
-
-const tagsTexts = Effect.fn(function* tagsTexts({ files, expected }: TextCase) {
-  const root = yield* repositoryOf(files);
-  const first = yield* answerOf((native) => native.tag(root));
-  const { output, ...texts } = expected;
-  const opening = `${String(output)}\n\nNext, `;
-  const written = yield* textsIn(root, Rec.keys(texts));
-  const second = yield* answerOf((native) => native.tag(root));
-
-  expect(pipe(first, Str.startsWith(opening))).toBe(true);
-  expect(written).toStrictEqual(texts);
-  expect(second).toContain("Tagged 0 declaration(s) in 0 file(s).");
-});
-
 const printsReport = Effect.fn(function* printsReport({ files, expected }: OutputCase) {
   const root = yield* repositoryOf(files);
   const printed = yield* answerOf((native) => native.report(root, false));
@@ -183,7 +155,7 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
 
     it.effect.each(EDIT_CASES)("removes $name", fixesTexts);
 
-    it.effect.each(TAG_CASES)("tags $name", tagsTexts);
+    it.effect.each(TAG_CASES)("writes $name", fixesTexts);
 
     it.effect.each(REPORT_CASES)("lists $name", printsReport);
 

@@ -577,7 +577,7 @@ const acceptsShapesOtherPackagesAugmentInto = Effect.gen(
           'import type { Page } from "sorter";',
           'import type {} from "sections";',
           "export interface Sections { alpha?: string; beta?: number; gamma?: boolean }",
-          "export type Paged = Page;",
+          "export type Paged = readonly Page[];",
           "",
         ],
         Arr.join("\n"),
@@ -647,7 +647,7 @@ const requiresTagsOnEffectV4SchemasAndServices = Effect.gen(
           'import { Workflow } from "effect/unstable/workflow";',
           'export const UntaggedLiterals = Schema.Literals(["a", "b"]);',
           "export const UntaggedStruct = Schema.Struct({ a: Schema.String });",
-          'export const UntaggedEnum = Schema.Enum({ a: "a", b: "b" } as const);',
+          'export const UntaggedEnum = Schema.Enum({ c: "c", d: "d" } as const);',
           'export const UntaggedSvc = Context.Service<"Svc", { readonly run: () => void }>("Svc");',
           'export const UntaggedEp = HttpApiEndpoint.get("ep", "/ep");',
           'export const UntaggedGrp = HttpApiGroup.make("grp").add(UntaggedEp);',
@@ -805,7 +805,7 @@ const acceptsSchemasBuiltFromTheOwner = Effect.gen(function* acceptsSchemasBuilt
 const acceptsSchemasDerivedFromObjectAndEnumOwners = Effect.gen(
   function* acceptsSchemasDerivedFromObjectAndEnumOwners() {
     const packageJson = yield* withEffect;
-    const findings = yield* findingsIn({
+    const findings = yield* allFindingsIn({
       "package.json": packageJson,
       "src/a.ts": pipe(
         [
@@ -824,7 +824,7 @@ const acceptsSchemasDerivedFromObjectAndEnumOwners = Effect.gen(
       ),
     });
 
-    expect(findings).toStrictEqual(["src/a.ts:6 owner-extension"]);
+    expect(findings).toStrictEqual(["src/a.ts:6 concept-tag"]);
   },
 );
 
@@ -1195,9 +1195,7 @@ const emitsConceptTagAndOwnerExtensionOnUntaggedExtendingTypes = Effect.gen(
     });
 
     expect(findings).toStrictEqual([
-      "src/extend.ts:2 concept-tag",
       "src/extend.ts:2 owner-extension",
-      "src/extend.ts:3 concept-tag",
       "src/extend.ts:3 owner-extension",
     ]);
   },
@@ -1246,7 +1244,7 @@ layer(fixtureLayer)("value-set identity and allowances", (it) => {
   );
 
   it.effect(
-    "emits both concept-tag and owner-extension when an untagged type adds values to an owner",
+    "emits only owner-extension when a type adds values to an owner",
     () => emitsConceptTagAndOwnerExtensionOnUntaggedExtendingTypes,
   );
 

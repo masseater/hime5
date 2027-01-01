@@ -3,12 +3,13 @@ mod lookup;
 mod owners;
 mod sites;
 
+use std::cell::OnceCell;
 use std::sync::Arc;
 
 use hime5_facts::{Concept, Place, Problem, Rule, Scope, Text, paths};
 use hime5_installed::scope_around;
 use rustc_hash::{FxHashMap, FxHashSet};
-use tsrs_ast::{Node, SourceFile};
+use tsrs_ast::{Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 pub use self::flows::{Flow, flows_in};
@@ -30,21 +31,37 @@ pub struct Project<'checker> {
     own: FxHashSet<P<SourceFile>>,
     paths: FxHashMap<P<SourceFile>, Text>,
     scopes: FxHashMap<String, Arc<Scope>>,
+    entries: &'checker [P<SourceFile>],
+    readable: OnceCell<FxHashSet<P<Symbol>>>,
 }
 
 impl<'checker> Project<'checker> {
-    pub fn new(reader: Reader<'checker>, root: &'checker str, files: &[ProjectFile]) -> Self {
+    pub fn new(
+        reader: Reader<'checker>,
+        root: &'checker str,
+        files: &[ProjectFile],
+        entries: &'checker [P<SourceFile>],
+    ) -> Self {
         Project {
             reader,
             root,
             own: files.iter().map(|file| file.source).collect(),
             paths: FxHashMap::default(),
             scopes: FxHashMap::default(),
+            entries,
+            readable: OnceCell::new(),
         }
     }
 
     pub fn is_own(&self, file: P<SourceFile>) -> bool {
         self.own.contains(&file)
+    }
+
+    pub fn is_readable(&mut self, constant: P<Symbol>) -> bool {
+        let (reader, entries) = (&mut self.reader, self.entries);
+        self.readable
+            .get_or_init(|| reader.readable_from(entries))
+            .contains(&constant)
     }
 
     pub fn scope_of(&mut self, file: P<SourceFile>) -> Arc<Scope> {
@@ -112,6 +129,7 @@ impl<'checker> Project<'checker> {
             place: self.place_of(node),
             package: self.scope_of(key.file).name.as_deref().map(Into::into),
             upstream: false,
+            is_hidden: false,
         }
     }
 }

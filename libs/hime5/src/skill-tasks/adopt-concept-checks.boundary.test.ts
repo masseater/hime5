@@ -9,9 +9,13 @@ import {
 import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { answerOf, readRepository, reportRepository } from "#/analysis/index.ts";
+import { readRepository, reportRepository } from "#/analysis/index.ts";
 
-import { ADOPT_CORRECT, ADOPT_FIXTURE } from "./adopt-concept-checks.test.fixture.ts";
+import {
+  ADOPT_CORRECT,
+  ADOPT_FIXED_ONLY,
+  ADOPT_FIXTURE,
+} from "./adopt-concept-checks.test.fixture.ts";
 
 const stringify = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -152,7 +156,6 @@ const untaggedFilesFail = Effect.gen(function* untaggedFilesFail() {
 
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([
-    "src/cart.ts:3 concept-tag",
     "src/cart.ts:3 hand-written-names",
     "src/cart.ts:5 concept-tag",
     "src/cart.ts:12 concept-tag",
@@ -163,20 +166,17 @@ const untaggedFilesFail = Effect.gen(function* untaggedFilesFail() {
   expect(graded.behavior).toStrictEqual(ADOPT_BEHAVIOR);
 });
 
-/** @hime5 hime5.test.skill-tasks.tag-missing-only-fails */
-const tagMissingOnlyFails = Effect.gen(function* tagMissingOnlyFails() {
-  const root = yield* taskRepository(ADOPT_FIXTURE, NO_SOLUTION);
-  const output = yield* answerOf((native) => native.tag(root));
+/** @hime5 hime5.test.skill-tasks.fixing-only-fails */
+const fixingOnlyFails = Effect.gen(function* fixingOnlyFails() {
+  const root = yield* taskRepository(ADOPT_FIXTURE, ADOPT_FIXED_ONLY);
   const graded = yield* gradeAdoption(root);
   const passed = yield* passes(graded, ADOPT_BEHAVIOR);
 
-  expect(output).toContain("MIN_ITEMS shop.order-status.min-items");
-  expect(output).toContain("MAX_ITEMS shop.order-status.max-items");
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([
-    "src/cart.ts:4 owner-value-set",
-    "src/cart.ts:14 concept-tag",
-    "src/cart.ts:17 owned-literal",
+    "src/cart.ts:3 owner-value-set",
+    "src/cart.ts:13 concept-tag",
+    "src/cart.ts:16 owned-literal",
     "src/order-status.ts:10 concept-tag",
     "src/order-status.ts:10 concept-tag",
   ]);
@@ -196,7 +196,7 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
   (it) => {
     it.effect("the untagged files fail the check", () => untaggedFilesFail);
 
-    it.effect("stopping after --tag-missing fails", () => tagMissingOnlyFails);
+    it.effect("stopping after --fix fails", () => fixingOnlyFails);
 
     it.effect("tagging, then deriving from the owners, passes", () => taggingThenDerivingPasses);
   },

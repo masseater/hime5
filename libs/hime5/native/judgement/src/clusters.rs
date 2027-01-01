@@ -231,6 +231,7 @@ mod tests {
                 },
                 package: None,
                 upstream: false,
+                is_hidden: false,
             },
             values: Vec::new(),
             single: None,

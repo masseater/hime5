@@ -1,4 +1,4 @@
-use hime5_facts::{Concept, OwnedValue, Owner, Place, ProjectFacts, Text, Unowned};
+use hime5_facts::{Concept, OwnedValue, Owner, Place, ProjectFacts, Text, ValueSite};
 use rustc_hash::FxHashSet;
 use serde::Serialize;
 
@@ -6,6 +6,7 @@ use super::finding::{self, Finding};
 use super::names::RepositoryNames;
 use super::overlaps::settle;
 use super::scan::Scan;
+use super::texts::repeated_texts;
 use super::{concept_names, duplicates, lists, tag_fixes};
 
 #[derive(Debug, Serialize)]
@@ -58,7 +59,7 @@ impl<'facts> From<&'facts Owner> for OwnerEntry<'facts> {
     }
 }
 
-fn unique_sites(sites: Vec<&Unowned>) -> Vec<&Unowned> {
+fn unique_sites(sites: Vec<&ValueSite>) -> Vec<&ValueSite> {
     let mut seen: FxHashSet<(&Text, u32)> = FxHashSet::default();
     sites
         .into_iter()
@@ -76,19 +77,23 @@ fn findings<'facts>(
         .flat_map(|project| &project.owner_scan.problems);
     let reported = facts.iter().flat_map(|project| &project.problems);
     let mut findings: Vec<Finding<'facts>> = scanned.chain(reported).map(Finding::from).collect();
+    let mut settled = settle(&scan.owners, facts);
+    let sites = unique_sites(std::mem::take(&mut settled.unmatched));
+    let listed = lists::findings(&sites, facts, names);
+    for (site, finding) in duplicates::findings(&sites).into_iter().chain(listed) {
+        settled.add_copy(site, finding);
+    }
+    let texts = repeated_texts(facts);
+    let is_copy = |place: &Place| settled.copies.contains(place) || texts.copies.contains(place);
+    let tags = facts.iter().flat_map(|project| &project.tags);
     findings.extend(
-        facts
-            .iter()
-            .flat_map(|project| &project.tags)
+        tags.filter(|problem| !(problem.is_missing && is_copy(&problem.place)))
             .map(Finding::from),
     );
-    findings.extend(scan.findings());
+    findings.extend(scan.findings(&settled.excused));
     findings.extend(concept_names::findings(&scan.concepts));
-    let settled = settle(&scan.owners, facts);
     findings.extend(settled.findings);
-    let sites = unique_sites(settled.unowned);
-    findings.extend(duplicates::findings(&sites));
-    findings.extend(lists::findings(&sites, facts, names));
+    findings.extend(texts.findings);
     finding::sort(&mut findings);
     tag_fixes::attach(facts, &mut findings);
     findings

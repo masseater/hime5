@@ -1,0 +1,85 @@
+use hime5_facts::{Problem, Rule, Scope, SharedConstant, SharedConstants, Value, describe_values};
+use tsrs_ast::{Kind, Node};
+use tsrs_core::P;
+
+use crate::concepts::{Project, ProjectFile};
+use crate::reader::names_text;
+use crate::syntax::is_module_specifier;
+
+fn is_expression(node: P<Node>) -> bool {
+    !is_module_specifier(node)
+        && node.parent().is_some_and(|parent| {
+            parent.name() != Some(node) && parent.kind() != Kind::ExpressionStatement
+        })
+}
+
+fn is_checked_by_type(project: &mut Project<'_>, node: P<Node>) -> bool {
+    project
+        .reader
+        .expected_type_of(node)
+        .is_some_and(|expected| names_text(expected, node.text()))
+}
+
+pub fn constants_of<'shared>(
+    shared: &'shared SharedConstants,
+    text: &str,
+    scope: &Scope,
+) -> Vec<&'shared SharedConstant> {
+    let named = shared.named(text);
+    if named
+        .iter()
+        .any(|constant| scope.name.as_deref() == Some(&constant.package))
+    {
+        return Vec::new();
+    }
+    let (importable, rest): (Vec<_>, Vec<_>) = named
+        .iter()
+        .partition(|constant| scope.can_import(Some(&constant.package)));
+    if importable.is_empty() {
+        rest
+    } else {
+        importable
+    }
+}
+
+fn message_of(text: &str, constants: &[&SharedConstant], scope: &Scope) -> String {
+    let names: Vec<String> = constants
+        .iter()
+        .map(|SharedConstant { package, name }| format!("{name} of {package}"))
+        .collect();
+    let mut message = format!(
+        "{} is {}. Import it instead of writing the text.",
+        describe_values([Value::Text(text)]),
+        names.join(" or ")
+    );
+    let package = &constants[0].package;
+    if !scope.can_import(Some(package)) {
+        message.push_str(" Add ");
+        message.push_str(package);
+        message.push_str(" to the package.json that is nearest to this file first.");
+    }
+    message
+}
+
+pub fn problems_in(
+    project: &mut Project<'_>,
+    file: &ProjectFile,
+    shared: &SharedConstants,
+) -> Vec<Problem> {
+    let scope = project.scope_of(file.source);
+    let mut found = Vec::new();
+    for &node in &file.nodes.literals {
+        if !matches!(
+            node.kind(),
+            Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
+        ) {
+            continue;
+        }
+        let constants = constants_of(shared, node.text(), &scope);
+        if !constants.is_empty() && is_expression(node) && !is_checked_by_type(project, node) {
+            let message = message_of(node.text(), &constants, &scope);
+            found.push(project.problem_at(node, Rule::SharedLiteral, message));
+        }
+    }
+    found
+}

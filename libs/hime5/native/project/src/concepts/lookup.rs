@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use hime5_facts::{Value, is_subset};
+use hime5_facts::{MINIMUM_SET_SIZE, Value, is_subset};
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
@@ -116,6 +116,17 @@ impl Lookup {
         unique_owners(found)
     }
 
+    fn owners_holding(&self, values: &[Value<'_>]) -> Holders {
+        let mut found: Holders = self
+            .known
+            .values()
+            .filter(|owner| is_subset(values, &owner.values))
+            .map(Rc::clone)
+            .collect();
+        found.sort_by(|left, right| left.concept.id.cmp(&right.concept.id));
+        found
+    }
+
     pub fn expected_owners_of(
         &mut self,
         project: &mut Project<'_>,
@@ -136,6 +147,12 @@ impl Lookup {
             owner.values.contains(&value)
                 && (!expected.is_nested || are_nested(&owner.values, &vocabulary.values))
         });
+        if owners.is_empty()
+            && vocabulary.values.len() >= MINIMUM_SET_SIZE
+            && !project.reader.is_given_outside(node, t)
+        {
+            owners = self.owners_holding(&vocabulary.values);
+        }
         owners
     }
 }

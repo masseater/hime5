@@ -9,13 +9,8 @@ fn answered(answer: std::io::Result<String>) -> Result<String> {
 }
 
 #[napi(catch_unwind)]
-pub fn read(root: String) -> Result<String> {
-    answered(hime5_analysis_core::read_repository(root))
-}
-
-#[napi(catch_unwind)]
-pub fn tag(root: String) -> Result<String> {
-    answered(hime5_analysis_core::tag_repository(root))
+pub fn read(root: String, shared_constants: String) -> Result<String> {
+    answered(hime5_analysis_core::read_repository(root, shared_constants))
 }
 
 #[napi(catch_unwind)]

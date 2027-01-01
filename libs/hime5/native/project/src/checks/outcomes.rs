@@ -1,8 +1,9 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, Comparison, Fallback, MINIMUM_SET_SIZE, Problem, Rule, SiteOutcome, Unowned,
-    Value, describe_concepts, describe_values, has_text, is_subset, owned,
+    ACROSS_PACKAGES, Declared, Fallback, MINIMUM_SET_SIZE, OwnedValue, Problem, Rule, SiteOutcome,
+    Standing, Value, ValueSite, describe_concepts, describe_values, has_text, is_subset, owned,
 };
 use rustc_hash::FxHashSet;
+use tsrs_ast::Kind;
 
 use super::list_candidates;
 use crate::concepts::{
@@ -56,17 +57,52 @@ fn describe(holders: &Holders) -> String {
     describe_concepts(holders.iter().map(|holder| &holder.concept))
 }
 
-impl Judge<'_, '_, '_> {
-    fn comparison_of(&mut self, site: &Site, values: &[Value<'static>]) -> Option<Comparison> {
-        if site.is_distinct || values.len() < MINIMUM_SET_SIZE {
-            return None;
+fn is_constant(site: &Site) -> bool {
+    site.declared
+        .is_some_and(|(_, declaration)| declaration.kind() == Kind::VariableDeclaration)
+}
+
+fn compared(site: &Site, values: &[Value<'static>]) -> Vec<OwnedValue> {
+    if site.is_distinct || values.len() < MINIMUM_SET_SIZE {
+        Vec::new()
+    } else {
+        owned(values)
+    }
+}
+
+fn advice_on(site: &Site) -> &'static str {
+    match site.node.kind() {
+        Kind::ArrayLiteralExpression => {
+            "Tie this list to the library type with `satisfies readonly <type>[]`, which needs no @hime5 tag."
         }
-        Some(Comparison {
+        Kind::UnionType => "Derive this set from the library type.",
+        _ => "Tie this set to the library type with an annotation or `satisfies`.",
+    }
+}
+
+impl Judge<'_, '_, '_> {
+    fn owns(&self, site: &Site) -> bool {
+        self.lookup.owns(site.declared.map(|(key, _)| key))
+    }
+
+    fn value_site_of(&mut self, site: &Site) -> ValueSite {
+        ValueSite {
             place: self.project.place_of(site.node),
-            declaration: site.declaration.map(|key| self.project.text_of(key)),
+            start: syntax::utf16_offset(site.file, site.start),
+            declared: site.declared.map(|(key, declaration)| Declared {
+                key: self.project.text_of(key),
+                place: self.project.place_of(declaration),
+            }),
             concept: site.concept.as_deref().map(Into::into),
-            values: owned(values),
-        })
+            standing: if site.is_distinct {
+                Standing::Distinct
+            } else if self.owns(site) {
+                Standing::Owner
+            } else {
+                Standing::Free
+            },
+            values: owned(&site.values),
+        }
     }
 
     fn restated_problem(
@@ -99,7 +135,7 @@ impl Judge<'_, '_, '_> {
         )
     }
 
-    fn derived_outcome(&mut self, site: &Site) -> SiteOutcome {
+    fn derived_outcome(&mut self, site: &Site) -> (Vec<OwnedValue>, Fallback) {
         let owners = self.lookup.owners_behind_all(self.project, &site.sources);
         let types = if owners.is_empty() {
             tagged_type_holders_of(self.project, &site.sources)
@@ -117,17 +153,21 @@ impl Judge<'_, '_, '_> {
             .copied()
             .filter(|value| !held.contains(value))
             .collect();
-        if self.lookup.owns(site.declaration) {
-            return SiteOutcome {
-                comparison: self.comparison_of(site, &added),
-                fallback: Fallback::Nothing,
-            };
+        if self.owns(site) {
+            return (compared(site, &added), Fallback::Nothing);
         }
         let problem = if holders.is_empty() || added.is_empty() {
             self.restated_problem(site, &owners, &held)
+        } else if is_constant(site) {
+            None
         } else {
+            let advice = if owners.is_empty() {
+                "Add the values to that type."
+            } else {
+                "Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant."
+            };
             let message = format!(
-                "This set adds {} to {}. Add the values to the owner, or register the wider set as its own concept. {ACROSS_PACKAGES}",
+                "This set adds {} to {}. {advice} {ACROSS_PACKAGES}",
                 describe_values(added),
                 describe(holders)
             );
@@ -136,10 +176,10 @@ impl Judge<'_, '_, '_> {
                     .problem_at(site.node, Rule::OwnerExtension, message),
             )
         };
-        SiteOutcome {
-            comparison: None,
-            fallback: problem.map_or(Fallback::Nothing, Fallback::Problem),
-        }
+        (
+            Vec::new(),
+            problem.map_or(Fallback::Nothing, Fallback::Problem),
+        )
     }
 
     fn flow_targets_of(&mut self, at: usize) -> Vec<String> {
@@ -179,17 +219,13 @@ impl Judge<'_, '_, '_> {
         let candidates = self.library_candidates(at);
         let site = &self.sites[at];
         if candidates.is_empty() {
-            return Fallback::Unowned(Unowned {
-                place: self.project.place_of(site.node),
-                start: syntax::utf16_offset(site.file, site.start),
-                concept: site.concept.as_deref().map(Into::into),
-                values: owned(&site.values),
-            });
+            return Fallback::Unmatched;
         }
         let message = format!(
-            "The values {} restate a dependency type: {}. Derive this set from the library type.",
+            "The values {} restate a dependency type: {}. {}",
             describe_values(site.values.iter().copied()),
-            list_candidates(&candidates)
+            list_candidates(&candidates),
+            advice_on(site)
         );
         Fallback::Problem(
             self.project
@@ -197,29 +233,21 @@ impl Judge<'_, '_, '_> {
         )
     }
 
-    fn original_outcome(&mut self, at: usize) -> SiteOutcome {
-        let site = &self.sites[at];
-        let fallback = if site.is_distinct || self.lookup.owns(site.declaration) {
-            Fallback::Nothing
-        } else {
-            self.library_fallback(at)
-        };
-        SiteOutcome {
-            comparison: self.comparison_of(site, &site.values),
-            fallback,
-        }
-    }
-
     fn outcome_at(&mut self, at: usize) -> Option<SiteOutcome> {
         let site = &self.sites[at];
-        let outcome = if site.sources.is_empty() {
-            self.original_outcome(at)
+        let (compared, fallback) = if site.sources.is_empty() {
+            (compared(site, &site.values), self.library_fallback(at))
         } else {
             self.derived_outcome(site)
         };
-        let is_empty =
-            outcome.comparison.is_none() && matches!(outcome.fallback, Fallback::Nothing);
-        (!is_empty).then_some(outcome)
+        if compared.is_empty() && matches!(fallback, Fallback::Nothing) {
+            return None;
+        }
+        Some(SiteOutcome {
+            site: self.value_site_of(site),
+            compared,
+            fallback,
+        })
     }
 }
 

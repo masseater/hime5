@@ -72,6 +72,36 @@ export const wrapped = (): OrderStatus | undefined => { return ("draft"); };
     ],
   },
   {
+    name: "the positions whose type comes from the owner without naming it",
+    files: {
+      "src/status.ts": ORDER_STATUS,
+      "src/use.ts": `import { ORDER_STATUSES } from "./status.ts";
+type Status = (typeof ORDER_STATUSES)[number];
+export const rows: readonly (readonly [string, (typeof ORDER_STATUSES)[number]])[] = [["x", "draft"]];
+declare function take(given: { readonly status: (typeof ORDER_STATUSES)[number] }): void;
+take({ status: "draft" });
+export const open = (status: Exclude<Status, "archived">): boolean => status === "draft";
+for (const status of ORDER_STATUSES) { if (status === "draft") { take({ status }); } }
+export const found = ORDER_STATUSES.filter((status) => status === "draft");
+export const has = ORDER_STATUSES.includes("draft");
+export const named = (by: ReadonlyMap<string, Status>): boolean => by.get("x") === "draft";
+export const taken = ({ status }: { readonly status: Status }): boolean => status === "draft";
+export const loose = (status: string): boolean => status === "draft";
+export const other = (shade: "draft" | "pale"): boolean => shade === "draft";
+`,
+    },
+    expected: [
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+    ],
+  },
+  {
     name: "the positions of an array owner that only the flow of the value tells",
     files: {
       "src/status.ts": ORDER_STATUS,
@@ -469,7 +499,7 @@ export declare function move(direction: "up" | "down"): void;
 export type Direction = "asc" | "desc";
 type Step = "up" | "down";
 export const go = (step: Step): void => { move(step); move(step); };
-export type Use = A;
+export type Use = readonly A[];
 `,
     },
     expected: [
@@ -493,10 +523,12 @@ export const DIRECTIONS = ["asc", "desc"] as const;
  * @hime5-distinct A trend is not an order
  */
 export type Trend = "asc" | "desc";
-export type Use = Order;
+export type Use = readonly Order[];
 `,
     },
-    expected: [],
+    expected: [
+      'src/a.ts:3 library-value-set The values "asc" | "desc" restate a dependency type: Order from sorter. Tie this list to the library type with `satisfies readonly <type>[]`, which needs no @hime5 tag.',
+    ],
   },
   {
     name: "only the shapes that a library type gives in full",
@@ -539,7 +571,7 @@ export const go = (third: Third): void => { three(third); three(third); };
       "src/a.ts": `import type { Options } from "sorter";
 declare module "sorter" { interface Extra { oa: string; ob: string; oc: number } }
 export interface Generic<T> { oa: string; ob: string; oc: number }
-export type Use = Options;
+export type Use = readonly Options[];
 `,
     },
     expected: [],
@@ -592,7 +624,7 @@ export interface D { q1: string; q2: string; q3: string }
 export type Other = "v1" | "v2";
 `,
       "src/a.ts": `import type { Other } from "sorter";
-export type O = Other;
+export type O = readonly Other[];
 export interface E { z1: string; z2: string; z3: string }
 export type V = "v1" | "v2";
 `,
@@ -611,7 +643,7 @@ export type V = "v1" | "v2";
 `,
       "src/a.ts": `import type { Way } from "sorter";
 export type V = "v1" | "v2";
-export type Use = Way;
+export type Use = readonly Way[];
 `,
     },
     expected: [
@@ -633,7 +665,7 @@ export type Use = Way;
       "packages/a/tsconfig.json": TSCONFIG,
       "packages/a/src/a.ts": `import type { Loc } from "@x/b";
 export interface Copy { w1: string; w2: string; w3: string }
-export type Use = Loc;
+export type Use = readonly Loc[];
 `,
     },
     expected: [],
@@ -717,6 +749,9 @@ export const pair = { left: "five-e", right: "six-f" };
 `,
     },
     expected: [
+      'src/b.ts:1 duplicate-text "north-pole" is already the value of a at src/a.ts:1. Import that constant instead of declaring the text again, or write @hime5-distinct <reason> beside @hime5 when a change to one must not change the other. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again, or write @hime5-distinct <reason> beside @hime5 when a change to one must not change the other. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/c.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again, or write @hime5-distinct <reason> beside @hime5 when a change to one must not change the other. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
       'src/poles.ts:1 hand-written-names The names "north-pole" | "south-pole" are listed by hand, but "north-pole" | "south-pole" are each written in another module (src/a.ts, src/b.ts, src/c.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
     ],
   },
@@ -728,7 +763,7 @@ export const pair = { left: "five-e", right: "six-f" };
       "src/small.ts": `import type { Big } from "./big.ts";
 export type Small = "b1" | "b2";
 export type Half = "b1" | "b2" | "b3";
-export type Use = Big;
+export type Use = readonly Big[];
 `,
     },
     expected: [
@@ -876,10 +911,8 @@ export const b = "p1";
 `,
     },
     expected: [
-      "src/a.ts:1 concept-tag",
       "src/a.ts:1 duplicate-value-set",
       "src/a.ts:1 hand-written-names",
-      "src/b.ts:1 concept-tag",
       "src/b.ts:1 duplicate-value-set",
       "src/b.ts:2 concept-tag",
       "src/c.ts:1 concept-tag",
@@ -912,7 +945,7 @@ export interface Mode { readonly one: string; readonly two: string }
       "src/b.ts": `export type Copy = "m1" | "m2";
 `,
     },
-    expected: ["src/b.ts:1 concept-tag", "src/b.ts:1 owner-value-set"],
+    expected: ["src/b.ts:1 owner-value-set"],
   },
   {
     name: "a declaration that names two concepts",
@@ -1005,8 +1038,6 @@ export const F = 6;
 `,
     },
     expected: {
-      output: `Tagged 6 declaration(s) in 1 file(s).
-Skipped 0 declaration(s):`,
       "src/a.ts": `/** @hime5 fixture.a.a */
 export const A = "日本語 😀";
 /** @hime5 fixture.a.b */
@@ -1032,68 +1063,127 @@ export const F = 6;
     },
   },
   {
-    name: "the declarations it cannot tag",
+    name: "an existing block of one line or of several",
     files: {
-      "src/a.ts": `export const A = 1;
-export const B = 2;
-`,
-      "src/b.ts": `export const F = 1;
-export const _ = 3;
-/** @hime5-distinct x */ /** y */ export const G = 2;
+      "src/flags.ts": `/** @internal */
+export const DEBUG_FLAG = true;
+/**
+ * Shared retry limit.
+ * @internal
+ */
+export const RETRY_LIMIT = 5;
+/**
+ * @stability experimental */
+export interface Options {
+  readonly verbose: boolean;
+}
 `,
     },
     expected: {
-      output: `Tagged 3 declaration(s) in 2 file(s).
-Skipped 2 declaration(s):
-- src/b.ts:2 _ : its name gives no concept id
-- src/b.ts:3 G fixture.b.g: its JSDoc tags are split across multiple blocks`,
-      "src/a.ts": `/** @hime5 fixture.a.a */
-export const A = 1;
-/** @hime5 fixture.a.b */
-export const B = 2;
-`,
-      "src/b.ts": `/** @hime5 fixture.b.f */
-export const F = 1;
-export const _ = 3;
-/** @hime5-distinct x */ /** y */ export const G = 2;
+      "src/flags.ts": `/**
+ * @internal
+ * @hime5 fixture.flags.debug-flag
+ */
+export const DEBUG_FLAG = true;
+/**
+ * Shared retry limit.
+ * @internal
+ * @hime5 fixture.flags.retry-limit
+ */
+export const RETRY_LIMIT = 5;
+/**
+ * @stability experimental
+ * @hime5 fixture.flags.options
+ */
+export interface Options {
+  readonly verbose: boolean;
+}
 `,
     },
   },
   {
-    name: "the package and the path of the file in it",
+    name: "ids built from the package, the path of the file in it and the name",
     files: {
       "package.json": '{"name":"root"}',
       "tsconfig.json": '{"files":[]}',
       "packages/a/package.json": '{"name":"@x/part"}',
       "packages/a/tsconfig.json": TSCONFIG,
-      "packages/a/src/deep/a.ts": `export const A = 1;
+      "packages/a/src/deep/a.ts": `export const MAX_RETRY_COUNT = 1;
+export type HTTPRetryMode = { readonly mode: string };
+`,
+      "packages/a/src/limits/index.ts": `export const pageLimit = 20;
 `,
     },
     expected: {
-      output: `Tagged 1 declaration(s) in 1 file(s).
-Skipped 0 declaration(s):`,
-      "packages/a/src/deep/a.ts": `/** @hime5 part.deep.a.a */
-export const A = 1;
+      "packages/a/src/deep/a.ts": `/** @hime5 part.deep.a.max-retry-count */
+export const MAX_RETRY_COUNT = 1;
+/** @hime5 part.deep.a.http-retry-mode */
+export type HTTPRetryMode = { readonly mode: string };
+`,
+      "packages/a/src/limits/index.ts": `/** @hime5 part.limits.page-limit */
+export const pageLimit = 20;
 `,
     },
   },
   {
-    name: "only the files that are not generated",
+    name: "the line breaks of the file",
+    files: {
+      "src/windows.ts": "export const LIMIT = 3;\r\nexport const WIDTH = 4;\r\n",
+    },
+    expected: {
+      "src/windows.ts":
+        "/** @hime5 fixture.windows.limit */\r\nexport const LIMIT = 3;\r\n/** @hime5 fixture.windows.width */\r\nexport const WIDTH = 4;\r\n",
+    },
+  },
+  {
+    name: "no declaration that needs a decision, no copy and no generated file",
     files: {
       ".gitattributes": `src/made.ts linguist-generated
 `,
+      "src/status.ts": ORDER_STATUS,
       "src/made.ts": `export const MADE = 1;
 `,
-      "src/a.ts": `export const A = 1;
+      "src/a.ts": `export const LEFT = 1, RIGHT = 2;
+export const _ = 3;
+/** @internal */ /** y */ export const G = 4;
+export const COPY = ["draft", "published", "archived"] as const;
 `,
     },
     expected: {
-      output: `Tagged 1 declaration(s) in 1 file(s).
-Skipped 0 declaration(s):`,
       "src/made.ts": `export const MADE = 1;
 `,
-      "src/a.ts": `/** @hime5 fixture.a.a */
-export const A = 1;
+      "src/a.ts": `export const LEFT = 1, RIGHT = 2;
+export const _ = 3;
+/** @internal */ /** y */ export const G = 4;
+export const COPY = ["draft", "published", "archived"] as const;
+`,
+    },
+  },
+  {
+    name: "no id that the repository, a dependency or an earlier tag defines",
+    files: {
+      "node_modules/sorter/package.json": '{"name":"sorter","types":"./index.d.ts"}',
+      "node_modules/sorter/index.d.ts": `/** @hime5 fixture.a.upstream */
+export declare const UPSTREAM: readonly ["open", "closed"];
+`,
+      "src/a.ts": `import type {} from "sorter";
+export const upstream = 1;
+export const pageSize = 10;
+export const PAGE_SIZE = 20;
+/** @hime5 fixture.a.limit */
+export const OTHER_LIMIT = 1;
+export const LIMIT = 2;
+`,
+    },
+    expected: {
+      "src/a.ts": `import type {} from "sorter";
+export const upstream = 1;
+/** @hime5 fixture.a.page-size */
+export const pageSize = 10;
+export const PAGE_SIZE = 20;
+/** @hime5 fixture.a.limit */
+export const OTHER_LIMIT = 1;
+export const LIMIT = 2;
 `,
     },
   },

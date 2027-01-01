@@ -12,6 +12,12 @@ import type { Order } from "sorter";
 export type Ascending = Extract<Order, "asc">;
 ```
 
+A type does not exist at run time, so a list cannot be built from it. Tie the list to the type instead, and the compiler rejects a value that the package drops:
+
+```ts
+export const DIRECTIONS = ["asc", "desc"] as const satisfies readonly Order[];
+```
+
 Passing a literal such as `sort("asc")` to the package's own function is fine. Only sets that restate the package's type are reported.
 
 ## library-shape: an object type copies a dependency type
