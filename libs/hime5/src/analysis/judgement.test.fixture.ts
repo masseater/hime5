@@ -403,7 +403,7 @@ export const MAIL = ["draft", "sent"] as const;
 `,
     },
     expected: [
-      'src/all.ts:1 owner-extension This set adds "new" to mail.status (MAIL) at src/mail.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Derive from the owner or extend the owner instead of restating its values. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/all.ts:1 owner-extension This set adds "new" to mail.status (MAIL) at src/mail.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
     ],
   },
   {
@@ -1006,6 +1006,71 @@ export const EIGHT = ORDER_STATUSES;
 `,
     },
   },
+  {
+    name: "a tag beside other comments and other tags",
+    files: {
+      "src/owner.ts": `/** @hime5 owner.size */
+export const OWNER = ["a", "b"] as const;
+`,
+      "src/a.ts": `import { OWNER } from "./owner.ts"; // tail
+/** @hime5 x.a */
+export const A = OWNER;
+/*
+ * @hime5 old.id
+ */
+/** @hime5 x.b */
+export const B = OWNER;
+/**
+ * Was \`a * @hime5 x.c\` once.
+ * @hime5 x.c
+ */
+export const C = OWNER;
+/** @hime5 x.d
+ * @internal
+ */
+export const D = OWNER;
+/** @internal
+  @hime5 x.e */
+export const E = OWNER;
+/**
+ *  @hime5  x.f
+ * @internal */
+export const F = OWNER;
+/**
+@hime5 x.g
+@internal
+*/
+export const G = OWNER;
+`,
+    },
+    expected: {
+      "src/a.ts": `import { OWNER } from "./owner.ts"; // tail
+export const A = OWNER;
+/*
+ * @hime5 old.id
+ */
+export const B = OWNER;
+/**
+ * Was \`a * @hime5 x.c\` once.
+ */
+export const C = OWNER;
+/**
+ * @internal
+ */
+export const D = OWNER;
+/** @internal
+ */
+export const E = OWNER;
+/**
+ * @internal */
+export const F = OWNER;
+/**
+@internal
+*/
+export const G = OWNER;
+`,
+    },
+  },
 ];
 /** @hime5 hime5.test.judgement.tag-cases */
 export const TAG_CASES: readonly TextCase[] = [
@@ -1174,6 +1239,44 @@ export const LIMIT = 2;
 `,
     },
   },
+  {
+    name: "no tag into a comment that is no JSDoc or that reads a tag as text",
+    files: {
+      "src/a.ts": `export const q = (): number => 1; // tail
+/* istanbul ignore next */ /** doc */
+export const A = 1;
+/**
+ * Runs:
+ * \`\`\`ts
+ * go()
+ */
+export const B = 2;
+/** {@link foo */
+export const C = 3;
+/** \`\`\`ts */
+export const D = 4;
+`,
+    },
+    expected: {
+      "src/a.ts": `export const q = (): number => 1; // tail
+/* istanbul ignore next */ /**
+ * doc
+ * @hime5 fixture.a.a
+ */
+export const A = 1;
+/**
+ * Runs:
+ * \`\`\`ts
+ * go()
+ */
+export const B = 2;
+/** {@link foo */
+export const C = 3;
+/** \`\`\`ts */
+export const D = 4;
+`,
+    },
+  },
 ];
 /** @hime5 hime5.test.judgement.report-cases */
 export const REPORT_CASES: readonly OutputCase[] = [
@@ -1315,7 +1418,7 @@ Owner literals in non-owner positions (0):
 Values that another declaration holds (5):
 - mail.status (src/b.ts:2:21): The values "draft" | "published" are owned by mail.all (ALL) at src/b.ts:6, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - mail.kind (src/b.ts:4:20): The values "archived" | "draft" are owned by mail.all (ALL) at src/b.ts:6, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
-- mail.all (src/b.ts:6:20): This set adds "deleted" to mail.status (MAIL) at src/b.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Derive from the owner or extend the owner instead of restating its values. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+- mail.all (src/b.ts:6:20): This set adds "deleted" to mail.status (MAIL) at src/b.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - mail.label (src/b.ts:10:14): "drafts-of-mail" is already the value of mail.folder (FOLDER) at src/b.ts:8. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - order.status (src/status.ts:2:31): The values "archived" | "draft" | "published" are owned by mail.all (ALL) at src/b.ts:6. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 

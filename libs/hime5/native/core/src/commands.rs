@@ -51,15 +51,16 @@ impl Repository {
 pub fn read_repository(root: String, shared_constants: String) -> io::Result<String> {
     let shared = SharedConstants::try_from(shared_constants)?;
     let repository = Repository::at(root)?;
-    let facts = repository.workspace.facts(&shared);
-    let answer = serde_json::to_string(&read(&facts, &repository.names(), &repository.sources))?;
+    let (facts, faults) = repository.workspace.facts(&shared);
+    let found = read(&facts, &repository.names(), &repository.sources, &faults);
+    let answer = serde_json::to_string(&found)?;
     free_later((facts, repository));
     Ok(answer)
 }
 
 pub fn report_repository(root: String, json: bool) -> io::Result<String> {
     let repository = Repository::at(root)?;
-    let (judged, facts) = repository.workspace.report_facts();
+    let (judged, facts, faults) = repository.workspace.report_facts();
     if facts.is_empty() {
         return Err(io::Error::other(format!(
             "no tsconfig.json under {} reads a TypeScript file",
@@ -71,6 +72,7 @@ pub fn report_repository(root: String, json: bool) -> io::Result<String> {
         &repository.names(),
         &judged,
         &facts,
+        &faults,
     );
     let answer = if json {
         serde_json::to_string(&found)?

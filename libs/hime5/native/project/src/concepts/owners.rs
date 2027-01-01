@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use hime5_facts::paths::{self, NODE_MODULES};
-use hime5_facts::{Concept, Owner, OwnerScan, Problem, Rule, owned};
+use hime5_facts::{Concept, Owner, OwnerScan, Problem, Rule, Text, owned};
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
@@ -19,12 +19,27 @@ pub struct Holder {
     pub key: Key,
     pub concept: Concept,
     pub values: Values,
+    pub is_hidden: bool,
+    pub is_widened: bool,
 }
 
 #[derive(Default)]
 pub struct Scan {
     pub facts: OwnerScan,
     pub owners: Vec<Rc<Holder>>,
+}
+
+impl Scan {
+    fn add_owner(&mut self, holder: Holder, derived_from: Vec<Text>) {
+        self.facts.owners.push(Owner {
+            concept: holder.concept.clone(),
+            values: owned(&holder.values),
+            derived_from,
+            is_hidden: holder.is_hidden,
+            is_widened: holder.is_widened,
+        });
+        self.owners.push(Rc::new(holder));
+    }
 }
 
 impl Project<'_> {
@@ -46,20 +61,16 @@ impl Project<'_> {
         };
         let placed = self.concept_at(node, key, concept);
         if let Some(values) = self.reader.owner_values_of(node) {
-            let derived_from = self.reader.derivation_sources_of(node);
-            scan.facts.owners.push(Owner {
-                concept: placed.clone(),
-                values: owned(&values),
-                derived_from: derived_from
-                    .into_iter()
-                    .map(|key| self.text_of(key))
-                    .collect(),
-            });
-            scan.owners.push(Rc::new(Holder {
+            let sources = self.reader.derivation_sources_of(node);
+            let derived_from = sources.into_iter().map(|key| self.text_of(key)).collect();
+            let holder = Holder {
                 key,
                 concept: placed.clone(),
                 values,
-            }));
+                is_hidden: false,
+                is_widened: self.reader.spelled_values_of(node).is_none(),
+            };
+            scan.add_owner(holder, derived_from);
         }
         scan.facts.concepts.push(placed);
     }
@@ -113,27 +124,17 @@ impl Project<'_> {
         let Some(key) = key_of(node).filter(|_| self.reader.holds_value(node)) else {
             return;
         };
-        let mut placed = self.upstream_concept_at(node, key, concept);
-        let values = node.name().and_then(|name| {
-            let t = self.reader.type_at(name);
-            self.reader.finite_or_object_values_of(t)
-        });
-        placed.is_hidden = values.is_some()
-            && node
-                .name()
-                .and_then(|name| self.reader.symbol_at(name))
-                .is_some_and(|symbol| !self.is_readable(symbol));
-        if let Some(values) = values {
-            scan.facts.owners.push(Owner {
-                concept: placed.clone(),
-                values: owned(&values),
-                derived_from: Vec::new(),
-            });
-            scan.owners.push(Rc::new(Holder {
+        let placed = self.upstream_concept_at(node, key, concept);
+        if let Some(values) = self.reader.spelled_values_of(node) {
+            let symbol = node.name().and_then(|name| self.reader.symbol_at(name));
+            let holder = Holder {
                 key,
                 concept: placed.clone(),
                 values,
-            }));
+                is_hidden: symbol.is_some_and(|symbol| !self.is_readable(symbol)),
+                is_widened: false,
+            };
+            scan.add_owner(holder, Vec::new());
         }
         scan.facts.concepts.push(placed);
     }

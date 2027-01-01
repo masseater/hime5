@@ -197,6 +197,11 @@ const UNREAD_CASES: readonly UnreadCase[] = [
     files: { ...FILES, "scripts/build.ts": "export const BUILD = 6;\n" },
     given: [],
   },
+  {
+    name: "one file does not parse",
+    files: { ...FILES, "src/broken.ts": "export const BROKEN = [;\n" },
+    given: [],
+  },
 ];
 
 const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never, FixtureServices> =>
@@ -209,9 +214,7 @@ const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never,
       Effect.flip,
       Effect.orDie,
     );
-    assert.isTrue(
-      Str.includes("対象の TypeScript ファイル 1 個を読む tsconfig.json が無い")(failure.message),
-    );
+    assert.isTrue(Str.includes("対象の TypeScript ファイル 1 個を読めない")(failure.message));
   });
 
 layer(fixtureLayer)("hime5", (it) => {

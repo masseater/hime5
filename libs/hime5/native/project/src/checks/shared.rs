@@ -4,16 +4,32 @@ use tsrs_core::P;
 
 use crate::concepts::{Project, ProjectFile};
 use crate::reader::names_text;
-use crate::syntax::is_module_specifier;
+use crate::syntax::{enclosing_constant_of, is_module_specifier, unwrapped};
 
 fn is_expression(node: P<Node>) -> bool {
     !is_module_specifier(node)
-        && node.parent().is_some_and(|parent| {
-            parent.name() != Some(node) && parent.kind() != Kind::ExpressionStatement
+        && node.parent().is_some_and(|parent| match parent.kind() {
+            Kind::ExpressionStatement | Kind::TaggedTemplateExpression | Kind::ImportAttribute => {
+                false
+            }
+            Kind::BindingElement | Kind::ImportSpecifier | Kind::ExportSpecifier => {
+                parent.property_name_or_name() != Some(node)
+            }
+            _ => parent.name() != Some(node),
         })
 }
 
+fn is_own_text(project: &mut Project<'_>, node: P<Node>) -> bool {
+    enclosing_constant_of(node).is_some_and(|constant| {
+        constant.initializer().map(unwrapped) == Some(node)
+            && project.reader.constant_text_of(constant).is_some()
+    })
+}
+
 fn is_checked_by_type(project: &mut Project<'_>, node: P<Node>) -> bool {
+    if is_own_text(project, node) {
+        return false;
+    }
     project
         .reader
         .expected_type_of(node)

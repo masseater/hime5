@@ -4,7 +4,7 @@ use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
 use super::{Reader, Values, literal_union_of, set_of};
-use crate::syntax::{self, collected_list, source_file_of, spelled_values_in, unwrapped};
+use crate::syntax::{self, collected, source_file_of, spelled_values_in, unwrapped};
 
 fn can_hold_value_set(declarations: &[P<Node>]) -> bool {
     !declarations.iter().any(|&declaration| {
@@ -24,8 +24,8 @@ impl Reader<'_> {
         found: &mut Vec<Value<'static>>,
     ) -> Option<()> {
         if element.kind() == Kind::SpreadElement {
-            let t = self.type_at(element.expression()?);
-            found.extend(self.finite_values_of(t)?.iter().copied());
+            let values = self.named_values_of(element.expression()?)?;
+            found.extend(values.iter().copied());
         } else {
             found.push(self.literal_at(element)?);
         }
@@ -64,6 +64,15 @@ impl Reader<'_> {
             .or_else(|| self.object_values_of(t))
     }
 
+    fn named_values_of(&mut self, expression: P<Node>) -> Option<Values> {
+        let t = self.type_at(expression);
+        if let Some(values) = self.container_values_of(t) {
+            return Some(values);
+        }
+        let symbol = self.symbol_at(expression)?;
+        self.source_values_of(symbol)
+    }
+
     fn object_values_and_keys_of(&mut self, t: P<Type>) -> Option<Values> {
         let values = self.object_values_of(t)?;
         let names = self.properties_of(t).iter().map(|&property| {
@@ -91,12 +100,19 @@ impl Reader<'_> {
         self.finite_values_of(t)
             .or_else(|| self.set_element_values_of(t))
             .or_else(|| self.object_values_and_keys_of(t))
+            .or_else(|| {
+                let declaration = symbol.value_declaration()?;
+                (declaration.kind() == Kind::VariableDeclaration)
+                    .then(|| self.declared_const_values_of(declaration))
+                    .flatten()
+            })
     }
 
     pub fn source_values_of(&mut self, symbol: P<Symbol>) -> Option<Values> {
         if let Some(found) = self.sources.get(&symbol) {
             return found.clone();
         }
+        self.sources.insert(symbol, None);
         let found = self.computed_source_values_of(symbol);
         self.sources.insert(symbol, found.clone());
         found
@@ -115,15 +131,33 @@ impl Reader<'_> {
                 .any(|&symbol| self.has_source_values(symbol))
     }
 
-    pub fn declared_const_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
+    pub fn spelled_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
         let t = self.type_at(declaration.name()?);
+        self.finite_or_object_values_of(t)
+    }
+
+    fn collected_values_of(&mut self, collected: P<Node>) -> Option<Values> {
+        match collected.kind() {
+            Kind::ArrayLiteralExpression => self.list_values_of(collected),
+            Kind::ObjectLiteralExpression => {
+                let t = self.type_at(collected);
+                self.object_values_of(t)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn declared_const_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
         if source_file_of(declaration).is_declaration_file() {
-            return self.finite_or_object_values_of(t);
+            return self.spelled_values_of(declaration);
         }
         let initializer = unwrapped(declaration.initializer()?);
+        let t = self.type_at(declaration.name()?);
         match initializer.kind() {
             Kind::ObjectLiteralExpression => self.object_values_of(t),
-            _ if let Some(list) = collected_list(initializer) => self.list_values_of(list),
+            _ if let Some(values) = self.collected_values_of(collected(initializer)) => {
+                Some(values)
+            }
             Kind::CallExpression => self
                 .schema_type_of(t)
                 .and_then(literal_union_of)
@@ -224,7 +258,12 @@ impl Reader<'_> {
             return false;
         };
         let t = self.type_at(name);
-        self.container_values_of(t).is_some_and(|values| {
+        let values = self.container_values_of(t).or_else(|| {
+            let collected = collected(initializer);
+            self.collected_values_of(collected)
+                .or_else(|| self.named_values_of(collected))
+        });
+        values.is_some_and(|values| {
             self.derives_initializer_values(declaration, initializer, &values)
         })
     }

@@ -14,7 +14,7 @@ use tsrs_core::P;
 
 pub use self::flows::{Flow, flows_in};
 pub use self::lookup::{Holders, Lookup, owner_spans_in, tagged_type_holders_of};
-pub use self::owners::{Scan, scan_owners};
+pub use self::owners::{Holder, Scan, scan_owners};
 pub use self::sites::{Site, sites_in};
 use crate::reader::Reader;
 use crate::syntax::{self, Key, Nodes, source_file_of};
@@ -129,7 +129,6 @@ impl<'checker> Project<'checker> {
             place: self.place_of(node),
             package: self.scope_of(key.file).name.as_deref().map(Into::into),
             upstream: false,
-            is_hidden: false,
         }
     }
 }

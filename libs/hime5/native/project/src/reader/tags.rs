@@ -14,6 +14,7 @@ use crate::syntax::{
 pub enum Blocker {
     SharedStatement,
     SplitBlocks,
+    OpenText,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -60,6 +61,9 @@ impl TagFault {
                     }
                     Some(Blocker::SplitBlocks) => {
                         "Its JSDoc is split across multiple blocks. Put everything in a single JSDoc block, with @hime5 <concept-id> on a line of its own."
+                    }
+                    Some(Blocker::OpenText) => {
+                        "Its JSDoc leaves a code fence or an inline tag open, so a tag below it is read as text. Close it, and write @hime5 <concept-id> on a line of its own in the same block."
                     }
                 };
                 format!("{name} {missing} {advice}")

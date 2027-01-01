@@ -29,7 +29,6 @@ pub struct Concept {
     pub place: Place,
     pub package: Option<Text>,
     pub upstream: bool,
-    pub is_hidden: bool,
 }
 
 pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Concept>) -> String {
@@ -49,6 +48,8 @@ pub struct Owner {
     pub concept: Concept,
     pub values: Vec<OwnedValue>,
     pub derived_from: Vec<Text>,
+    pub is_hidden: bool,
+    pub is_widened: bool,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -1,0 +1,274 @@
+import type { JudgementCase } from "./judgement.test.fixture.ts";
+
+/** @hime5 hime5.test.givers.sorter-package */
+const SORTER_PACKAGE = '{"name":"sorter","version":"1.0.0","types":"index.d.ts"}';
+
+/** @hime5 hime5.test.givers.given-cases */
+export const GIVEN_CASES: readonly JudgementCase[] = [
+  {
+    name: "no value that the language or the browser gives",
+    files: {
+      "src/owners.ts": `/** @hime5 o.shown */
+export const SHOWN = ["visible", "hidden", "collapsed"] as const;
+/** @hime5 o.widths */
+export const WIDTHS = { l: "long", s: "short", n: "narrow", x: "wide" } as const;
+/** @hime5 o.kinds */
+export const KINDS = { a: "string", b: "number", c: "bigint", d: "boolean", e: "symbol", f: "undefined", g: "object", h: "function", i: "null" } as const;
+/** @hime5 o.redirects */
+export const REDIRECTS = ["follow", "error", "manual"] as const;
+`,
+      "src/use.ts": `export const isHidden = (): boolean => document.visibilityState === "hidden";
+export const isText = (given: unknown): boolean => typeof given === "string";
+export const fetched = (): unknown => fetch("x", { redirect: "manual" });
+export const shown = (): unknown => new Intl.DateTimeFormat("en", { weekday: "long" });
+export const sized = (given: unknown): number => { switch (typeof given) { case "string": return 1; default: return 2; } };
+export const follows = (request: Request): boolean => request.redirect === "manual";
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "no value that a dependency gives, whatever it passes through",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export interface Options { mode: "asc" | "desc"; modes: ("asc" | "desc")[] }
+export declare function sort(options: Options): void;
+export declare function many(modes: ("asc" | "desc")[]): void;
+export declare function rest(...modes: ("asc" | "desc")[]): void;
+export declare function current(): "asc" | "desc";
+export declare function later(): Promise<"asc" | "desc">;
+export declare function each(call: (mode: "asc" | "desc") => void): void;
+export declare function pick<Item>(items: readonly Item[], chosen: Item): Item;
+export declare const held: { mode: "asc" | "desc" };
+`,
+      "src/owners.ts": `/** @hime5 o.directions */
+export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+`,
+      "src/use.ts": `import { current, each, held, later, many, pick, rest, sort } from "sorter";
+import type { Options } from "sorter";
+export const direct = (): void => { sort({ mode: "asc", modes: ["desc"] }); };
+export const chosen = (up: boolean): void => { sort({ mode: up ? "asc" : ("desc"), modes: [] }); };
+export const listed = (): void => { many(["asc"]); };
+export const spread = (): void => { rest("asc", "desc"); };
+export const called = (): boolean => current() === "asc";
+export const kept = (): boolean => { const now = current(); return now === "asc"; };
+export const awaited = async (): Promise<boolean> => (await later()) === "asc";
+export const given = (): void => { each((mode) => { if (mode === "asc") { held.mode = "desc"; } }); };
+export const split = ({ mode }: Options): boolean => mode === "asc";
+export const indexed = ({ modes }: Options): boolean => modes[0] === "asc";
+export const looped = ({ modes }: Options): void => { for (const mode of modes) { if (mode === "asc") { sort({ mode, modes }); } } };
+export const mapped = ({ modes }: Options): readonly boolean[] => modes.map((mode) => mode === "asc");
+export const typed = (mode: Options["mode"]): boolean => mode === "asc";
+export const generic = ({ modes }: Options): unknown => pick(modes, "asc");
+export const falls = (mode: Options["mode"] | undefined): Options["mode"] => mode ?? "asc";
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "the values that only pass through the language",
+    files: {
+      "src/owners.ts": `/** @hime5 o.directions */
+export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+`,
+      "src/use.ts": `/** @hime5 u.options */
+export interface Options { readonly mode: "asc" | "desc"; readonly modes: readonly ("asc" | "desc")[] }
+export const mapped = ({ modes }: Options): readonly boolean[] => modes.map((mode) => mode === "asc");
+export const included = ({ modes }: Options): boolean => modes.includes("asc");
+export const asserted = ({ mode }: Options): boolean => mode === ("asc" as const);
+export const cast = (): Options["mode"] => "asc" as Options["mode"];
+`,
+    },
+    expected: [
+      "src/use.ts:2 owner-value-set",
+      "src/use.ts:2 owner-value-set",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+    ],
+  },
+  {
+    name: "no keys, no numbers, no tagged type and no package that the file cannot import",
+    files: {
+      "node_modules/drag/package.json": '{"name":"drag","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/drag/index.d.ts": `/** @hime5 drag.phases */
+export declare const PHASES: readonly ["press", "release", "cancel"];
+`,
+      "node_modules/sorter/package.json":
+        '{"name":"sorter","version":"1.0.0","types":"index.d.ts","dependencies":{"drag":"1.0.0"}}',
+      "node_modules/sorter/index.d.ts": `export { PHASES } from "drag";
+/** @hime5 sorter.name */
+export declare const NAME: "sorter";
+`,
+      "src/owners.ts": `/** @hime5 o.edges */
+export const EDGES = ["start", "move", "end"] as const;
+/** @hime5 o.levels */
+export const LEVELS = [0, 1, 2] as const;
+/** @hime5 o.themes */
+export const THEMES = { light: "light", dark: "dark", auto: "auto" } as const;
+`,
+      "src/use.ts": `import { NAME } from "sorter";
+export const named = (given: string): boolean => given === NAME;
+/** @hime5 u.range */
+export interface Range { readonly start: number; readonly end: number }
+export const edge = (at: keyof Range): boolean => at === "start";
+/** @hime5 u.bit */
+export type Bit = 0 | 1;
+export const isSet = (bit: Bit): boolean => bit === 1;
+/** @hime5 u.scheme */
+export type Scheme = "light" | "dark";
+export const isLight = (scheme: Scheme): boolean => scheme === "light";
+/** @hime5 u.hand */
+export interface Hand { readonly phase: "press" | "release" }
+export const isPressed = ({ phase }: Hand): boolean => phase === "press";
+`,
+    },
+    expected: ["src/use.ts:13 owner-value-set"],
+  },
+  {
+    name: "an owner that writes its own union or is frozen",
+    files: {
+      "src/owners.ts": `/** @hime5 o.sides */
+export const SIDES = new Set(["left", "right"] as const);
+/** @hime5 o.ways */
+export const WAYS = new Set<"up" | "down">(["up", "down"]);
+/** @hime5 o.marks */
+export const MARKS: ReadonlyArray<"one" | "two"> = ["one", "two"];
+/** @hime5 o.signs */
+export const SIGNS: ReadonlySet<"plus" | "minus"> = new Set(["plus", "minus"]);
+/** @hime5 o.states */
+export const STATES = Object.freeze({ draft: "draft", paid: "paid" } as const);
+`,
+      "src/use.ts": `import type { STATES } from "./owners.ts";
+export const COPY = Object.freeze({ draft: "draft", paid: "paid" });
+export const isDraft = (state: (typeof STATES)[keyof typeof STATES]): boolean => state === "draft";
+`,
+    },
+    expected: ["src/use.ts:2 owner-value-set", "src/use.ts:3 owned-literal"],
+  },
+  {
+    name: "a list that is built from an owner and typed more widely",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "gone"] as const;
+/** @hime5 o.tools */
+export const TOOLS: ReadonlySet<string> = new Set(["write", "edit"]);
+`,
+      "src/use.ts": `import { STATUSES, TOOLS } from "./owners.ts";
+export const A: ReadonlySet<string> = new Set(STATUSES);
+export const B = new Set<string>(STATUSES);
+export const C: readonly string[] = STATUSES;
+export const D: readonly string[] = [...STATUSES];
+export const E: ReadonlySet<string> = new Set([STATUSES[0], STATUSES[1]]);
+export const F: readonly string[] = [...TOOLS];
+/** @hime5 u.g */
+export const G: readonly string[] = [...STATUSES];
+/** @hime5 u.open */
+export const OPEN = [STATUSES[0], "paid"] as const;
+/** @hime5 u.more */
+export const MORE: readonly string[] = [...STATUSES, "lost"];
+`,
+    },
+    expected: ["src/use.ts:9 concept-tag", "src/use.ts:11 owner-value-set"],
+  },
+  {
+    name: "a list in a set that the type of a library names",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export type Order = "asc" | "desc" | "none";
+`,
+      "src/use.ts": `import type { Order } from "sorter";
+export const A = new Set<Order>(["asc", "desc"]);
+export const B: ReadonlySet<Order> = new Set(["asc", "desc"]);
+export const C: ReadonlySet<string> = new Set(["asc", "desc"] satisfies readonly Order[]);
+export const D = Object.freeze(["asc", "desc"] satisfies readonly Order[]);
+export const E = new Set(["asc", "desc"]);
+`,
+    },
+    expected: ["src/use.ts:6 library-value-set"],
+  },
+  {
+    name: "an owner behind a long chain of derived constants",
+    files: {
+      "src/chain.ts": `/** @hime5 c.root */
+export const ROOT = ["x1", "x2"] as const;
+/** @hime5 c.with-front */
+export const WITH_FRONT = [...ROOT, "y0"] as const;
+/** @hime5 c.with-back */
+export const WITH_BACK = [...WITH_FRONT, "y1"] as const;
+/** @hime5 c.with-left */
+export const WITH_LEFT = [...WITH_BACK, "y2"] as const;
+/** @hime5 c.with-right */
+export const WITH_RIGHT = [...WITH_LEFT, "y3"] as const;
+/** @hime5 c.with-top */
+export const WITH_TOP = [...WITH_RIGHT, "y4"] as const;
+/** @hime5 c.with-bottom */
+export const WITH_BOTTOM = [...WITH_TOP, "y5"] as const;
+`,
+    },
+    expected: [],
+  },
+];
+
+/** @hime5 hime5.test.givers.advice-cases */
+export const ADVICE_CASES: readonly JudgementCase[] = [
+  {
+    name: "an owner that its package does not export",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `/** @hime5 dep.markers */
+declare const MARKERS: readonly ["Cargo.toml", "pom.xml"];
+/** @hime5 dep.inner */
+declare const INNER: readonly ["in-a", "in-b"];
+/** @hime5 dep.mode */
+declare const MODE: readonly ["mode-a", "mode-b"];
+/** @hime5 dep.box */
+declare const BOX: readonly ["box-a", "box-b"];
+/** @hime5 dep.space */
+declare const SPACE: readonly ["space-a", "space-b"];
+type Inner = (typeof INNER)[number];
+export type Outer = Inner;
+export interface Opts { readonly mode: (typeof MODE)[number] }
+export declare class Box { static readonly modes: typeof BOX }
+export declare namespace Space { const modes: typeof SPACE; }
+export * as ns from "./ns.js";
+export declare const inline: (marker: (typeof MARKERS)[number]) => void;
+`,
+      "node_modules/sorter/ns.d.ts": `/** @hime5 dep.names */
+export declare const NAMES: readonly ["ns-a", "ns-b"];
+`,
+      "src/use.ts": `import { inline } from "sorter";
+export const call = (): void => { inline("Cargo.toml"); };
+export const MORE = ["Cargo.toml", "pom.xml", "go.mod"] as const;
+export const A = ["in-a", "in-b"] as const;
+export const B = ["mode-a", "mode-b"] as const;
+export const C = ["box-a", "box-b"] as const;
+export const D = ["space-a", "space-b"] as const;
+export const E = ["ns-a", "ns-b"] as const;
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "Cargo.toml" is a value of dep.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export it. Let the package export the owner, and write the value through it.',
+      'src/use.ts:3 owner-extension This set adds "go.mod" to dep.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and build this set from it. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:4 owner-value-set The values "in-a" | "in-b" are owned by dep.inner (INNER) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:5 owner-value-set The values "mode-a" | "mode-b" are owned by dep.mode (MODE) at node_modules/sorter/index.d.ts:6. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:6 owner-value-set The values "box-a" | "box-b" are owned by dep.box (BOX) at node_modules/sorter/index.d.ts:8. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:7 owner-value-set The values "space-a" | "space-b" are owned by dep.space (SPACE) at node_modules/sorter/index.d.ts:10. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:8 owner-value-set The values "ns-a" | "ns-b" are owned by dep.names (NAMES) at node_modules/sorter/ns.d.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "an owner whose type does not hold its values",
+    files: {
+      "src/owners.ts": `/** @hime5 o.tools */
+export const TOOLS: ReadonlySet<string> = new Set(["write", "edit"]);
+`,
+      "src/use.ts": `export const writes = (tool: "write" | "edit"): boolean => tool === "write";
+`,
+    },
+    expected: [
+      'src/use.ts:1 owner-value-set The values "edit" | "write" are owned by o.tools (TOOLS) at src/owners.ts:2. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+    ],
+  },
+];

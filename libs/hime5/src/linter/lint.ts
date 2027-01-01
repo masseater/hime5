@@ -49,7 +49,7 @@ export const lint = ({ root, groups, asked, settings }: LintCall): ReturnType<Li
   Effect.gen(function* lintConcepts() {
     const rules = pipe(groups, Arr.flatMap(Struct.get("rules")));
     const concepts = yield* readRepository(root, settings.sharedConstants);
-    yield* refuseUnread(concepts.unread, asked);
+    yield* refuseUnread(concepts, asked);
     const scripts = pipe(rules, Arr.filter(isScript), Arr.flatMap(scriptFindings(concepts)));
     const read = Struct.pick(concepts, ["concepts", "owners"]);
     const checkRules = checkNative({ root, files: [], read });

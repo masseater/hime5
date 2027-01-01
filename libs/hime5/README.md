@@ -48,7 +48,7 @@ vp run hime5 --fix
 
 `--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with an id generated from the package, the module and the name, and removes the tag of a declaration that is derived from an owner. It tags no copy of another declaration, no declaration whose generated id is already defined, and none that shares its statement or splits its JSDoc into several blocks: those need a decision, and the finding says which.
 
-The run fails without a rule turned on, and when no `tsconfig.json` reads one of the `.ts`, `.tsx`, `.mts` and `.cts` files to check, which the message names. Add such a file to an `include` or leave it out with `ignores`. A `tsconfig.json` that only has `references` reads none. Declaration files and files that Git marks `linguist-generated` may stay unread. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
+The run fails without a rule turned on, and when one of the `.ts`, `.tsx`, `.mts` and `.cts` files to check is not read, because no `tsconfig.json` includes it, its `tsconfig.json` cannot be read or the file does not parse. The message names the file and the fault. Add such a file to an `include` or leave it out with `ignores`. A `tsconfig.json` that only has `references` reads none. Declaration files and files that Git marks `linguist-generated` may stay unread. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
 
 ## Shared constants
 
