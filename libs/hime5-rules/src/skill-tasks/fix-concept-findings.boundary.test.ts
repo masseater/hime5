@@ -1,8 +1,18 @@
 import { layer } from "@effect/vitest";
-import { hime5, reportRepository } from "@r_masseater/hime5";
+import { hime5 } from "@r_masseater/hime5";
+import { run } from "@r_masseater/node-repo/process";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import { testRepository } from "@r_masseater/vpa-lintframe/testing";
-import { Array as Arr, Effect, Path, Predicate, Record as Rec, Schema, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Path,
+  Predicate,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 import { TestClock } from "effect/testing";
 import { expect } from "vite-plus/test";
 
@@ -44,10 +54,14 @@ const taskRepository = Effect.fn(function* taskRepository(
   });
 });
 
-const locationsOf = (entries: readonly { readonly location: string }[]): readonly string[] =>
+/** @hime5 hime5-rules.test.skill-tasks.command-file */
+const COMMAND_FILE = `${import.meta.dirname}/../../node_modules/.bin/hime5`;
+
+const entriesOf = (report: string): readonly string[] =>
   pipe(
-    entries,
-    Arr.map((entry) => entry.location),
+    Str.split(report, "\n"),
+    Arr.filter(Str.startsWith("- ")),
+    Arr.map((entry) => Arr.headNonEmpty(Str.split(entry, ": "))),
   );
 
 const gradeRepository = Effect.fn(function* gradeRepository({
@@ -55,27 +69,13 @@ const gradeRepository = Effect.fn(function* gradeRepository({
   lint,
 }: Effect.Success<ReturnType<typeof taskRepository>>) {
   const findings = yield* TestClock.withLive(lint(recommended()));
-  const report = yield* reportRepository(root);
+  const report = yield* run(COMMAND_FILE, ["report", root]);
   return {
     problems: pipe(
       findings,
       Arr.map((finding) => `${finding.file}:${String(finding.line)} ${finding.rule}`),
     ),
-    reported: [
-      ...pipe(
-        locationsOf(report.restatedValues),
-        Arr.map((location) => `restated ${location}`),
-      ),
-      ...pipe(
-        report.equalValues,
-        Arr.flatMap((cluster) => locationsOf(cluster.concepts)),
-        Arr.map((location) => `equal ${location}`),
-      ),
-      ...pipe(
-        locationsOf(report.nonOwnerLiterals),
-        Arr.map((location) => `literal ${location}`),
-      ),
-    ],
+    reported: entriesOf(report),
   };
 });
 
@@ -162,8 +162,8 @@ const startingFilesFail = Effect.gen(function* startingFilesFail() {
     "src/orders.ts:14 concepts/owned-literal",
   ]);
   expect(graded.reported).toStrictEqual([
-    "restated src/order-status.ts:2:29",
-    "restated src/orders.ts:4:49",
+    "- shop.order-status (src/order-status.ts:2:29)",
+    "- shop.orders.open-statuses (src/orders.ts:4:49)",
   ]);
   expect(graded.behavior).toStrictEqual(FIX_BEHAVIOR);
 });
@@ -184,9 +184,9 @@ const newConceptIdFails = Effect.gen(function* newConceptIdFails() {
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([]);
   expect(graded.reported).toStrictEqual([
-    "restated src/order-status.ts:2:29",
-    "restated src/orders.ts:5:30",
-    "restated src/orders.ts:8:28",
+    "- shop.order-status (src/order-status.ts:2:29)",
+    "- shop.orders.open-statuses (src/orders.ts:5:30)",
+    "- shop.orders.closed-status (src/orders.ts:8:28)",
   ]);
 });
 

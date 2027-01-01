@@ -19,7 +19,7 @@ vp run hime5
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so a clean result proves nothing about it. A TypeScript file that no `tsconfig.json` reads fails the run, which names it: add it to an `include`, or to `ignores` when it is no code of the repository.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `vp run hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, the values that a declaration with an id of its own shares with another declaration, and the constants used in more than one role.
+After the check passes, run `vp run hime5 report`. It exits 0 whatever it lists, and it lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, the values that a declaration with an id of its own shares with another declaration, and the constants used in more than one role.
 
 ## Core Patterns
 
@@ -46,10 +46,10 @@ export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 export const PAGE_SIZE = 25;
 ```
 
-- Put every tag of the declaration in one JSDoc block, one tag per line. Nothing may follow the id on the `@hime5` line, so the id itself must name what the value means. Prose goes on lines of its own in the same block.
+- Put every tag of the declaration in one JSDoc block, one tag per line, with a single `@hime5` line, because a declaration means one thing. `--fix` leaves a declaration whose tags are split across blocks. Nothing may follow the id, neither on the `@hime5` line nor on the line under it, so the id itself must name what the value means. Prose goes above the tag in the same block.
 - An id is defined once in the repository and in the `.d.ts` files of its dependencies. Use dotted kebab-case, such as `shop.orders.page-size`.
 - Effect values that only look constructible need a tag too: `Schema.Literals`, `Schema.Struct`, `Schema.Enum`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit` and `Workflow` constants.
-- No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedErrorClass`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
+- No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedError`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
 - A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY: readonly CartLine[] = []`, needs no tag but may carry one.
 - An `enum` is never an owner and takes no tag, but one whose values are texts is compared with the owners like any other set.
 - Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept, and its value written elsewhere is not reported.
@@ -173,26 +173,10 @@ export const OPEN_STATUSES = ["draft", "paid"] as const;
 
 `vp run hime5` passes, but open statuses are statuses of an order: the set is still a copy that will drift from the owner, and `vp run hime5 report` lists it under `Values that another declaration holds`. Derive the set from the owner instead, and keep an id of its own for a set whose meaning is independent of the owner.
 
-### MEDIUM: Writing a description after the id
-
-`/** @hime5 shop.orders.page-size Rows per page. */` and a description line directly under the `@hime5` line are `concept-tag` findings. Move the prose above the tag in the same block.
-
-### MEDIUM: Naming two concepts in one block
-
-Two `@hime5` lines in one block are a `concept-tag` finding, because a declaration means one thing. Keep the id that names it.
-
-### MEDIUM: Splitting tags across blocks
-
-`/** @internal */` followed by `/** @hime5 page.limit */` is a `concept-tag` finding, and `--fix` leaves such a declaration. Merge them into one block.
-
-### MEDIUM: Tagging a derived type or constant
-
-`/** @hime5 order.pick */ export type Summary = Pick<Order, "id">` is reported with `Remove the @hime5 tag`. A derived declaration restates its source, so it takes no tag.
-
 ## Completion
 
 1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `vp run hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Values that another declaration holds` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
+2. `vp run hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or belongs to concepts that do not change together, and every entry left under `Values that another declaration holds` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.

@@ -21,7 +21,7 @@ A concept linter for TypeScript repositories, configured in the `hime5` key of t
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later. The analysis is a native addon for `darwin-arm64`, `linux-x64-gnu` and `win32-x64-msvc`, and the package holds all three.
 
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules
 ```
 
 In `vite.config.ts`:
@@ -68,7 +68,7 @@ vp run hime5 report
 vp run hime5 report --json
 ```
 
-`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
+`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only outside a Git repository and where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
 
 ## Write a rule
 
@@ -93,7 +93,7 @@ const smallOwner = defineRule({
 export const local = definePlugin({ rules: { "small-owner": smallOwner } });
 ```
 
-A reported problem may carry `fix: { start, end, text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same list. Depend on the `hime5-core` crate at the git tag of the installed version, because the npm package does not hold the crate.
+A reported problem may carry `fix: { start, end, text }`, in offsets of the file without its byte order mark, and `--fix` writes it. Register it under `plugins: { local }` and turn it on with `rules: { "local/small-owner": "error" }`. A rule in Rust reads the same concepts and owners, without the problems. Depend on the `hime5-core` crate at the git tag of the installed version, because the npm package does not hold the crate.
 
 ```toml
 [lib]

@@ -1,5 +1,5 @@
-import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { assert, layer } from "@effect/vitest";
+import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
 import type { defineTool } from "@r_masseater/vpa";
 import { lintFiles, testRepository } from "@r_masseater/vpa-lintframe/testing";
 import { checkTool } from "@r_masseater/vpa/run";
@@ -35,9 +35,6 @@ export const UNTAGGED = 1;
 
 /** @hime5 hime5.test.boundary.native-plugin */
 const NATIVE = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
-
-/** @hime5 hime5.test.boundary.native-timeout */
-const NATIVE_TIMEOUT = 600_000;
 
 /** @hime5 hime5.test.boundary.plugin */
 const local = definePlugin({
@@ -217,7 +214,7 @@ const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never,
     assert.isTrue(Str.includes("対象の TypeScript ファイル 1 個を読めない")(failure.message));
   });
 
-layer(fixtureLayer)("hime5", (it) => {
+layer(nodeServicesLayer)("hime5", (it) => {
   it.effect("refuses to run without a rule", () => refusesNoRules);
 
   it.effect("reports the findings of .ts, .tsx, .mts and .cts files", () => readsEveryExtension);
@@ -227,15 +224,11 @@ layer(fixtureLayer)("hime5", (it) => {
   it.effect(
     "runs a rule written in Rust next to one written in TypeScript",
     () => runsTypeScriptAndRust,
-    { timeout: NATIVE_TIMEOUT },
   );
 
   it.effect(
     "runs a rule written in Rust with options and leaves a rule turned off",
     () => turnsOneRuleOff,
-    {
-      timeout: NATIVE_TIMEOUT,
-    },
   );
 
   it.effect(
@@ -277,6 +270,6 @@ const fixesTags = Effect.gen(function* fixesTags() {
   ]);
 });
 
-layer(fixtureLayer)("hime5 fixes", (it) => {
+layer(nodeServicesLayer)("hime5 fixes", (it) => {
   it.effect("adds a missing tag and removes the tag of a derived declaration", () => fixesTags);
 });

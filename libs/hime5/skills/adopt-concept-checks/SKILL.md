@@ -9,7 +9,7 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `vp ru
 
 ## 前提
 
-- <skill:@r_masseater/hime5-rules#fix-concept-findings> explains how to fix each finding that step 3 reports.
+- <skill:@r_masseater/hime5-rules#fix-concept-findings> explains how to fix each finding that `vp run hime5` reports.
 - Sources: [README](github:masseater/hime5/libs/hime5/README.md), [the tags that `--fix` writes and the findings it leaves](github:masseater/hime5/libs/hime5/src/analysis/judgement.test.fixture.ts), [the package manifest](../../package.json).
 
 ## Setup
@@ -17,7 +17,7 @@ Bringing an untagged codebase under hime5 is three runs in a fixed order: `vp ru
 Install the linter, its rules and what they run on:
 
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules string-width
+vp add -D @r_masseater/vpa @r_masseater/vpa-lintframe @r_masseater/hime5 @r_masseater/hime5-rules
 ```
 
 Turn the rules on in `vite.config.ts` and give the repository a task for the check. Without a rule the run fails.
@@ -35,7 +35,7 @@ export default defineConfig({
 
 It runs on Node.js 26.13.1 or later.
 
-Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored). Outside a Git repository it fails with the error of `git ls-files`. It also fails on each TypeScript file that no `tsconfig.json` reads, and names it: add it to an `include`, or to `ignores` when it is no code of the repository. A `tsconfig.json` that only has `references` reads nothing, so give each project a `tsconfig.json` with an `include` of its own.
+Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored). Outside a Git repository, such as in a copy without `.git`, it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so check that `git ls-files --cached --others --exclude-standard` lists the files you expect. It also fails on each TypeScript file that no `tsconfig.json` reads, and names it: add it to an `include`, or to `ignores` when it is no code of the repository. A `tsconfig.json` that only has `references` reads nothing, so give each project a `tsconfig.json` with an `include` of its own.
 
 ## Core Patterns
 
@@ -83,7 +83,7 @@ Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> descr
 vp run hime5 report
 ```
 
-It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, derive every entry under `Values that another declaration holds` from that declaration unless a change to one must not change the other, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
+It exits 0 whatever it lists. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, derive every entry under `Values that another declaration holds` from that declaration unless a change to one must not change the other, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
 
 ### Gate CI on the check only
 
@@ -98,10 +98,6 @@ It leaves the declarations above untagged, and the owners it creates turn restat
 ### HIGH: Tagging a copy by hand to silence it
 
 An id of its own says that the declaration is another concept, so the check lets it pass and `hime5 report` lists it under `Values that another declaration holds`. A copy of the same concept stays a copy that will drift. Derive it from the owner and give it no tag.
-
-### MEDIUM: Checking a directory that Git does not list
-
-A copy without `.git` fails with the error of `git ls-files`, and a file that `.gitignore` excludes is not checked; when every file is excluded, the run fails because no file is left to check. Check that `git ls-files --cached --others --exclude-standard` lists the files you expect.
 
 ## Completion
 

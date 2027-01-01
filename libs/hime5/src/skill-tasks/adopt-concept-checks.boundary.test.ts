@@ -6,10 +6,10 @@ import {
   directoryWith,
   fixtureLayer,
 } from "@r_masseater/repo-kit/repository-fixtures";
-import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Layer, Predicate, Schema, String as Str, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { readRepository, reportRepository } from "#/analysis/index.ts";
+import { answerOf, readRepository } from "#/analysis/index.ts";
 
 import {
   ADOPT_CORRECT,
@@ -50,35 +50,22 @@ const taskRepository = Effect.fn(function* taskRepository(
   return root;
 });
 
-const locationsOf = (entries: readonly { readonly location: string }[]): readonly string[] =>
+const entriesOf = (report: string): readonly string[] =>
   pipe(
-    entries,
-    Arr.map((entry) => entry.location),
+    Str.split(report, "\n"),
+    Arr.filter(Str.startsWith("- ")),
+    Arr.map((entry) => Arr.headNonEmpty(Str.split(entry, ": "))),
   );
 
 const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
   const { problems } = yield* readRepository(root);
-  const report = yield* reportRepository(root);
+  const report = yield* answerOf((native) => native.report(root, false));
   return {
     problems: pipe(
       problems,
       Arr.map((problem) => `${problem.file}:${String(problem.line)} ${problem.rule}`),
     ),
-    reported: [
-      ...pipe(
-        locationsOf(report.restatedValues),
-        Arr.map((location) => `restated ${location}`),
-      ),
-      ...pipe(
-        report.equalValues,
-        Arr.flatMap((cluster) => locationsOf(cluster.concepts)),
-        Arr.map((location) => `equal ${location}`),
-      ),
-      ...pipe(
-        locationsOf(report.nonOwnerLiterals),
-        Arr.map((location) => `literal ${location}`),
-      ),
-    ],
+    reported: entriesOf(report),
   };
 });
 
