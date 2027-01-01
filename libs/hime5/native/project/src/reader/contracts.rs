@@ -60,12 +60,11 @@ impl Reader<'_> {
         {
             return true;
         }
-        declaration
-            .initializer()
-            .filter(|initializer| initializer.kind() == Kind::SatisfiesExpression)
-            .is_some_and(|initializer| {
-                self.references_a_contract(initializer.as_satisfies_expression().type_)
-            })
+        declaration.initializer().is_some_and(|initializer| {
+            syntax::collection_types_of(initializer)
+                .into_iter()
+                .any(|node| self.references_a_contract(node))
+        })
     }
 
     pub fn is_contracted(&mut self, declaration: P<Node>) -> bool {

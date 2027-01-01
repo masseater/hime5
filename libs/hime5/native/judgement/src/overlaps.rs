@@ -1,6 +1,6 @@
 use hime5_facts::{
     ACROSS_PACKAGES, Fallback, OwnedValue, Owner, Place, ProjectFacts, Rule, SiteOutcome, Value,
-    ValueSite, describe_concepts, describe_values, has_text, is_subset, same_values,
+    ValueSite, WIDER_SET, describe_concepts, describe_values, has_text, is_subset, same_values,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -94,19 +94,36 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
             |value: &&OwnedValue| !extended.iter().any(|owner| owner.values.contains(value));
         let added = values.iter().filter(is_added).map(OwnedValue::borrowed);
         let message = format!(
-            "This set adds {} to {}. Derive from the owner or extend the owner instead of restating its values. {ACROSS_PACKAGES}",
+            "This set adds {} to {}. {}",
             describe_values(added),
-            describe_owners(&extended)
+            describe_owners(&extended),
+            extension_advice_on(&extended)
         );
         Some(Finding::new(&site.place, Rule::OwnerExtension, message))
     }
 }
 
+fn are_hidden(owners: &[&Owner]) -> bool {
+    owners.iter().all(|owner| owner.is_hidden)
+}
+
 fn advice_on(owners: &[&Owner]) -> String {
-    if owners.iter().all(|owner| owner.concept.is_hidden) {
+    if are_hidden(owners) {
         return "The package does not export them. Let the package export the owner and derive this set from it.".to_owned();
     }
-    format!("Derive this set from the owner instead of restating it. {ACROSS_PACKAGES}")
+    let widened = if owners.iter().all(|owner| owner.is_widened) {
+        " The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them."
+    } else {
+        ""
+    };
+    format!("Derive this set from the owner instead of restating it.{widened} {ACROSS_PACKAGES}")
+}
+
+fn extension_advice_on(owners: &[&Owner]) -> String {
+    if are_hidden(owners) {
+        return "The package does not export them. Let the package export the owner and build this set from it.".to_owned();
+    }
+    format!("{WIDER_SET} {ACROSS_PACKAGES}")
 }
 
 fn may_own(site: &ValueSite, owner: &Owner) -> bool {

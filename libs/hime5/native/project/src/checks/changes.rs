@@ -5,7 +5,7 @@ use tsrs_core::P;
 use super::edits;
 use super::shared::constants_of;
 use crate::concepts::{Project, ProjectFile};
-use crate::reader::TagFault;
+use crate::reader::{Blocker, TagFault};
 use crate::syntax::module_declarations_in;
 
 fn change_of(
@@ -47,6 +47,12 @@ pub fn tag_problems_in(
         if let Some(fault) = project.reader.tag_fault_of(declaration)
             && let Some(name) = declaration.name()
         {
+            let fault = match fault {
+                TagFault::Missing(None) if edits::reads_a_tag_as_text(declaration, file) => {
+                    TagFault::Missing(Some(Blocker::OpenText))
+                }
+                found => found,
+            };
             let is_missing = matches!(fault, TagFault::Missing(_));
             let text = project.reader.constant_text_of(declaration);
             if is_missing

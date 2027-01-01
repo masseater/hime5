@@ -1,16 +1,14 @@
 use std::rc::Rc;
 
-use hime5_facts::{MINIMUM_SET_SIZE, Value, is_subset};
-use rustc_hash::FxHashMap;
+use hime5_facts::{MINIMUM_SET_SIZE, Value, has_text, is_subset};
+use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::owners::Holder;
 use super::{Project, ProjectFile};
-use crate::syntax::{Key, Spans, key_of, source_file_of};
-
-const SEARCH_DEPTH: usize = 4;
+use crate::syntax::{Key, Spans, enclosing_constant_of, key_of, source_file_of};
 
 pub type Holders = Vec<Rc<Holder>>;
 pub struct Lookup {
@@ -27,7 +25,7 @@ fn by_key(owners: &[Rc<Holder>]) -> FxHashMap<Key, Rc<Holder>> {
 }
 
 fn unique_owners(owners: Holders) -> Holders {
-    let mut seen = rustc_hash::FxHashSet::default();
+    let mut seen = FxHashSet::default();
     owners
         .into_iter()
         .filter(|owner| seen.insert(owner.key))
@@ -69,29 +67,28 @@ impl Lookup {
         &mut self,
         project: &mut Project<'_>,
         symbol: P<Symbol>,
-        ancestors: &mut Vec<P<Symbol>>,
+        seen: &mut FxHashSet<P<Symbol>>,
     ) -> Holders {
+        if !seen.insert(symbol) {
+            return Vec::new();
+        }
         let direct: Vec<_> = symbol
             .declarations()
             .iter()
             .filter_map(|&declaration| self.owner_of(project, declaration))
             .collect();
-        if !direct.is_empty() || ancestors.len() >= SEARCH_DEPTH {
+        if !direct.is_empty() {
             return direct;
         }
         let mut found = Vec::new();
-        ancestors.push(symbol);
         for &declaration in symbol.declarations() {
             if !is_followable(project, declaration) {
                 continue;
             }
             for &referenced in project.reader.referenced_symbols(declaration).iter() {
-                if !ancestors.contains(&referenced) {
-                    found.extend(self.search(project, referenced, ancestors));
-                }
+                found.extend(self.search(project, referenced, seen));
             }
         }
-        ancestors.pop();
         unique_owners(found)
     }
 
@@ -99,7 +96,9 @@ impl Lookup {
         if let Some(found) = self.behind.get(&symbol) {
             return Rc::clone(found);
         }
-        let found: Rc<[_]> = self.search(project, symbol, &mut Vec::new()).into();
+        let found: Rc<[_]> = self
+            .search(project, symbol, &mut FxHashSet::default())
+            .into();
         self.behind.insert(symbol, Rc::clone(&found));
         found
     }
@@ -116,11 +115,22 @@ impl Lookup {
         unique_owners(found)
     }
 
-    fn owners_holding(&self, values: &[Value<'_>]) -> Holders {
+    fn owners_holding(
+        &self,
+        project: &mut Project<'_>,
+        node: P<Node>,
+        values: &[Value<'_>],
+    ) -> Holders {
+        let scope = project.scope_of(source_file_of(node));
         let mut found: Holders = self
             .known
             .values()
-            .filter(|owner| is_subset(values, &owner.values))
+            .filter(|owner| {
+                let concept = &owner.concept;
+                !owner.is_widened
+                    && (!concept.upstream || scope.can_import(concept.package.as_deref()))
+                    && is_subset(values, &owner.values)
+            })
             .map(Rc::clone)
             .collect();
         found.sort_by(|left, right| left.concept.id.cmp(&right.concept.id));
@@ -149,11 +159,20 @@ impl Lookup {
         });
         if owners.is_empty()
             && vocabulary.values.len() >= MINIMUM_SET_SIZE
-            && !project.reader.is_given_outside(node, t)
+            && has_text(vocabulary.values.iter().copied())
+            && !project.reader.is_given_elsewhere(node, t)
         {
-            owners = self.owners_holding(&vocabulary.values);
+            owners = self.owners_holding(project, node, &vocabulary.values);
         }
-        owners
+        let own = enclosing_constant_of(node).and_then(key_of);
+        owners.retain(|owner| Some(owner.key) != own);
+        let (readable, hidden): (Holders, Holders) =
+            owners.into_iter().partition(|owner| !owner.is_hidden);
+        if readable.is_empty() {
+            hidden
+        } else {
+            readable
+        }
     }
 }
 
@@ -200,6 +219,8 @@ pub fn tagged_type_holders_of(project: &mut Project<'_>, sources: &[P<Symbol>]) 
                         key,
                         concept,
                         values,
+                        is_hidden: false,
+                        is_widened: false,
                     }));
                 }
             }

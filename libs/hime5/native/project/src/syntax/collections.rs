@@ -1,7 +1,7 @@
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use super::{unwrapped, wrapping};
+use super::{is_wrapper, unwrapped, wrapping};
 
 const SET: &str = "Set";
 const OBJECT: &str = "Object";
@@ -31,12 +31,9 @@ fn collected_by(call: P<Node>) -> Option<P<Node>> {
     }
 }
 
-pub fn collected_list(expression: P<Node>) -> Option<P<Node>> {
+pub fn collected(expression: P<Node>) -> P<Node> {
     let expression = unwrapped(expression);
-    if expression.kind() == Kind::ArrayLiteralExpression {
-        return Some(expression);
-    }
-    collected_by(expression).and_then(collected_list)
+    collected_by(expression).map_or(expression, collected)
 }
 
 pub fn collecting(expression: P<Node>) -> P<Node> {
@@ -45,4 +42,22 @@ pub fn collecting(expression: P<Node>) -> P<Node> {
         .parent()
         .filter(|&call| collected_by(call) == Some(outer))
         .map_or(outer, collecting)
+}
+
+pub fn collection_types_of(expression: P<Node>) -> Vec<P<Node>> {
+    let mut found = Vec::new();
+    let mut inner = Some(expression);
+    while let Some(node) = inner {
+        if node.kind() == Kind::SatisfiesExpression {
+            found.push(node.as_satisfies_expression().type_);
+        }
+        inner = if is_wrapper(node) {
+            node.expression()
+        } else {
+            let argument = collected_by(node);
+            found.extend(argument.iter().flat_map(|_| node.type_arguments()));
+            argument
+        };
+    }
+    found
 }

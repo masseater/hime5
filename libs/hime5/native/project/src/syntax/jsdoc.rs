@@ -1,12 +1,16 @@
 use hime5_facts::CONCEPT_MARKER;
 use memchr::memmem;
-use tsrs_ast::{Kind, Node, SourceFile};
-use tsrs_core::P;
+use tsrs_ast::{ExternalModuleIndicatorOptions, Kind, Node, SourceFile, SourceFileParseOptions};
+use tsrs_core::tspath::Path;
+use tsrs_core::{P, ScriptKind};
 
 use super::spaces::trim;
 
+const READ_FILE: &str = "/read.ts";
+
 #[derive(Debug)]
 pub struct Annotation {
+    pub start: u32,
     pub concept: String,
     pub described: bool,
 }
@@ -108,13 +112,15 @@ fn is_tagged(tag: P<Node>, marker: &str) -> bool {
     marker.strip_prefix('@') == Some(tag.tag_name().text())
 }
 
-fn annotation_in(text: &str) -> Annotation {
-    let trimmed = trim(text);
+fn annotation_of(tag: P<Node>) -> Annotation {
+    let text = comment_text(tag);
+    let trimmed = trim(&text);
     let gap = trimmed.find([' ', '\t', '\n', '\r', '\u{C}', '\u{B}']);
     let (concept, description) = gap.map_or((trimmed, ""), |index| {
         (&trimmed[..index], trim(&trimmed[index..]))
     });
     Annotation {
+        start: tag.pos().expect_source("a parsed tag has a start"),
         concept: concept.to_owned(),
         described: !description.is_empty(),
     }
@@ -124,8 +130,21 @@ pub fn annotations_of(node: P<Node>, file: P<SourceFile>) -> Vec<Annotation> {
     let mut found = Vec::new();
     for_each_tag(node, file, &mut |tag| {
         if is_tagged(tag, CONCEPT_MARKER) {
-            found.push(annotation_in(&comment_text(tag)));
+            found.push(annotation_of(tag));
         }
     });
     found
+}
+
+pub fn first_annotations_in(text: String) -> Vec<Annotation> {
+    let options = SourceFileParseOptions {
+        file_name: READ_FILE.to_owned(),
+        path: Path(READ_FILE.into()),
+        external_module_indicator_options: ExternalModuleIndicatorOptions::default(),
+    };
+    let file = tsrs_parser::parse_source_file_owned(options, text, ScriptKind::TS);
+    file.statements()
+        .nodes()
+        .first()
+        .map_or_else(Vec::new, |&statement| annotations_of(statement, file))
 }

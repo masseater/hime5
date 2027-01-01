@@ -49,7 +49,7 @@ export default defineConfig({
 vp run hime5
 ```
 
-`recommended()` turns on every rule above under the plugin name `concepts`, and gives `shared-literal` the names of the constants of `@r_masseater/glossary`. Each rule is turned off one at a time with `"off"`.
+`recommended()` turns on every rule above under the plugin name `concepts`, and gives `shared-literal` the constants of `@r_masseater/glossary` whose text holds more than letters and digits, because a plain word such as `HEAD` or `dependencies` means something else from place to place. Each rule is turned off one at a time with `"off"`.
 
 ## Skills
 

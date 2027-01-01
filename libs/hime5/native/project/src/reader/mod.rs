@@ -2,6 +2,7 @@ mod consts;
 mod contracts;
 mod derivation;
 mod exposure;
+mod givers;
 mod slots;
 mod tags;
 
@@ -18,7 +19,7 @@ use tsrs_compiler::Program;
 use tsrs_core::P;
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
-pub use self::tags::TagFault;
+pub use self::tags::{Blocker, TagFault};
 use crate::syntax::{self, Annotation};
 
 pub type Values = Rc<[Value<'static>]>;

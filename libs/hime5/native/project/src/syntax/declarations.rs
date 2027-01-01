@@ -94,3 +94,7 @@ pub fn host_of(declaration: P<Node>) -> P<Node> {
 pub fn has_split_blocks(declaration: P<Node>, file: P<SourceFile>) -> bool {
     blocks_of(host_of(declaration), file).nth(1).is_some()
 }
+
+pub fn enclosing_constant_of(node: P<Node>) -> Option<P<Node>> {
+    tsrs_ast::find_ancestor(node, is_module_const)
+}

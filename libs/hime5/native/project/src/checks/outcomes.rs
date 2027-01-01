@@ -1,6 +1,6 @@
 use hime5_facts::{
     ACROSS_PACKAGES, Declared, Fallback, MINIMUM_SET_SIZE, OwnedValue, Problem, Rule, SiteOutcome,
-    Value, ValueSite, describe_concepts, describe_values, has_text, is_subset, owned,
+    Value, ValueSite, WIDER_SET, describe_concepts, describe_values, has_text, is_subset, owned,
 };
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
@@ -58,8 +58,10 @@ fn describe(holders: &Holders) -> String {
 }
 
 fn is_constant(site: &Site) -> bool {
-    site.declared
-        .is_some_and(|(_, declaration)| declaration.kind() == Kind::VariableDeclaration)
+    site.node.kind() != Kind::UnionType
+        && site
+            .declared
+            .is_some_and(|(_, declaration)| declaration.kind() == Kind::VariableDeclaration)
 }
 
 fn compared(values: &[Value<'static>]) -> Vec<OwnedValue> {
@@ -147,9 +149,11 @@ impl Judge<'_, '_, '_> {
             .copied()
             .filter(|value| !held.contains(value))
             .collect();
-        if self.owns(site) {
-            return (compared(&added), Fallback::Nothing);
-        }
+        let compared = if self.owns(site) {
+            compared(&added)
+        } else {
+            Vec::new()
+        };
         let problem = if holders.is_empty() || added.is_empty() {
             self.restated_problem(site, &owners, &held)
         } else if is_constant(site) {
@@ -158,11 +162,11 @@ impl Judge<'_, '_, '_> {
             let advice = if owners.is_empty() {
                 "Add the values to that type."
             } else {
-                "Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant."
+                WIDER_SET
             };
             let message = format!(
                 "This set adds {} to {}. {advice} {ACROSS_PACKAGES}",
-                describe_values(added),
+                describe_values(added.iter().copied()),
                 describe(holders)
             );
             Some(
@@ -171,7 +175,7 @@ impl Judge<'_, '_, '_> {
             )
         };
         (
-            Vec::new(),
+            compared,
             problem.map_or(Fallback::Nothing, Fallback::Problem),
         )
     }

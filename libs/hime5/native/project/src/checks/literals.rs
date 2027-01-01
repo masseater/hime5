@@ -2,9 +2,11 @@ use hime5_facts::{FileFacts, Problem, Rule, Text, describe_concepts, is_name, un
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use crate::concepts::{Lookup, Project, ProjectFile, Site, owner_spans_in};
+use crate::concepts::{Holder, Lookup, Project, ProjectFile, Site, owner_spans_in};
 use crate::reader::{Reader, is_value_position};
-use crate::syntax::{self, Spans, is_module_specifier, literal_value_at, source_file_of};
+use crate::syntax::{
+    self, Spans, is_module_specifier, literal_value_at, source_file_of, without_const_assertions,
+};
 
 fn is_module_constant(node: P<Node>) -> bool {
     let Some(declaration) = node.parent().filter(|parent| {
@@ -94,18 +96,27 @@ pub fn free_literals(
     found
 }
 
+const fn advice_on(owner: &Holder) -> &'static str {
+    if owner.is_hidden {
+        "The package does not export it. Let the package export the owner, and write the value through it."
+    } else if owner.is_widened {
+        "The type of the owner does not hold its values. Write the owner `as const` without a wider annotation, and write the value through its binding."
+    } else {
+        "Write it through the owner's binding instead of as a literal."
+    }
+}
+
 fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<Problem> {
     let value = literal_value_at(node)?;
-    if !is_value_position(node) {
+    let outer = without_const_assertions(node);
+    if !is_value_position(outer) {
         return None;
     }
-    let expected = project.reader.expected_type_of(node);
-    let owners = lookup.expected_owners_of(project, node, expected, value);
-    if owners.is_empty() {
-        return None;
-    }
+    let expected = project.reader.expected_type_of(outer);
+    let owners = lookup.expected_owners_of(project, outer, expected, value);
+    let advice = advice_on(owners.first()?);
     let message = format!(
-        "{} is a value of {}. Write it through the owner's binding instead of as a literal.",
+        "{} is a value of {}. {advice}",
         tsrs_scanner::get_text_of_node(node),
         describe_concepts(owners.iter().map(|owner| &owner.concept))
     );
