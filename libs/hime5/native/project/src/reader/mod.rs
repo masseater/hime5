@@ -19,7 +19,7 @@ use tsrs_core::P;
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
 pub use self::tags::TagFault;
-use crate::syntax::{self, Annotation, Marks};
+use crate::syntax::{self, Annotation};
 
 pub type Values = Rc<[Value<'static>]>;
 pub type Symbols = Rc<[P<Symbol>]>;
@@ -48,7 +48,7 @@ pub struct Reader<'checker> {
     contracted: FxHashMap<P<Node>, bool>,
     derived_types: FxHashMap<P<Node>, bool>,
     values_held: FxHashMap<P<Node>, bool>,
-    marks: FxHashMap<P<SourceFile>, Marks>,
+    marked: FxHashMap<P<SourceFile>, bool>,
     annotations: FxHashMap<P<Node>, Rc<[Annotation]>>,
 }
 
@@ -105,7 +105,7 @@ impl<'checker> Reader<'checker> {
             contracted: FxHashMap::default(),
             derived_types: FxHashMap::default(),
             values_held: FxHashMap::default(),
-            marks: FxHashMap::default(),
+            marked: FxHashMap::default(),
             annotations: FxHashMap::default(),
         }
     }
@@ -367,7 +367,7 @@ impl<'checker> Reader<'checker> {
 
     pub fn has_concepts(&mut self) -> bool {
         let files = self.program.get_source_files();
-        files.iter().any(|&file| self.marks_of(file).concept)
+        files.iter().any(|&file| self.is_marked(file))
     }
 
     pub fn source_files(&self) -> &'static [P<SourceFile>] {

@@ -15,18 +15,17 @@ const DESCRIPTIONS = {
     "The name of a declaration and the last part of its concept id say what it means, not only a number, an order or a kind of data",
   "concept-tag":
     "Every module-scope constant that holds a value and every type that no value derives names its concept with one @hime5 tag",
-  "duplicate-text": "Two constants do not hold the same text",
+  "duplicate-text": "An untagged constant does not repeat the text of another constant",
   "duplicate-value-set": "Two untagged places do not write the same finite value set",
   "hand-written-names":
     "A list of names is derived from the declarations that already hold them, not written by hand",
   "library-shape": "An object shape that a dependency already defines is taken from the dependency",
   "library-value-set": "A value set that a dependency already defines is taken from the dependency",
   "owned-literal": "A literal that an owner holds is written through the owner, not spelled again",
-  "owner-annotation":
-    "A concept id is defined once, and an @hime5 or @hime5-distinct tag sits where it can be read",
+  "owner-annotation": "A concept id is defined once, and an @hime5 tag sits where it can be read",
   "owner-extension": "A value set that extends an owner's value set is built from that owner",
   "owner-value-set":
-    "A finite value set is written only by the constant that owns it, and every other place derives from that owner",
+    "A finite value set is derived from the constant that owns it, unless the declaration names a concept of its own",
   "renamed-type": "A type does not only give another type a second name",
   "shared-literal": "A text that a shared package names is imported from it, not spelled again",
 } satisfies Readonly<Record<RuleName, string>>;

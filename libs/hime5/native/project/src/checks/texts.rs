@@ -24,7 +24,6 @@ pub fn constants_in(
                 name: name.text().into(),
                 concept: concept.map(Into::into),
                 text: text.into(),
-                is_distinct: project.reader.distinct_reason_of(declaration).is_some(),
             });
         }
     }

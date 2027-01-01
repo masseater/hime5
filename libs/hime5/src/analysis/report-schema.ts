@@ -1,11 +1,5 @@
 import { Schema } from "effect";
 
-/** @hime5 hime5.report-schema.concept-kind */
-const ConceptKindSchema = Schema.Enum({
-  const: "const",
-  type: "type",
-} as const);
-
 /** @hime5 hime5.report-schema.concept-value-schema */
 const ConceptValueSchema = Schema.Union([Schema.String, Schema.Finite]);
 
@@ -48,35 +42,15 @@ const NonOwnerLiteralSiteSchema = Schema.Struct({
   owners: Schema.Array(ClusterConceptSchema),
 });
 
-/** @hime5 hime5.report-schema.distinct-overlap-relation */
-const DistinctOverlapRelationSchema = Schema.Enum({
-  equal: "equal",
-  subset: "subset",
-  extension: "extension",
-} as const);
-
-/** @hime5 hime5.report-schema.distinct-overlap */
-const DistinctOverlapSchema = Schema.Struct({
-  relation: DistinctOverlapRelationSchema,
+/** @hime5 hime5.report-schema.restated-value */
+const RestatedValueSchema = Schema.Struct({
   conceptId: Schema.String,
-  name: Schema.String,
-  package: Schema.NullOr(Schema.String),
-  location: Schema.String,
-});
-
-/** @hime5 hime5.report-schema.distinct-value-set */
-const DistinctValueSetSchema = Schema.Struct({
-  conceptId: Schema.String,
-  name: Schema.String,
-  kind: ConceptKindSchema,
-  package: Schema.NullOr(Schema.String),
   file: Schema.String,
   line: Schema.Finite,
   column: Schema.Finite,
   location: Schema.String,
-  values: Schema.Array(ConceptValueSchema),
-  reason: Schema.String,
-  overlaps: Schema.Array(DistinctOverlapSchema),
+  rule: Schema.String,
+  message: Schema.String,
 });
 
 /** @hime5 hime5.report-schema.slot-kind */
@@ -121,7 +95,7 @@ const InspectionReportSchema = Schema.Struct({
   similarShapes: Schema.Array(SimilarShapeClusterSchema),
   equalValues: Schema.Array(EqualValuesClusterSchema),
   nonOwnerLiterals: Schema.Array(NonOwnerLiteralSiteSchema),
-  distinctValueSets: Schema.Array(DistinctValueSetSchema),
+  restatedValues: Schema.Array(RestatedValueSchema),
   mixedRoleConcepts: Schema.Array(MixedRoleConceptSchema),
 });
 

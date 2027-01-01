@@ -34,7 +34,6 @@ pub struct Owner {
     pub package: Option<String>,
     pub upstream: bool,
     pub values: Vec<Value>,
-    pub distinct_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

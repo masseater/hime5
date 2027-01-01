@@ -16,12 +16,10 @@ pub use self::declarations::{
     module_declarations_in,
 };
 pub use self::ids::concept_id_of;
-pub use self::jsdoc::{
-    Annotation, Distinct, Marks, annotations_of, blocks_of, distinct_annotations_of, marks_in,
-};
+pub use self::jsdoc::{Annotation, annotations_of, blocks_of, is_marked};
 pub use self::literals::{Spans, is_module_specifier, literal_value_at, spelled_values_in};
 pub use self::nodes::{Nodes, nodes_in};
-pub use self::spaces::{is_space, trim, trim_end, trim_start};
+pub use self::spaces::{is_space, trim, trim_end};
 
 pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
     node.for_each_child_static(&mut |child| {

@@ -1,7 +1,10 @@
 use std::borrow::Cow;
+use std::cmp::Ordering;
 
-use hime5_facts::{Fix, Place, Problem, Rule, TagChange, TagProblem, compare};
+use hime5_facts::{CONCEPT_MARKER, Fix, Place, Problem, Rule, TagChange, TagProblem};
 use serde::Serialize;
+
+use super::clusters::as_text;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Finding<'facts> {
@@ -13,6 +16,26 @@ pub struct Finding<'facts> {
     pub fix: Option<&'facts Fix>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct Restated<'facts> {
+    #[serde(rename = "conceptId")]
+    pub concept: &'facts str,
+    #[serde(serialize_with = "as_text")]
+    pub location: &'facts Place,
+    #[serde(flatten)]
+    pub finding: Finding<'facts>,
+}
+
+impl<'facts> Restated<'facts> {
+    pub const fn new(concept: &'facts str, finding: Finding<'facts>) -> Self {
+        Restated {
+            concept,
+            location: finding.place,
+            finding,
+        }
+    }
+}
+
 impl<'facts> Finding<'facts> {
     pub fn new(place: &'facts Place, rule: Rule, message: String) -> Self {
         Finding {
@@ -21,6 +44,16 @@ impl<'facts> Finding<'facts> {
             message: message.into(),
             fix: None,
         }
+    }
+
+    pub fn or_another_concept(mut self) -> Self {
+        let message = self.message.to_mut();
+        message.push_str(
+            " When it is another concept that holds the same values by chance, declare it with an ",
+        );
+        message.push_str(CONCEPT_MARKER);
+        message.push_str(" id of its own.");
+        self
     }
 }
 
@@ -49,14 +82,18 @@ impl<'facts> From<&'facts TagProblem> for Finding<'facts> {
     }
 }
 
+pub fn compare(left: &Finding<'_>, right: &Finding<'_>) -> Ordering {
+    left.place
+        .cmp(right.place)
+        .then_with(|| left.rule.cmp(&right.rule))
+        .then_with(|| hime5_facts::compare(&left.message, &right.message))
+}
+
+pub fn are_same(left: &Finding<'_>, right: &Finding<'_>) -> bool {
+    compare(left, right).is_eq()
+}
+
 pub fn sort(findings: &mut Vec<Finding<'_>>) {
-    findings.sort_by(|left, right| {
-        left.place
-            .cmp(right.place)
-            .then_with(|| left.rule.cmp(&right.rule))
-            .then_with(|| compare(&left.message, &right.message))
-    });
-    findings.dedup_by(|next, kept| {
-        next.place == kept.place && next.rule == kept.rule && next.message == kept.message
-    });
+    findings.sort_by(compare);
+    findings.dedup_by(|next, kept| are_same(next, kept));
 }

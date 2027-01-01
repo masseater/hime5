@@ -42,15 +42,9 @@ const DOMAIN_SOURCE = pipe(
     'export const THEME_MODES = ["light", "dark"] as const;',
     "export type ThemeMode = (typeof THEME_MODES)[number];",
     "export const ThemeModeSchema = Schema.Literals(THEME_MODES);",
-    "/**",
-    " * @hime5 print.paper-modes",
-    " * @hime5-distinct Paper stock modes only share v1 names with UI theme modes",
-    " */",
+    "/** @hime5 print.paper-modes */",
     'export const PAPER_MODES = ["dark", "light"] as const;',
-    "/**",
-    " * @hime5 css.media-modes",
-    " * @hime5-distinct CSS prefers-color-scheme adds no-preference independently of UI theme",
-    " */",
+    "/** @hime5 css.media-modes */",
     'export type CssMediaMode = "light" | "dark" | "no-preference";',
     "/** @hime5 grid.column-options */",
     "export const COLUMN_OPTIONS = [1, 2, 3] as const;",
@@ -206,7 +200,7 @@ const assertClusterSections = (report: InspectionReport): void => {
   ]);
 };
 
-const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
+const assertLiteralAndRestatedSections = (report: InspectionReport): void => {
   expect(
     pipe(
       report.nonOwnerLiterals,
@@ -219,38 +213,17 @@ const assertLiteralAndDistinctSections = (report: InspectionReport): void => {
 
   expect(
     pipe(
-      report.distinctValueSets,
-      Arr.map(
-        (entry) =>
-          [
-            entry.conceptId,
-            entry.reason,
-            pipe(
-              entry.overlaps,
-              Arr.map((overlap) => `${overlap.relation}:${overlap.conceptId}`),
-            ),
-          ] as const,
-      ),
+      report.restatedValues,
+      Arr.map((restated) => [restated.conceptId, restated.rule] as const),
     ),
-  ).toStrictEqual([
-    [
-      "css.media-modes",
-      "CSS prefers-color-scheme adds no-preference independently of UI theme",
-      ["extension:app.theme-modes", "extension:print.paper-modes"],
-    ],
-    [
-      "print.paper-modes",
-      "Paper stock modes only share v1 names with UI theme modes",
-      ["equal:app.theme-modes", "subset:css.media-modes"],
-    ],
-  ]);
+  ).toStrictEqual([["css.media-modes", "owner-extension"]]);
 };
 
 const assertFormattedSummary = (formatted: string): void => {
   expect(formatted).toContain("Similar shapes (1):");
   expect(formatted).toContain("Equal value sets (2):");
   expect(formatted).toContain("Owner literals in non-owner positions (2):");
-  expect(formatted).toContain("Distinct value sets (2):");
+  expect(formatted).toContain("Values that another declaration holds (1):");
 };
 
 /** @hime5 hime5.test.report.verifies-four-sections-and-zero-blocking */
@@ -262,7 +235,7 @@ const reportsAllFourSectionsOnACleanRepository = Effect.gen(
     const printed = yield* answerOf((native) => native.report(root, false));
 
     assertClusterSections(report);
-    assertLiteralAndDistinctSections(report);
+    assertLiteralAndRestatedSections(report);
     assertFormattedSummary(printed);
 
     expect(problems).toStrictEqual([]);
@@ -271,7 +244,7 @@ const reportsAllFourSectionsOnACleanRepository = Effect.gen(
 
 layer(fixtureLayer)("reportRepository", (it) => {
   it.effect(
-    "outputs similar shapes, equal value sets including numeric coincidences, non-owner literals, and @hime5-distinct rationales without blocking",
+    "outputs similar shapes, equal value sets including numeric coincidences, non-owner literals, and the values that another concept holds without blocking",
     () => reportsAllFourSectionsOnACleanRepository,
   );
 

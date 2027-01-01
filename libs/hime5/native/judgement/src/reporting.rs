@@ -1,18 +1,20 @@
 use std::fmt;
 
-use hime5_facts::paths::is_test_path;
 use hime5_facts::{
-    Candidate, ConceptKind, LooseLiteral, OwnedValue, Owner, Place, ReportFacts, Value, compare,
+    LooseLiteral, OwnedValue, Owner, Place, ProjectFacts, ReportFacts, Value, compare,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 
 use super::clusters::{
-    self, EqualValues, Member, SimilarShapes, as_text, definitions, equal_values, similar_shapes,
+    EqualValues, Member, SimilarShapes, as_text, definitions, equal_values, similar_shapes,
 };
+use super::finding::{Finding, Restated};
+use super::judge::judge;
+use super::names::RepositoryNames;
 use super::overlaps::describe;
 use super::roles::{MixedRoles, mixed_roles};
-use super::scan::{Holding, Relation, Scan, relation_of};
+use super::scan::Scan;
 
 #[derive(Debug, Serialize)]
 pub struct OwnedLiteral<'facts> {
@@ -27,29 +29,6 @@ pub struct OwnedLiteral<'facts> {
 }
 
 #[derive(Debug, Serialize)]
-pub struct Overlap<'facts> {
-    pub relation: Relation,
-    #[serde(flatten)]
-    pub member: Member<'facts>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct DistinctValues<'facts> {
-    #[serde(rename = "conceptId")]
-    pub id: &'facts str,
-    pub name: &'facts str,
-    pub kind: ConceptKind,
-    pub package: Option<&'facts str>,
-    #[serde(flatten)]
-    pub place: &'facts Place,
-    #[serde(serialize_with = "as_text")]
-    pub location: &'facts Place,
-    pub values: &'facts [OwnedValue],
-    pub reason: &'facts str,
-    pub overlaps: Vec<Overlap<'facts>>,
-}
-
-#[derive(Debug, Serialize)]
 pub struct Report<'facts> {
     repository: &'facts str,
     #[serde(rename = "similarShapes")]
@@ -58,8 +37,8 @@ pub struct Report<'facts> {
     equal_values: Vec<EqualValues<'facts>>,
     #[serde(rename = "nonOwnerLiterals")]
     owned_literals: Vec<OwnedLiteral<'facts>>,
-    #[serde(rename = "distinctValueSets")]
-    distinct_values: Vec<DistinctValues<'facts>>,
+    #[serde(rename = "restatedValues")]
+    restated_values: Vec<Restated<'facts>>,
     #[serde(rename = "mixedRoleConcepts")]
     mixed_roles: Vec<MixedRoles<'facts>>,
 }
@@ -119,67 +98,21 @@ fn owned_literals<'facts>(
     found
 }
 
-fn distinct_values<'facts>(
-    candidate: &'facts Candidate,
-    holdings: &[Holding<'facts>],
-) -> Option<DistinctValues<'facts>> {
-    let mut overlaps: Vec<_> = holdings
-        .iter()
-        .filter_map(|holding| {
-            relation_of(candidate, holding).map(|relation| Overlap {
-                relation,
-                member: holding.concept.into(),
-            })
-        })
-        .collect();
-    overlaps.sort_by(|left, right| compare(left.member.id, right.member.id));
-    let concept = &candidate.concept;
-    let Member {
-        id,
-        name,
-        package,
-        location,
-    } = concept.into();
-    (!overlaps.is_empty()).then(|| DistinctValues {
-        id,
-        name,
-        kind: candidate.kind,
-        package,
-        place: location,
-        location,
-        values: &candidate.values,
-        reason: &candidate.reason,
-        overlaps,
-    })
-}
-
-fn all_distinct_values<'facts>(scan: &Scan<'facts>) -> Vec<DistinctValues<'facts>> {
-    let mut candidates: Vec<&Candidate> = scan
-        .candidates
-        .iter()
-        .copied()
-        .filter(|candidate| !is_test_path(&candidate.concept.place.file))
-        .collect();
-    candidates.sort_by(|left, right| {
-        clusters::compare(&(&left.concept).into(), &(&right.concept).into())
-    });
-    let holdings = scan.holdings();
-    candidates
-        .into_iter()
-        .filter_map(|candidate| distinct_values(candidate, &holdings))
-        .collect()
-}
-
 #[must_use]
-pub fn report<'facts>(repository: &'facts str, facts: &'facts [ReportFacts]) -> Report<'facts> {
-    let scan = Scan::new(facts.iter().map(|project| &project.owner_scan));
+pub fn report<'facts>(
+    repository: &'facts str,
+    names: &RepositoryNames<'_>,
+    judged: &'facts [ProjectFacts],
+    facts: &'facts [ReportFacts],
+) -> Report<'facts> {
+    let scan = Scan::new(judged.iter().map(|project| &project.owner_scan));
     let definitions = definitions(facts.iter().flat_map(|project| &project.concepts));
     Report {
         repository,
         similar_shapes: similar_shapes(&definitions),
         equal_values: equal_values(&definitions),
         owned_literals: owned_literals(&scan, facts),
-        distinct_values: all_distinct_values(&scan),
+        restated_values: judge(judged, &scan, names).restated,
         mixed_roles: mixed_roles(facts),
     }
 }
@@ -232,17 +165,9 @@ fn text_of(report: &Report<'_>) -> String {
             members_text(&literal.owners)
         )
     });
-    let distinct = report.distinct_values.iter().map(|set| {
-        let overlaps = joined(&set.overlaps, |Overlap { relation, member }| {
-            format!("{relation}:{} ({})", member.id, member.location)
-        });
-        format!(
-            "{} ({}) [{}] overlaps [{overlaps}] — {}",
-            set.id,
-            set.location,
-            describe(set.values),
-            set.reason
-        )
+    let restated = report.restated_values.iter().map(|restated| {
+        let Finding { place, message, .. } = &restated.finding;
+        format!("{} ({place}): {message}", restated.concept)
     });
     let roles = report.mixed_roles.iter().map(|mixed| {
         let Member { id, location, .. } = mixed.member;
@@ -256,7 +181,7 @@ fn text_of(report: &Report<'_>) -> String {
         section("Similar shapes", similar),
         section("Equal value sets", equal),
         section("Owner literals in non-owner positions", literals),
-        section("Distinct value sets", distinct),
+        section("Values that another declaration holds", restated),
         section("Concepts used in more than one role", roles),
     ]
     .join("\n\n")

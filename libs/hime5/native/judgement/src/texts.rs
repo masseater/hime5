@@ -1,15 +1,14 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, DISTINCT_MARKER, Place, ProjectFacts, Rule, TextConstant, Value,
-    describe_values,
+    ACROSS_PACKAGES, Place, ProjectFacts, Rule, TextConstant, Value, describe_values,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::finding::Finding;
-use super::scan::needless_distinct;
+use super::finding::{Finding, Restated};
 
 #[derive(Debug, Default)]
 pub struct RepeatedTexts<'facts> {
     pub findings: Vec<Finding<'facts>>,
+    pub restated: Vec<Restated<'facts>>,
     pub copies: FxHashSet<&'facts Place>,
 }
 
@@ -20,7 +19,7 @@ fn constants_by_text(facts: &[ProjectFacts]) -> FxHashMap<&str, Vec<&TextConstan
         .flat_map(|project| &project.texts)
         .filter(|constant| seen.insert(&constant.place))
         .collect();
-    constants.sort_by_key(|constant| &constant.place);
+    constants.sort_by_key(|constant| (constant.concept.is_none(), &constant.place));
     let mut by_text: FxHashMap<&str, Vec<&TextConstant>> = FxHashMap::default();
     for constant in constants {
         by_text.entry(&constant.text).or_default().push(constant);
@@ -45,7 +44,7 @@ fn described(
 
 fn finding<'facts>(copy: &'facts TextConstant, first: &TextConstant) -> Finding<'facts> {
     let message = format!(
-        "{} is already the value of {}. Import that constant instead of declaring the text again, or write {DISTINCT_MARKER} <reason> beside @hime5 when a change to one must not change the other. {ACROSS_PACKAGES}",
+        "{} is already the value of {}. Import that constant instead of declaring the text again. {ACROSS_PACKAGES}",
         describe_values([Value::Text(&copy.text)]),
         described(first)
     );
@@ -55,20 +54,17 @@ fn finding<'facts>(copy: &'facts TextConstant, first: &TextConstant) -> Finding<
 pub fn repeated_texts(facts: &[ProjectFacts]) -> RepeatedTexts<'_> {
     let mut found = RepeatedTexts::default();
     for group in constants_by_text(facts).into_values() {
-        if let [constant] = group[..] {
-            if constant.is_distinct {
-                let needless = needless_distinct(&constant.place, &constant.name);
-                found.findings.push(needless);
-            }
-            continue;
-        }
-        let mut shared = group.into_iter().filter(|constant| !constant.is_distinct);
-        let Some(first) = shared.next() else {
+        let Some((first, copies)) = group.split_first() else {
             continue;
         };
-        for copy in shared {
-            found.copies.insert(&copy.place);
-            found.findings.push(finding(copy, first));
+        for &copy in copies {
+            let finding = finding(copy, first);
+            if let Some(concept) = &copy.concept {
+                found.restated.push(Restated::new(concept, finding));
+            } else {
+                found.copies.insert(&copy.place);
+                found.findings.push(finding.or_another_concept());
+            }
         }
     }
     found

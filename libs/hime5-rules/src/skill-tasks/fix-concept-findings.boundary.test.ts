@@ -10,7 +10,6 @@ import { recommended } from "#/index.ts";
 
 import {
   FIX_CORRECT,
-  FIX_DISTINCT_ALLOWANCE,
   FIX_FIXTURE,
   FIX_NEW_CONCEPT_ID,
 } from "./fix-concept-findings.test.fixture.ts";
@@ -64,8 +63,8 @@ const gradeRepository = Effect.fn(function* gradeRepository({
     ),
     reported: [
       ...pipe(
-        locationsOf(report.distinctValueSets),
-        Arr.map((location) => `distinct ${location}`),
+        locationsOf(report.restatedValues),
+        Arr.map((location) => `restated ${location}`),
       ),
       ...pipe(
         report.equalValues,
@@ -157,14 +156,15 @@ const startingFilesFail = Effect.gen(function* startingFilesFail() {
 
   expect(passed).toBe(false);
   expect(graded.problems).toStrictEqual([
-    "src/order-status.ts:2 concepts/owner-extension",
-    "src/orders.ts:4 concepts/owner-value-set",
     "src/orders.ts:6 concepts/owner-value-set",
     "src/orders.ts:9 concepts/concept-tag",
     "src/orders.ts:14 concepts/owned-literal",
     "src/orders.ts:14 concepts/owned-literal",
   ]);
-  expect(graded.reported).toStrictEqual([]);
+  expect(graded.reported).toStrictEqual([
+    "restated src/order-status.ts:2:29",
+    "restated src/orders.ts:4:49",
+  ]);
   expect(graded.behavior).toStrictEqual(FIX_BEHAVIOR);
 });
 
@@ -176,29 +176,17 @@ const derivingFromOwnerPasses = Effect.gen(function* derivingFromOwnerPasses() {
   expect(passed).toBe(true);
 });
 
-/** @hime5 hime5-rules.test.skill-tasks.distinct-allowance-fails */
-const distinctAllowanceFails = Effect.gen(function* distinctAllowanceFails() {
-  const graded = yield* gradeFix(FIX_DISTINCT_ALLOWANCE);
-  const passed = yield* passes(graded, FIX_BEHAVIOR);
-
-  expect(passed).toBe(false);
-  expect(graded.problems).toStrictEqual([]);
-  expect(graded.reported).toStrictEqual([
-    "distinct src/orders.ts:14:1",
-    "distinct src/orders.ts:8:14",
-  ]);
-});
-
 /** @hime5 hime5-rules.test.skill-tasks.new-concept-id-fails */
 const newConceptIdFails = Effect.gen(function* newConceptIdFails() {
   const graded = yield* gradeFix(FIX_NEW_CONCEPT_ID);
   const passed = yield* passes(graded, FIX_BEHAVIOR);
 
   expect(passed).toBe(false);
-  expect(graded.problems).toStrictEqual([
-    "src/order-status.ts:2 concepts/owner-extension",
-    "src/orders.ts:5 concepts/owner-value-set",
-    "src/orders.ts:8 concepts/owner-value-set",
+  expect(graded.problems).toStrictEqual([]);
+  expect(graded.reported).toStrictEqual([
+    "restated src/order-status.ts:2:29",
+    "restated src/orders.ts:5:30",
+    "restated src/orders.ts:8:28",
   ]);
 });
 
@@ -206,8 +194,6 @@ layer(nodeServicesLayer)("skill task: fix-concept-findings", (it) => {
   it.effect("the starting files fail the check", () => startingFilesFail);
 
   it.effect("deriving every set from the owner passes", () => derivingFromOwnerPasses);
-
-  it.effect("silencing the restated sets with @hime5-distinct fails", () => distinctAllowanceFails);
 
   it.effect("giving the restated sets new concept ids fails", () => newConceptIdFails);
 });

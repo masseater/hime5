@@ -1,4 +1,4 @@
-use hime5_facts::{CONCEPT_MARKER, DISTINCT_MARKER};
+use hime5_facts::CONCEPT_MARKER;
 use memchr::memmem;
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
@@ -11,25 +11,8 @@ pub struct Annotation {
     pub described: bool,
 }
 
-#[derive(Debug)]
-pub struct Distinct {
-    pub reason: String,
-    pub multiline: bool,
-}
-
-#[derive(Clone, Copy)]
-pub struct Marks {
-    pub concept: bool,
-    pub distinct: bool,
-}
-
-pub fn marks_in(file: P<SourceFile>) -> Marks {
-    let text = file.text().as_bytes();
-    let concept = memmem::find(text, CONCEPT_MARKER.as_bytes()).is_some();
-    Marks {
-        concept,
-        distinct: concept && memmem::find(text, DISTINCT_MARKER.as_bytes()).is_some(),
-    }
+pub fn is_marked(file: P<SourceFile>) -> bool {
+    memmem::find(file.text().as_bytes(), CONCEPT_MARKER.as_bytes()).is_some()
 }
 
 pub fn blocks_of(node: P<Node>, file: P<SourceFile>) -> impl DoubleEndedIterator<Item = P<Node>> {
@@ -142,20 +125,6 @@ pub fn annotations_of(node: P<Node>, file: P<SourceFile>) -> Vec<Annotation> {
     for_each_tag(node, file, &mut |tag| {
         if is_tagged(tag, CONCEPT_MARKER) {
             found.push(annotation_in(&comment_text(tag)));
-        }
-    });
-    found
-}
-
-pub fn distinct_annotations_of(node: P<Node>, file: P<SourceFile>) -> Vec<Distinct> {
-    let mut found = Vec::new();
-    for_each_tag(node, file, &mut |tag| {
-        if is_tagged(tag, DISTINCT_MARKER) {
-            let raw = comment_text(tag);
-            found.push(Distinct {
-                reason: trim(&raw).to_owned(),
-                multiline: raw.contains('\n'),
-            });
         }
     });
     found

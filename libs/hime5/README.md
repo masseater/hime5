@@ -68,7 +68,7 @@ vp run hime5 report
 vp run hime5 report --json
 ```
 
-`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, `@hime5-distinct` allowances, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
+`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
 
 ## Write a rule
 

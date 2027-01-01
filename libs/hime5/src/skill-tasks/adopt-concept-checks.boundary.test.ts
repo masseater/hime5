@@ -66,8 +66,8 @@ const gradeRepository = Effect.fn(function* gradeRepository(root: string) {
     ),
     reported: [
       ...pipe(
-        locationsOf(report.distinctValueSets),
-        Arr.map((location) => `distinct ${location}`),
+        locationsOf(report.restatedValues),
+        Arr.map((location) => `restated ${location}`),
       ),
       ...pipe(
         report.equalValues,

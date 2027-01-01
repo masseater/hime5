@@ -36,7 +36,7 @@ export const PAGE_SIZE = 20;
     ],
   },
   {
-    name: "a copy, whether or not it has a tag",
+    name: "a copy, which passes under a concept of its own",
     files: {
       "src/status.ts": ORDER_STATUS,
       "src/a.ts": `export const COPY = ["draft", "published", "archived"] as const;
@@ -54,18 +54,14 @@ export const BETA = "beta-check";
       "src/tagged-list.ts": `/** @hime5 list.checks */
 export const CHECKS = ["alpha-check", "beta-check"] as const;
 `,
-      "src/kept-list.ts": `/**
- * @hime5 list.kept-checks
- * @hime5-distinct The checks that the first release had
- */
+      "src/kept-list.ts": `/** @hime5 list.kept-checks */
 export const KEPT = ["alpha-check", "beta-check"] as const;
 `,
     },
     expected: [
-      'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/a.ts:3 owner-value-set The values "archived" | "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. The derived set takes no @hime5 tag.',
-      'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:5, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/status.ts:2 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. The derived set takes no @hime5 tag.',
+      'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/kept-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:2, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
       'src/tagged-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
     ],
   },
@@ -109,11 +105,11 @@ export const MIXED: readonly string[] = ["draft", String(1)];
 `,
     },
     expected: [
-      'src/b.test.ts:1 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/b.ts:2 owner-value-set The values "write-file" | "edit-file" are owned by a.tools (TOOLS) at src/a.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/b.ts:3 owner-value-set The values "low-level" | "top-level" are owned by a.levels (LEVELS) at src/a.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/b.ts:4 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Derive from the owner or extend the owner instead of restating its values. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/b.test.ts:1 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:2 owner-value-set The values "write-file" | "edit-file" are owned by a.tools (TOOLS) at src/a.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:3 owner-value-set The values "low-level" | "top-level" are owned by a.levels (LEVELS) at src/a.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:4 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Derive from the owner or extend the owner instead of restating its values. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
       "src/b.ts:6 concept-tag BUILT holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
       "src/b.ts:7 concept-tag MIXED holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
     ],
@@ -134,16 +130,7 @@ export const ENDPOINT = \`https://api.example.com/v4\`;
 export const SEPARATOR = ",";
 /** @hime5 b.retries */
 export const RETRIES = 4;
-/**
- * @hime5 b.mirror
- * @hime5-distinct The mirror moves on its own
- */
 export const MIRROR = "https://api.example.com/v4";
-/**
- * @hime5 b.lonely
- * @hime5-distinct Nothing else holds it
- */
-export const LONELY = "https://lonely.example.com";
 `,
       "src/b.test.ts": `/** @hime5 b.test.api */
 const API = "https://api.example.com/v4";
@@ -152,8 +139,7 @@ export const same = API === "https://api.example.com/v4";
     },
     expected: [
       "src/b.test.ts:3 concept-tag same holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
-      'src/b.ts:2 duplicate-text "https://api.example.com/v4" is already the value of a.api (API) at src/a.ts:2. Import that constant instead of declaring the text again, or write @hime5-distinct <reason> beside @hime5 when a change to one must not change the other. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      "src/b.ts:16 owner-annotation @hime5-distinct is unnecessary on LONELY because its values do not overlap any other owner.",
+      'src/b.ts:7 duplicate-text "https://api.example.com/v4" is already the value of a.api (API) at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
     ],
   },
   {
@@ -214,8 +200,8 @@ export const MODES = ["fast-mode", "slow-mode"] as const;
 `,
     },
     expected: [
-      'src/a.ts:2 owner-value-set The values "Cargo.toml" | "pom.xml" are owned by sorter.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and derive this set from it, or write @hime5-distinct <reason> beside @hime5 when a change to the owner must not change this set.',
-      'src/a.ts:3 owner-value-set The values "fast-mode" | "slow-mode" are owned by sorter.modes (MODES) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
+      'src/a.ts:2 owner-value-set The values "Cargo.toml" | "pom.xml" are owned by sorter.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and derive this set from it. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:3 owner-value-set The values "fast-mode" | "slow-mode" are owned by sorter.modes (MODES) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
     ],
   },
 ];

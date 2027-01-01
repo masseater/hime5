@@ -189,10 +189,7 @@ const reportsAnnotationsThatCannotRegisterAnOw = Effect.gen(
       "src/owners.ts:2 owner-annotation",
       "src/owners.ts:2 duplicate-value-set",
       "src/owners.ts:6 owner-annotation",
-      "src/owners.ts:6 duplicate-value-set",
-      "src/owners.ts:8 owner-value-set",
       "src/owners.ts:10 owner-annotation",
-      "src/owners.ts:12 owner-value-set",
     ]);
   },
 );
@@ -283,10 +280,7 @@ const judgesDuplicatesByConceptAlone = Effect.gen(function* judgesDuplicatesByCo
       [
         "/** @hime5 theme.modes */",
         'export const MODES = ["light", "dark"] as const;',
-        "/**",
-        " * @hime5 print.modes",
-        " * @hime5-distinct Print paper modes are independent of UI theme modes",
-        " */",
+        "/** @hime5 print.modes */",
         'export const PRINT_MODES = ["light", "dark"] as const;',
         "/** @hime5 theme.modes */",
         'export const DEFAULT_MODE = "light";',
@@ -296,7 +290,7 @@ const judgesDuplicatesByConceptAlone = Effect.gen(function* judgesDuplicatesByCo
     ),
   });
 
-  expect(findings).toStrictEqual(["src/a.ts:9 owner-annotation"]);
+  expect(findings).toStrictEqual(["src/a.ts:6 owner-annotation"]);
 });
 
 /** @hime5 hime5.test.owners.reports-the-same-unregistered-set-declared-twice */
@@ -479,10 +473,7 @@ const leavesTestConstantsOutOfOwners = Effect.gen(function* leavesTestConstantsO
     "src/use.ts": 'export type Status = "draft" | "published" | "archived";\n',
   });
 
-  expect(findings).toStrictEqual([
-    "src/statuses.test.ts:2 duplicate-value-set",
-    "src/use.ts:1 duplicate-value-set",
-  ]);
+  expect(findings).toStrictEqual(["src/use.ts:1 duplicate-value-set"]);
 });
 
 layer(fixtureLayer)("repository owners", (it) => {
@@ -1004,51 +995,6 @@ layer(fixtureLayer)("type concepts", (it) => {
   );
 });
 
-/** @hime5 hime5.test.value-identity.distinct-fixture */
-const DISTINCT_FIXTURE: Readonly<Record<string, string>> = {
-  "src/base.ts": pipe(
-    ["/** @hime5 ui.theme */", 'export const UI_THEMES = ["light", "dark"] as const;', ""],
-    Arr.join("\n"),
-  ),
-  "src/valid.ts": pipe(
-    [
-      "/**",
-      " * @hime5 print.paper-tone",
-      " * @hime5-distinct Paper tone options share names with screen themes only in v1",
-      " */",
-      'export const PAPER_TONES = ["dark", "light"] as const;',
-      "/**",
-      " * @hime5 css.media-scheme",
-      " * @hime5-distinct CSS prefers-color-scheme media query vocabulary",
-      " */",
-      'export type CssMediaScheme = "light" | "dark" | "no-preference";',
-      "",
-    ],
-    Arr.join("\n"),
-  ),
-  "src/invalid.ts": pipe(
-    [
-      "/**",
-      " * @hime5 bad.empty-reason",
-      " * @hime5-distinct",
-      " */",
-      'export const EMPTY_REASON = ["light", "dark"] as const;',
-      "/**",
-      " * @hime5 bad.no-overlap",
-      " * @hime5-distinct Unrelated unique values do not overlap any owner",
-      " */",
-      'export const NO_OVERLAP = ["unique-one", "unique-two"] as const;',
-      "/**",
-      " * @hime5 bad.scalar",
-      " * @hime5-distinct Scalar is not a finite value set",
-      " */",
-      "export const SCALAR = 42;",
-      "",
-    ],
-    Arr.join("\n"),
-  ),
-};
-
 /** @hime5 hime5.test.value-identity.blocks-cross-owner-raw-sets */
 const blocksCrossOwnerRawEqualSubsetAndExtendedValueSets = Effect.gen(
   function* blocksCrossOwnerRawEqualSubsetAndExtendedValueSets() {
@@ -1071,13 +1017,9 @@ const blocksCrossOwnerRawEqualSubsetAndExtendedValueSets = Effect.gen(
       "src/duplicates.ts": pipe(
         [
           'import { Schema } from "effect";',
-          "/** @hime5 print.reordered-choice */",
           'export const REORDERED_CHOICE = ["no", "yes"] as const;',
-          "/** @hime5 form.schema-choice */",
           'export const FormChoice = Schema.Literals(["yes", "no"]);',
-          "/** @hime5 css.narrow-modes */",
           'export const NARROW_MODES = ["light", "dark"] as const;',
-          "/** @hime5 export.extended-choice */",
           'export const EXTENDED_CHOICE = ["yes", "no", "maybe"] as const;',
           "/** @hime5 retry.backoff-steps */",
           "export const BACKOFF_STEPS = [3, 2, 1] as const;",
@@ -1088,12 +1030,10 @@ const blocksCrossOwnerRawEqualSubsetAndExtendedValueSets = Effect.gen(
     });
 
     expect(findings).toStrictEqual([
-      "src/canonical.ts:3 owner-extension",
-      "src/canonical.ts:5 owner-value-set",
+      "src/duplicates.ts:2 owner-value-set",
       "src/duplicates.ts:3 owner-value-set",
-      "src/duplicates.ts:5 owner-value-set",
-      "src/duplicates.ts:7 owner-value-set",
-      "src/duplicates.ts:9 owner-extension",
+      "src/duplicates.ts:4 owner-value-set",
+      "src/duplicates.ts:5 owner-extension",
     ]);
   },
 );
@@ -1122,20 +1062,6 @@ const exemptsOwnerDerivedConstantsAndRejectsUnnecessaryTags = Effect.gen(
     });
 
     expect(findings).toStrictEqual(["src/owner.ts:9 concept-tag"]);
-  },
-);
-
-/** @hime5 hime5.test.value-identity.distinct-tag-allowance */
-const enforcesDistinctAllowanceRationaleAndOverlapRequirement = Effect.gen(
-  function* enforcesDistinctAllowanceRationaleAndOverlapRequirement() {
-    const findings = yield* allFindingsIn(DISTINCT_FIXTURE);
-
-    expect(findings).toStrictEqual([
-      "src/invalid.ts:5 owner-annotation",
-      "src/invalid.ts:5 owner-value-set",
-      "src/invalid.ts:10 owner-annotation",
-      "src/invalid.ts:15 owner-annotation",
-    ]);
   },
 );
 
@@ -1231,11 +1157,6 @@ layer(fixtureLayer)("value-set identity and allowances", (it) => {
   it.effect(
     "exempts constants derived from owner symbols and rejects @hime5 tags on them",
     () => exemptsOwnerDerivedConstantsAndRejectsUnnecessaryTags,
-  );
-
-  it.effect(
-    "permits distinct raw value sets only with @hime5-distinct <reason> on overlapping sets",
-    () => enforcesDistinctAllowanceRationaleAndOverlapRequirement,
   );
 
   it.effect(

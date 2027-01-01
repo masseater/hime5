@@ -83,7 +83,7 @@ Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> descr
 vp run hime5 report
 ```
 
-It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, check the reason of every `Distinct value sets` entry, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
+It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, derive every entry under `Values that another declaration holds` from that declaration unless a change to one must not change the other, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
 
 ### Gate CI on the check only
 
@@ -97,7 +97,7 @@ It leaves the declarations above untagged, and the owners it creates turn restat
 
 ### HIGH: Tagging a copy by hand to silence it
 
-A copy with an id of its own still fails `owner-value-set`, `hand-written-names` or `library-value-set`, and adding `@hime5-distinct` to it only moves it into `hime5 report`. Derive it from the owner and give it no tag.
+An id of its own says that the declaration is another concept, so the check lets it pass and `hime5 report` lists it under `Values that another declaration holds`. A copy of the same concept stays a copy that will drift. Derive it from the owner and give it no tag.
 
 ### MEDIUM: Checking a directory that Git does not list
 

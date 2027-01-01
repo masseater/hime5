@@ -49,34 +49,6 @@ export const isClosed = (status: OrderStatus): boolean =>
 `,
 };
 
-/** @hime5 hime5.test.skill-tasks.fix-distinct-allowance */
-export const FIX_DISTINCT_ALLOWANCE: Readonly<Record<string, string>> = {
-  "src/orders.ts": `import { ORDER_STATUS } from "./order-status.ts";
-import type { OrderStatus } from "./order-status.ts";
-
-/**
- * @hime5 shop.orders.open-statuses
- * @hime5-distinct Open statuses are what the order list shows first
- */
-export const OPEN_STATUSES = ["draft", "paid"] as const;
-
-/**
- * @hime5 shop.orders.closed-status
- * @hime5-distinct Closed statuses end the order
- */
-export type ClosedStatus = "shipped" | "cancelled";
-
-/** @hime5 shop.orders.page-size */
-export const PAGE_SIZE = 25;
-
-export const isOpen = (status: OrderStatus): boolean =>
-  status === ORDER_STATUS.draft || status === ORDER_STATUS.paid;
-
-export const isClosed = (status: OrderStatus): boolean =>
-  status === ORDER_STATUS.shipped || status === ORDER_STATUS.cancelled;
-`,
-};
-
 /** @hime5 hime5.test.skill-tasks.fix-new-concept-id */
 export const FIX_NEW_CONCEPT_ID: Readonly<Record<string, string>> = {
   "src/orders.ts": `import { ORDER_STATUS } from "./order-status.ts";
