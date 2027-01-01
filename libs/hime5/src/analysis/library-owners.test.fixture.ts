@@ -496,8 +496,39 @@ export const isOpen = (status: UpstreamStatus): boolean => status === "open";
   },
 ];
 
+/** @hime5 hime5.test.library-owners.palette */
+const PALETTE = `/** @hime5 palette.modes */
+export declare const MODES: readonly ["light", "dark"];
+export interface Page { order: string; limit: number; offset: number; total: number }
+export interface Made<T> { readonly Type: T }
+export declare function struct<T>(fields: T): Made<T>;
+export declare const text: string;
+export declare const count: number;
+`;
+
 /** @hime5 hime5.test.library-owners.library-message-cases */
 export const LIBRARY_MESSAGE_CASES: readonly JudgementCase[] = [
+  {
+    name: "a package that declares its types for import and for require, read from CommonJS",
+    files: {
+      "package.json": '{"name":"@acme/shop","dependencies":{"palette":"1"}}',
+      "node_modules/palette/package.json":
+        '{"name":"palette","version":"1.0.0","exports":{".":{"import":{"types":"./i.d.mts"},"require":{"types":"./i.d.cts"}}}}',
+      "node_modules/palette/i.d.mts": PALETTE,
+      "node_modules/palette/i.d.cts": PALETTE,
+      "src/a.ts": `import { MODES, count, struct, text, type Made, type Page } from "palette";
+export type Mode = (typeof MODES)[number];
+export type Window = Pick<Page, "order" | "limit" | "offset">;
+export const isDark = (mode: Mode): boolean => mode === "dark";
+export const Tied = struct({ order: text, limit: count, offset: count }) satisfies Made<Window>;
+export type Copied = "light" | "dark";
+`,
+    },
+    expected: [
+      'src/a.ts:4 owned-literal "dark" is a value of palette.modes (MODES) at node_modules/palette/i.d.cts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:6 owner-value-set The values "dark" | "light" are owned by palette.modes (MODES) at node_modules/palette/i.d.cts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
   {
     name: "names the place of an owner in every message",
     files: {

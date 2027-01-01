@@ -657,8 +657,8 @@ export type Use = readonly Loc[];
 `,
     },
     expected: [
-      'src/one.ts:1 hand-written-names The names "n-a" | "n-b" are listed by hand, but "n-a" | "n-b" are each written in another module (src/a.ts, src/b.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
-      'src/two.ts:1 hand-written-names The names "n-a" | "n-c" are listed by hand, but "n-a" | "n-c" are each written in another module (src/a.ts, src/c.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/one.ts:1 hand-written-names The names "n-a" | "n-b" are listed by hand, but "n-a" | "n-b" are each written in another module (src/a.ts, src/b.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
+      'src/two.ts:1 hand-written-names The names "n-a" | "n-c" are listed by hand, but "n-a" | "n-c" are each written in another module (src/a.ts, src/c.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
     ],
   },
   {
@@ -686,7 +686,7 @@ export type Use = readonly Loc[];
 `,
     },
     expected: [
-      'src/all.ts:1 hand-written-names The names "four-d" | "one-a" | "three-c" | "two-b" are listed by hand, but "one-a" | "three-c" | "two-b" are each written in another module (src/a.ts, src/c.ts, src/b.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/all.ts:1 hand-written-names The names "four-d" | "one-a" | "three-c" | "two-b" are listed by hand, but "one-a" | "three-c" | "two-b" are each written in another module (src/a.ts, src/c.ts, src/b.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
     ],
   },
   {
@@ -724,7 +724,7 @@ export const pair = { left: "five-e", right: "six-f" };
       'src/b.ts:1 duplicate-text "north-pole" is already the value of a at src/a.ts:1. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/b.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/c.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/poles.ts:1 hand-written-names The names "north-pole" | "south-pole" are listed by hand, but "north-pole" | "south-pole" are each written in another module (src/a.ts, src/b.ts, src/c.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/poles.ts:1 hand-written-names The names "north-pole" | "south-pole" are listed by hand, but "north-pole" | "south-pole" are each written in another module (src/a.ts, src/b.ts, src/c.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
     ],
   },
   {

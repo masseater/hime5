@@ -64,6 +64,7 @@ fn owned_literals<'facts>(
         .filter_map(|literal| {
             let LooseLiteral {
                 place,
+                declared,
                 value,
                 expected_type,
                 accepted,
@@ -75,6 +76,9 @@ fn owned_literals<'facts>(
                 .filter(|owner| {
                     accepted.holds_all(&owner.values)
                         && scope.can_import(owner.concept.package.as_deref())
+                        && !declared
+                            .as_ref()
+                            .is_some_and(|key| owner.derived_from.contains(key))
                 })
                 .map(|owner| (&owner.concept).into())
                 .collect();

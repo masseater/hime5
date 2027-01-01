@@ -349,4 +349,29 @@ Values that another declaration holds (0):
 
 Concepts used in more than one role (0):`,
   },
+  {
+    name: "texts of constants that a list is built from",
+    files: {
+      "src/rules.ts": `/** @hime5 a.alpha-rule */
+export const ALPHA = "alpha-check";
+/** @hime5 a.beta-rule */
+export const BETA = "beta-check";
+/** @hime5 a.rule-names */
+export const RULES = [ALPHA, BETA] as const;
+/** @hime5 a.title */
+export const TITLE = "alpha-check";
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (1):
+- src/rules.ts:8:22 "alpha-check" (expected string) -> a.rule-names (src/rules.ts:6:14)
+
+Values that another declaration holds (1):
+- a.title (src/rules.ts:8:14): "alpha-check" is already the value of a.alpha-rule (ALPHA) at src/rules.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+
+Concepts used in more than one role (0):`,
+  },
 ];

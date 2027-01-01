@@ -3,6 +3,7 @@ use hime5_facts::{
     SiteOutcome, Text, Value, ValueSite, WIDER_SET, describe_concepts, describe_values, has_text,
     is_subset, owned, unique,
 };
+use hime5_installed::ModuleFormat;
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
 
@@ -27,11 +28,12 @@ struct Judge<'run, 'checker, 'load> {
 fn imported_entries<'library>(
     library: &'library Library,
     imported: &FxHashSet<&'static str>,
+    format: ModuleFormat,
 ) -> impl Iterator<Item = &'library Entry> {
     library
         .entries()
         .iter()
-        .filter(|entry| imported.contains(entry.specifier.as_ref()))
+        .filter(move |entry| entry.serves(format) && imported.contains(entry.specifier.as_ref()))
 }
 
 fn names_of(
@@ -81,11 +83,12 @@ impl Judge<'_, '_, '_> {
     }
 
     fn value_site_of(&mut self, site: &Site) -> ValueSite {
-        let built_from = site
-            .declared
-            .map_or_else(Vec::new, |(_, declaration)| {
-                self.project.reader.derivation_sources_of(declaration)
-            })
+        let mut sources = self.project.reader.source_keys_of(site.node);
+        if let Some((own, declaration)) = site.declared {
+            sources.extend(self.project.reader.derivation_sources_of(declaration));
+            sources.retain(|&key| key != own);
+        }
+        let built_from = unique(sources)
             .into_iter()
             .map(|key| self.project.text_of(key))
             .collect();
@@ -204,8 +207,9 @@ impl Judge<'_, '_, '_> {
             return flowing;
         }
         let imported = syntax::imports_of(site.file);
+        let format = self.project.reader.module_format_of(site.file);
         let outline = self.libraries.outline();
-        let is_settled = imported_entries(outline, &imported).all(|entry| {
+        let is_settled = imported_entries(outline, &imported, format).all(|entry| {
             !outline.is_partial(entry) && names_of(outline, entry, &site.values).next().is_none()
         });
         if is_settled {
@@ -213,7 +217,7 @@ impl Judge<'_, '_, '_> {
         }
         let library = self.libraries.complete();
         unique(
-            imported_entries(library, &imported)
+            imported_entries(library, &imported, format)
                 .flat_map(|entry| names_of(library, entry, &site.values)),
         )
     }

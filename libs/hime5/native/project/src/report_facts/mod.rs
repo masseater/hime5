@@ -134,8 +134,10 @@ impl Project<'_> {
             return None;
         }
         let expected_type = self.reader.type_text(t, None);
+        let constant = syntax::enclosing_constant_of(node).and_then(key_of);
         Some(LooseLiteral {
             place: self.place_of(node),
+            declared: constant.map(|key| self.text_of(key)),
             value: value.into(),
             expected_type,
             accepted,

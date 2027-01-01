@@ -1,10 +1,16 @@
 use hime5_facts::paths::is_test_path;
-use hime5_facts::{Declared, Place, ProjectFacts, ValueSite, has_text, is_subset};
+use hime5_facts::{Declared, Naming, Place, ProjectFacts, ValueSite, has_text, is_subset};
 
 pub struct Wholes<'facts>(Vec<&'facts ValueSite>);
 
 fn is_original(whole: &ValueSite, part: &ValueSite) -> bool {
-    let rank = |site: &ValueSite| (site.built_from.is_empty(), site.place.clone());
+    let rank = |site: &ValueSite| {
+        (
+            matches!(site.naming, Naming::Untagged),
+            site.built_from.is_empty(),
+            site.place.clone(),
+        )
+    };
     rank(whole) < rank(part)
 }
 

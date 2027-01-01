@@ -36,7 +36,7 @@ A schema constant that copies the shape is reported the same way. Tie it to the 
 
 The message says why the list is a copy and what to derive it from. A concept id on the list settles only `they are a part of`, because for the other reasons adding one name would still mean editing two places:
 
-- `are each written in another module`: each name is a constant of another module, such as `export const RULE = "alpha-check"` in one file per check. Type those constants with the list (`export const RULE: RuleName = "alpha-check"`), or build the list from them.
+- `are each written in another module`: each name is a constant of another module, such as `export const RULE = "alpha-check"` in one file per check. Build the list from those constants (`[ALPHA, BETA] as const`), or replace the list with a union type that has an `@hime5` id and give each constant that type (`export const RULE: RuleName = "alpha-check"`).
 - `they are a part of <list> at <file>:<line>`: the names are a subset of another list in the same module, or in a module that this one imports or that imports it. Name the list once and select with `Extract` or `Exclude`.
 - `they enumerate the entries of <directory>`: the names are the entries of a directory. Find them with a glob, or derive them from the declaration that names them.
 - `are workspace packages`: derive the names from the workspace manifests or from a property that each package declares.

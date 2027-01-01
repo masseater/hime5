@@ -4,7 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use hime5_installed::Dependency;
+use hime5_installed::{Dependency, ModuleFormat};
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
@@ -57,8 +57,15 @@ pub struct NamedValues {
 
 pub struct Entry {
     pub specifier: Arc<str>,
+    format: Option<ModuleFormat>,
     exports: Vec<Export>,
     named_values: OnceCell<Vec<NamedValues>>,
+}
+
+impl Entry {
+    pub fn serves(&self, format: ModuleFormat) -> bool {
+        self.format.is_none_or(|served| served == format)
+    }
 }
 
 type HeldShape = Option<(P<Node>, Rc<PropertyNames>)>;
@@ -229,8 +236,8 @@ fn counterpart_in(program: &Program, declaration: P<Node>) -> Option<P<Node>> {
 pub fn declarations_in<'dependency>(
     dependency: &'dependency Dependency,
     main: &Program,
-) -> &'dependency str {
-    dependency.resolved(|path| main.get_source_file(path).is_some())
+) -> Vec<(Option<ModuleFormat>, &'dependency str)> {
+    dependency.loaded(|path| main.get_source_file(path).is_some())
 }
 
 impl Library {
@@ -246,11 +253,15 @@ impl Library {
         let mut reader = Reader::new(&mut checker, program);
         let entries = dependencies
             .iter()
-            .filter_map(|dependency| {
-                let declarations = declarations_in(dependency, main);
-                let file = program.get_source_file(declarations)?;
+            .flat_map(|dependency| {
+                let declarations = declarations_in(dependency, main).into_iter();
+                declarations.map(move |(format, path)| (dependency, format, path))
+            })
+            .filter_map(|(dependency, format, path)| {
+                let file = program.get_source_file(path)?;
                 Some(Entry {
                     specifier: dependency.specifier.as_str().into(),
+                    format,
                     exports: exports_of(&mut reader, file),
                     named_values: OnceCell::new(),
                 })
@@ -369,11 +380,11 @@ impl Library {
         found
     }
 
-    pub fn shapes_named(&self, names: &[&str]) -> Vec<&Shape> {
+    pub fn shapes_named(&self, names: &[&str], format: ModuleFormat) -> Vec<&Shape> {
         let mask = mask_of(names.iter().copied());
         self.shapes()
             .iter()
-            .filter(|shape| shape.holds(names, mask))
+            .filter(|shape| self.entries[shape.entry].serves(format) && shape.holds(names, mask))
             .collect()
     }
 

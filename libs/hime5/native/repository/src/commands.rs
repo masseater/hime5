@@ -1,5 +1,5 @@
-use std::io;
 use std::thread;
+use std::{io, iter};
 
 use hime5_facts::{SharedConstants, paths};
 use hime5_installed::package_names;
@@ -58,10 +58,12 @@ pub fn report(root: String, json: bool) -> io::Result<String> {
     let repository = Repository::at(root)?;
     let (judged, facts, faults) = repository.workspace.report_facts();
     if facts.is_empty() {
-        return Err(io::Error::other(format!(
+        let missing = format!(
             "no tsconfig.json under {} reads a TypeScript file",
             repository.root
-        )));
+        );
+        let lines: Vec<String> = iter::once(missing).chain(faults).collect();
+        return Err(io::Error::other(lines.join("\n")));
     }
     let found = hime5_judgement::report(
         paths::base_name(&repository.root),
