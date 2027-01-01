@@ -1,6 +1,6 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, Fallback, Naming, OwnedValue, Owner, ProjectFacts, Rule, SiteOutcome, Value,
-    ValueSite, WIDER_SET, describe_concepts, describe_values, has_text, is_subset, same_values,
+    ACROSS_PACKAGES, Fallback, OwnedValue, Owner, ProjectFacts, Rule, SiteOutcome, Value,
+    ValueSite, WIDER_SET, describe_concepts, describe_values, is_subset, same_values,
 };
 use rustc_hash::FxHashMap;
 
@@ -148,11 +148,7 @@ fn blocking<'facts>(
 ) -> Vec<&'facts Owner> {
     owners
         .into_iter()
-        .filter(|owner| {
-            has_text(shared(owner))
-                || matches!(site.naming, Naming::Untagged)
-                    && owner.concept.place.file == site.place.file
-        })
+        .filter(|owner| site.may_restate(shared(owner), &owner.concept.place.file))
         .collect()
 }
 

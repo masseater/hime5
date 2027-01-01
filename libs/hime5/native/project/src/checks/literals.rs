@@ -111,7 +111,7 @@ fn holder_of(literal: P<Node>) -> Option<P<Node>> {
     match parent.kind() {
         Kind::ArrayLiteralExpression => Some(parent),
         Kind::PropertyAssignment if parent.initializer() == Some(value) => parent.parent(),
-        _ => None,
+        _ => Some(value),
     }
 }
 

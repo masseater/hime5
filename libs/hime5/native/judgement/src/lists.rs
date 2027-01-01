@@ -140,6 +140,7 @@ impl<'facts> Lists<'facts> {
         list.names.len() * SHARE >= other.names.len()
             && is_subset(&list.names, &other.names)
             && !is_subset(&other.names, &list.names)
+            && !other.site.is_built_from(list.site)
             && self.are_connected(&list.site.place.file, &other.site.place.file)
     }
 

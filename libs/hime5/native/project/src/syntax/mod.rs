@@ -33,6 +33,12 @@ pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
     });
 }
 
+pub fn is_within(node: P<Node>, outer: P<Node>) -> bool {
+    source_file_of(node) == source_file_of(outer)
+        && node.pos() >= outer.pos()
+        && node.end() <= outer.end()
+}
+
 pub fn source_file_of(node: P<Node>) -> P<SourceFile> {
     tsrs_ast::get_source_file_of_node(node).expect("every node of a program has a file")
 }

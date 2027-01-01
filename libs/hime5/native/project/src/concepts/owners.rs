@@ -19,6 +19,7 @@ pub struct Holder {
     pub key: Key,
     pub concept: Concept,
     pub values: Values,
+    pub derived_from: Vec<Key>,
     pub is_hidden: bool,
     pub is_widened: bool,
 }
@@ -62,11 +63,12 @@ impl Project<'_> {
         let placed = self.concept_at(node, key, concept);
         if let Some(values) = self.reader.owner_values_of(node) {
             let sources = self.reader.derivation_sources_of(node);
-            let derived_from = sources.into_iter().map(|key| self.text_of(key)).collect();
+            let derived_from = sources.iter().map(|&key| self.text_of(key)).collect();
             let holder = Holder {
                 key,
                 concept: placed.clone(),
                 values,
+                derived_from: sources,
                 is_hidden: false,
                 is_widened: self.reader.spelled_values_of(node).is_none(),
             };
@@ -131,6 +133,7 @@ impl Project<'_> {
                 key,
                 concept: placed.clone(),
                 values,
+                derived_from: Vec::new(),
                 is_hidden: symbol.is_some_and(|symbol| !self.is_readable(symbol)),
                 is_widened: false,
             };

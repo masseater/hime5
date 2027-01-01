@@ -14,11 +14,10 @@ use crate::syntax::{self, is_module_specifier, key_of, module_declarations_in, s
 const FIELDS: &str = "fields";
 
 fn is_declared_inside(property: P<Symbol>, node: P<Node>) -> bool {
-    property.declarations().iter().any(|&declaration| {
-        source_file_of(declaration) == source_file_of(node)
-            && declaration.pos() >= node.pos()
-            && declaration.end() <= node.end()
-    })
+    property
+        .declarations()
+        .iter()
+        .any(|&declaration| syntax::is_within(declaration, node))
 }
 
 fn spelled_fields_in(node: P<Node>) -> Vec<Cow<'static, str>> {

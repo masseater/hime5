@@ -530,6 +530,39 @@ export type Copied = "light" | "dark";
     ],
   },
   {
+    name: "schemas tied to a library type through a declared type",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/dep/index.d.ts": `export interface Page { order: string; limit: number; offset: number; total: number }
+export interface Made<T> { readonly Type: T }
+export declare function struct<T>(fields: T): Made<T>;
+export declare const text: string;
+export declare const count: number;
+`,
+      "src/a.ts": `import { count, struct, text, type Made, type Page } from "dep";
+export type Window = Pick<Page, "order" | "limit" | "offset">;
+/** @hime5 a.box */
+export type Box = Made<Window>;
+/** @hime5 a.row */
+export type Row = Pick<Page, "order" | "limit"> & Pick<Page, "offset">;
+/** @hime5 a.held */
+export interface Held {
+  readonly Type: Window;
+}
+export const Boxed: Box = struct({ order: text, limit: count, offset: count });
+export const Satisfied = struct({ order: text, limit: count, offset: count }) satisfies Box;
+export const Joined = struct({ order: text, limit: count, offset: count }) satisfies Made<Row>;
+export const Member: Held = struct({ order: text, limit: count, offset: count });
+/** @hime5 a.copied */
+export const Copied = struct({ order: text, limit: count, offset: count });
+`,
+    },
+    expected: [
+      "src/a.ts:16 library-shape This shape copies Page from dep. Derive it from the library type, for example with Pick, instead of copying its properties.",
+    ],
+  },
+  {
     name: "names the place of an owner in every message",
     files: {
       "src/colors.ts": `/** @hime5 app.colors */

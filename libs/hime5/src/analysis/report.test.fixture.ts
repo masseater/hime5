@@ -374,4 +374,49 @@ Values that another declaration holds (1):
 
 Concepts used in more than one role (0):`,
   },
+  {
+    name: "values of an owner that its package does not export",
+    files: {
+      "node_modules/up/package.json": '{"name":"up","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/up/index.d.ts": `/** @hime5 up.status */
+declare const STATUSES: readonly ["open", "closed"];
+export declare function marked(status: (typeof STATUSES)[number]): void;
+export {};
+`,
+      "src/a.ts": `import { marked } from "up";
+export const isOpen = (status: string): boolean => status === "open";
+export const close = (): void => marked("closed");
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):`,
+  },
+  {
+    name: "objects that name their properties after constants",
+    files: {
+      "src/a.ts": `/** @hime5 a.read */
+export const READ = "read";
+/** @hime5 a.write */
+export const WRITE = "write";
+/** @hime5 a.kinds */
+export const KINDS = { READ, WRITE } as const;
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):`,
+  },
 ];

@@ -74,7 +74,8 @@ fn owned_literals<'facts>(
                 .get(&value.borrowed())?
                 .iter()
                 .filter(|owner| {
-                    accepted.holds_all(&owner.values)
+                    !owner.is_hidden
+                        && accepted.holds_all(&owner.values)
                         && scope.can_import(owner.concept.package.as_deref())
                         && !declared
                             .as_ref()
