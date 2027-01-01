@@ -5,6 +5,7 @@ pub const ACROSS_PACKAGES: &str = "If the packages involved do not depend on eac
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Rule {
+    ConceptName,
     ConceptTag,
     DuplicateValueSet,
     HandWrittenNames,

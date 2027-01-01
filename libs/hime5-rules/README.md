@@ -5,6 +5,7 @@
 The official rules for the concept linter [`@r_masseater/hime5`](https://www.npmjs.com/package/@r_masseater/hime5), as a function that returns a config. They keep every concept of a TypeScript repository in one place, for a [Vite+](https://viteplus.dev) repository.
 
 - `concept-tag`: every constant that holds a value and every type that no value derives names its concept with one `@hime5` tag.
+- `concept-name`: the name of a declaration and the last part of its concept id say what it means, not only a number (`ONE`), an order (`FIRST`) or a kind of data (`VALUES`).
 - `owner-annotation`: a concept id is defined once, and a `@hime5-distinct` allowance carries a reason.
 - `owner-value-set` and `owner-extension`: a finite value set is written only by the constant that owns it, and a set that extends an owner is built from it.
 - `owned-literal`: a literal that an owner holds is written through the owner.

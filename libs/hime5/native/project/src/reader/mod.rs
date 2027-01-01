@@ -166,6 +166,10 @@ impl<'checker> Reader<'checker> {
         self.checker.get_type_at_location(node)
     }
 
+    pub fn literal_at(&mut self, name: P<Node>) -> Option<Value<'static>> {
+        literal_value_of(self.type_at(name))
+    }
+
     pub fn contextual_type(&mut self, node: P<Node>) -> Option<P<Type>> {
         self.checker
             .get_contextual_type_exported(node, ContextFlags::None)

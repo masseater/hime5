@@ -1,4 +1,5 @@
 mod clusters;
+mod concept_names;
 mod duplicates;
 mod finding;
 mod lists;
@@ -6,6 +7,7 @@ mod names;
 mod overlaps;
 mod reading;
 mod reporting;
+mod roles;
 mod scan;
 mod tag_fixes;
 

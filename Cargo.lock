@@ -249,6 +249,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tsrs_core",
+ "tsrs_scanner",
 ]
 
 [[package]]

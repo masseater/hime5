@@ -191,7 +191,38 @@ pub struct ProjectFacts {
 pub struct ConceptDetail {
     pub concept: Concept,
     pub values: Vec<OwnedValue>,
+    pub single: Option<OwnedValue>,
     pub properties: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SlotKind {
+    ElementAccess,
+    BinaryOffset,
+    Multiplicative,
+    Comparison,
+    Fallback,
+    CallArgument,
+    PropertyValue,
+    Initializer,
+    Other,
+}
+
+impl fmt::Display for SlotKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(formatter)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Use {
+    pub concept: Text,
+    pub place: Place,
+    pub slot: SlotKind,
+    pub label: Option<String>,
+    pub enclosing: Option<String>,
+    pub expression: String,
 }
 
 #[derive(Clone, Debug)]
@@ -256,4 +287,5 @@ pub struct ReportFacts {
     pub owner_scan: OwnerScan,
     pub concepts: Vec<ConceptDetail>,
     pub literals: Vec<LooseLiteral>,
+    pub uses: Vec<Use>,
 }

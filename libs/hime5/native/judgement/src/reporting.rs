@@ -11,6 +11,7 @@ use super::clusters::{
     self, EqualValues, Member, SimilarShapes, as_text, definitions, equal_values, similar_shapes,
 };
 use super::overlaps::describe;
+use super::roles::{MixedRoles, mixed_roles};
 use super::scan::{Holding, Relation, Scan, relation_of};
 
 #[derive(Debug, Serialize)]
@@ -59,6 +60,8 @@ pub struct Report<'facts> {
     owned_literals: Vec<OwnedLiteral<'facts>>,
     #[serde(rename = "distinctValueSets")]
     distinct_values: Vec<DistinctValues<'facts>>,
+    #[serde(rename = "mixedRoleConcepts")]
+    mixed_roles: Vec<MixedRoles<'facts>>,
 }
 
 fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<&'facts Owner>> {
@@ -177,6 +180,7 @@ pub fn report<'facts>(repository: &'facts str, facts: &'facts [ReportFacts]) -> 
         equal_values: equal_values(&definitions),
         owned_literals: owned_literals(&scan, facts),
         distinct_values: all_distinct_values(&scan),
+        mixed_roles: mixed_roles(facts),
     }
 }
 
@@ -240,11 +244,20 @@ fn text_of(report: &Report<'_>) -> String {
             set.reason
         )
     });
+    let roles = report.mixed_roles.iter().map(|mixed| {
+        let Member { id, location, .. } = mixed.member;
+        format!(
+            "{id} ({location}) {}: {}",
+            describe(std::slice::from_ref(mixed.value)),
+            mixed.roles().join(", ")
+        )
+    });
     [
         section("Similar shapes", similar),
         section("Equal value sets", equal),
         section("Owner literals in non-owner positions", literals),
         section("Distinct value sets", distinct),
+        section("Concepts used in more than one role", roles),
     ]
     .join("\n\n")
 }

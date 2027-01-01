@@ -10,6 +10,8 @@ type RuleName = Parameters<Rule["check"]>[0]["problems"][number]["rule"];
 
 /** @hime5 hime5-rules.index.descriptions */
 const DESCRIPTIONS = {
+  "concept-name":
+    "The name of a declaration and the last part of its concept id say what it means, not only a number, an order or a kind of data",
   "concept-tag":
     "Every module-scope constant that holds a value and every type that no value derives names its concept with one @hime5 tag",
   "duplicate-value-set": "Two untagged places do not write the same finite value set",

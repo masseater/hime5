@@ -6,7 +6,7 @@ use super::finding::{self, Finding};
 use super::names::RepositoryNames;
 use super::overlaps::settle;
 use super::scan::Scan;
-use super::{duplicates, lists, tag_fixes};
+use super::{concept_names, duplicates, lists, tag_fixes};
 
 #[derive(Debug, Serialize)]
 pub struct ConceptEntry<'facts> {
@@ -83,6 +83,7 @@ fn findings<'facts>(
             .map(Finding::from),
     );
     findings.extend(scan.findings());
+    findings.extend(concept_names::findings(&scan.concepts));
     let settled = settle(&scan.owners, facts);
     findings.extend(settled.findings);
     let sites = unique_sites(settled.unowned);
