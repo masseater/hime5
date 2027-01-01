@@ -1,11 +1,12 @@
-use hime5_facts::{Value, has_text, is_subset};
+use hime5_facts::{Value, has_text, is_subset, same_values};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 use super::ProjectFile;
 use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{
-    self, Key, Nodes, collecting, is_module_const, is_module_type, key_of, source_file_of, wrapping,
+    self, Key, Nodes, collecting, collection_types_of, enclosing_constant_of, is_module_const,
+    is_module_type, key_of, source_file_of, spelled_values_in, wrapping,
 };
 
 pub struct Site {
@@ -45,7 +46,7 @@ fn names_a_property(property: P<Node>) -> bool {
 }
 
 fn is_const_initializer(object: P<Node>) -> bool {
-    let outer = wrapping(object);
+    let outer = collecting(object);
     outer.parent().is_some_and(|parent| {
         parent.kind() == Kind::VariableDeclaration && parent.initializer() == Some(outer)
     })
@@ -106,6 +107,19 @@ fn chained(node: P<Node>) -> P<Node> {
     call.map_or(outer, chained)
 }
 
+fn typed_constant_of(node: P<Node>) -> Option<P<Node>> {
+    let constant = enclosing_constant_of(node)?;
+    let types = constant
+        .initializer()
+        .map_or_else(Vec::new, collection_types_of);
+    constant
+        .type_node()
+        .into_iter()
+        .chain(types)
+        .any(|typed| typed.pos() <= node.pos() && node.end() <= typed.end())
+        .then_some(constant)
+}
+
 fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
     let outer = chained(collecting(node));
     outer.parent().filter(|&parent| {
@@ -163,15 +177,15 @@ impl Reader<'_> {
         }
         let t = self.type_from(node);
         let values = literal_union_of(t)?;
+        let spelled = spelled_values_in(node);
+        if !values.iter().any(|value| spelled.contains(value)) {
+            return None;
+        }
         (!self.selects_keys(node, &values) && !self.filters_by(node)).then_some(values)
     }
 
     fn constant_list_values_of(&mut self, list: P<Node>) -> Option<Values> {
         enclosing_declaration_of(list)?;
-        let mut elements = list.elements().iter();
-        if elements.any(|&element| self.has_finite_context(element)) {
-            return None;
-        }
         self.list_values_of(list)
     }
 
@@ -183,7 +197,10 @@ impl Reader<'_> {
                 literal_union_of(t).filter(|values| has_text(values.iter().copied()))
             }
             Kind::ArrayLiteralExpression => {
-                if names_every_element(node) {
+                let mut elements = node.elements().iter();
+                if names_every_element(node)
+                    || elements.any(|&element| self.has_finite_context(element))
+                {
                     return None;
                 }
                 let t = self.type_at(node);
@@ -225,8 +242,16 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn typed_by(&mut self, union: P<Node>, values: &[Value<'_>]) -> Option<P<Node>> {
+        let constant = typed_constant_of(union)?;
+        let t = self.type_at(constant.name()?);
+        self.container_values_of(t)
+            .is_some_and(|held| same_values(&held, values))
+            .then_some(constant)
+    }
+
     fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
-        let enclosing = enclosing_declaration_of(node);
+        let enclosing = enclosing_declaration_of(node).or_else(|| self.typed_by(node, &values));
         let file = source_file_of(node);
         Site {
             node,

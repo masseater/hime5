@@ -10,13 +10,13 @@ use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
-pub use self::collections::{collected_list, collecting};
+pub use self::collections::{collected, collecting, collection_types_of};
 pub use self::declarations::{
-    Key, has_split_blocks, host_of, is_declaration_const, is_module_const, is_module_type, key_of,
-    module_declarations_in,
+    Key, enclosing_constant_of, has_split_blocks, host_of, is_declaration_const, is_module_const,
+    is_module_type, key_of, module_declarations_in,
 };
 pub use self::ids::concept_id_of;
-pub use self::jsdoc::{Annotation, annotations_of, blocks_of, is_marked};
+pub use self::jsdoc::{Annotation, annotations_of, blocks_of, first_annotations_in, is_marked};
 pub use self::literals::{Spans, is_module_specifier, literal_value_at, spelled_values_in};
 pub use self::nodes::{Nodes, nodes_in};
 pub use self::spaces::{is_space, trim, trim_end};
@@ -41,12 +41,14 @@ pub fn end_of(node: P<Node>) -> u32 {
     node.end().expect_source("a parsed node has an end")
 }
 
-pub fn position_of(node: P<Node>, file: P<SourceFile>) -> (usize, usize) {
-    let (line, character) = tsrs_scanner::get_ecma_line_and_utf16_character_of_position(
-        file.get(),
-        start_of(node, file),
-    );
+pub fn position_at(file: P<SourceFile>, offset: u32) -> (usize, usize) {
+    let (line, character) =
+        tsrs_scanner::get_ecma_line_and_utf16_character_of_position(file.get(), offset);
     (line + 1, usize::try_from(character).unwrap_or(0) + 1)
+}
+
+pub fn position_of(node: P<Node>, file: P<SourceFile>) -> (usize, usize) {
+    position_at(file, start_of(node, file))
 }
 
 pub fn utf16_offset(file: P<SourceFile>, offset: u32) -> u32 {
@@ -120,6 +122,7 @@ fn is_alias_declaration(declaration: P<Node>) -> bool {
         Kind::ImportSpecifier
         | Kind::ImportClause
         | Kind::NamespaceImport
+        | Kind::NamespaceExport
         | Kind::ExportSpecifier
         | Kind::ImportEqualsDeclaration => true,
         Kind::ExportAssignment => declaration.expression().is_some_and(names_an_entity),
@@ -165,6 +168,15 @@ pub fn display_name(symbol: P<Symbol>) -> std::borrow::Cow<'static, str> {
         return std::borrow::Cow::Owned(tsrs_ast::escape_internal_symbol_name(name));
     }
     std::borrow::Cow::Borrowed(name)
+}
+
+pub fn without_const_assertions(mut node: P<Node>) -> P<Node> {
+    while let Some(parent) = node.parent().filter(|&parent| {
+        parent.kind() == Kind::ParenthesizedExpression || tsrs_ast::is_const_assertion(parent)
+    }) {
+        node = parent;
+    }
+    node
 }
 
 pub fn is_wrapper(node: P<Node>) -> bool {

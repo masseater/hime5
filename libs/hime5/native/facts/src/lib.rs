@@ -15,7 +15,7 @@ pub use facts::{
 };
 pub use markers::CONCEPT_MARKER;
 pub use place::{Place, Text};
-pub use rule::{ACROSS_PACKAGES, Rule};
+pub use rule::{ACROSS_PACKAGES, Rule, WIDER_SET};
 pub use shared::{SharedConstant, SharedConstants};
 pub use strings::{compare, is_name};
 pub use value::{

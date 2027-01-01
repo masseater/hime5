@@ -46,9 +46,12 @@ const CONCEPTS = definePlugin({ rules: pipe(DESCRIPTIONS, Rec.map(reporting)) })
 /** @hime5 hime5-rules.index.glossary-package */
 const GLOSSARY = "@r_masseater/glossary";
 
+const isPlainWord = (text: string): boolean => /^[\p{L}\p{N}]+$/u.test(text);
+
 const namedTexts = (
   constants: Readonly<Record<string, unknown>>,
-): Readonly<Record<string, string>> => pipe(constants, Rec.filter(Predicate.isString));
+): Readonly<Record<string, string>> =>
+  pipe(constants, Rec.filter(Predicate.isString), Rec.filter(Predicate.not(isPlainWord)));
 
 const memberTexts = (
   constants: Readonly<Record<string, unknown>>,

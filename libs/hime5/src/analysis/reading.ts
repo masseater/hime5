@@ -9,6 +9,7 @@ import { answerOf } from "./native.ts";
 /** @hime5 hime5.reading.reading */
 interface Reading extends Concepts {
   readonly unread: readonly string[];
+  readonly faults: readonly string[];
 }
 
 const isAnswer = (value: unknown): value is Omit<Reading, "root"> =>

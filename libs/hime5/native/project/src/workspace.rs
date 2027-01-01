@@ -76,7 +76,7 @@ impl Workspace {
         }
     }
 
-    fn config_at(&self, path: &str) -> Option<Config> {
+    fn config_at(&self, path: &str) -> Result<Option<Config>, String> {
         let (parsed, _) = tsrs_tsoptions::get_parsed_command_line_of_config_file(
             path,
             None,
@@ -84,15 +84,35 @@ impl Workspace {
             &self.host,
             Some(&*self.host.shared),
         );
-        let parsed = parsed.filter(|parsed| !parsed.file_names().is_empty())?;
-        Some(Config {
+        let Some(parsed) = parsed.filter(|parsed| !parsed.file_names().is_empty()) else {
+            return Ok(None);
+        };
+        if let Some(fault) = parsed.get_config_file_parsing_diagnostics().first() {
+            let file = paths::relative(&self.root, path);
+            let message = fault.localize();
+            return Err(format!("{file} cannot be read: {message}"));
+        }
+        Ok(parsed.compiler_options().map(|options| Config {
             path: path.to_owned(),
-            options: parsed.compiler_options()?,
+            options,
             file_names: parsed.file_names().to_vec(),
-        })
+        }))
     }
 
-    fn files_of(&self, program: &'static Program, config: &Config) -> Vec<ProjectFile> {
+    fn fault_of(&self, file: P<SourceFile>) -> Option<String> {
+        let fault = file.diagnostics().first()?;
+        let (line, _) = syntax::position_at(file, fault.pos()?);
+        let path = paths::relative(&self.root, file.file_name());
+        let message = fault.localize();
+        Some(format!("{path}:{line} does not parse: {message}"))
+    }
+
+    fn files_of(
+        &self,
+        program: &'static Program,
+        config: &Config,
+        faults: &mut Vec<String>,
+    ) -> Vec<ProjectFile> {
         let names: FxHashSet<&str> = config
             .file_names
             .iter()
@@ -104,6 +124,12 @@ impl Workspace {
             .iter()
             .copied()
             .filter(|file| names.contains(file.file_name()) && !file.is_declaration_file())
+            .filter(|&file| {
+                let fault = self.fault_of(file);
+                let is_read = fault.is_none();
+                faults.extend(fault);
+                is_read
+            })
             .map(|source| ProjectFile {
                 source,
                 nodes: nodes_in(source),
@@ -167,7 +193,7 @@ impl Workspace {
         config: &Config,
         dependencies: &[Dependency],
         read: impl FnOnce(&mut Project<'_>, &[ProjectFile], Scan, &Libraries<'_>) -> Found,
-    ) -> Found {
+    ) -> (Found, Vec<String>) {
         let mut roots = config.file_names.clone();
         roots.extend(
             dependencies
@@ -180,7 +206,8 @@ impl Workspace {
         program.bind_source_files();
         let mut checker = program.get_type_checker(&Context::default());
         let reader = Reader::new(&mut checker, program);
-        let files = self.files_of(program, config);
+        let mut faults = Vec::new();
+        let files = self.files_of(program, config, &mut faults);
         let entries: Vec<P<SourceFile>> = dependencies
             .iter()
             .filter(|dependency| dependency.is_marked)
@@ -193,27 +220,34 @@ impl Workspace {
                 .then(|| Arc::new(self.loaded_for(config, dependencies, program, &files)));
             self.library_of(config, dependencies, program, loaded)
         });
-        read(&mut project, &files, scan, &libraries)
+        (read(&mut project, &files, scan, &libraries), faults)
     }
 
     fn each_project<Found: Send + Sync>(
         &self,
-        read: impl Fn(&Config, &[Dependency]) -> Found + Sync,
-    ) -> Vec<Found> {
+        read: impl Fn(&Config, &[Dependency]) -> (Found, Vec<String>) + Sync,
+    ) -> (Vec<Found>, Vec<String>) {
         let region = Region::new_scratch(FIRST_CHUNK);
-        let (parsed, packages) = tsrs_compiler::worker_pool().install(|| {
-            let parsed: Vec<Config> = {
+        let (parsed, packages, mut faults) = tsrs_compiler::worker_pool().install(|| {
+            let mut parsed: Vec<Config> = Vec::new();
+            let mut faults = Vec::new();
+            {
                 let _scope = region.enter();
-                let configs = self.configs.iter();
-                configs.filter_map(|path| self.config_at(path)).collect()
-            };
+                for path in &self.configs {
+                    match self.config_at(path) {
+                        Ok(config) => parsed.extend(config),
+                        Err(fault) => faults.push(fault),
+                    }
+                }
+            }
             let used: Vec<&str> = parsed.iter().map(|config| config.path.as_str()).collect();
             let packages = Packages::on_disk(&self.root, &used);
-            (parsed, packages)
+            (parsed, packages, faults)
         });
         let mut order: Vec<usize> = (0..parsed.len()).collect();
         order.sort_by_key(|&at| std::cmp::Reverse(parsed[at].file_names.len()));
-        let results: Vec<OnceLock<Found>> = parsed.iter().map(|_| OnceLock::new()).collect();
+        let results: Vec<OnceLock<(Found, Vec<String>)>> =
+            parsed.iter().map(|_| OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
         let workers = std::thread::available_parallelism().map_or(1, NonZero::get);
         let kept = Mutex::new(Vec::new());
@@ -235,14 +269,19 @@ impl Workspace {
                     .expect("the system starts a thread for each worker");
             }
         });
-        results
-            .into_iter()
-            .map(|found| found.into_inner().expect("a worker reads every project"))
-            .collect()
+        let read = results.into_iter().map(|found| {
+            let (found, broken) = found.into_inner().expect("a worker reads every project");
+            faults.extend(broken);
+            found
+        });
+        let found = read.collect();
+        faults.sort_unstable();
+        faults.dedup();
+        (found, faults)
     }
 
     #[must_use]
-    pub fn facts(&self, shared: &SharedConstants) -> Vec<ProjectFacts> {
+    pub fn facts(&self, shared: &SharedConstants) -> (Vec<ProjectFacts>, Vec<String>) {
         self.each_project(|config, dependencies| {
             self.with_project(config, dependencies, |project, files, scan, libraries| {
                 facts_of(project, files, scan, libraries, shared)
@@ -251,14 +290,15 @@ impl Workspace {
     }
 
     #[must_use]
-    pub fn report_facts(&self) -> (Vec<ProjectFacts>, Vec<ReportFacts>) {
+    pub fn report_facts(&self) -> (Vec<ProjectFacts>, Vec<ReportFacts>, Vec<String>) {
         let shared = SharedConstants::default();
-        let found = self.each_project(|config, dependencies| {
+        let (found, faults) = self.each_project(|config, dependencies| {
             self.with_project(config, dependencies, |project, files, scan, libraries| {
                 let reported = report_facts_of(project, files, &scan);
                 (facts_of(project, files, scan, libraries, &shared), reported)
             })
         });
-        found.into_iter().unzip()
+        let (judged, reported) = found.into_iter().unzip();
+        (judged, reported, faults)
     }
 }

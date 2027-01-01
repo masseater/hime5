@@ -41,6 +41,7 @@ pub struct Report<'facts> {
     restated_values: Vec<Restated<'facts>>,
     #[serde(rename = "mixedRoleConcepts")]
     mixed_roles: Vec<MixedRoles<'facts>>,
+    faults: &'facts [String],
 }
 
 fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<&'facts Owner>> {
@@ -104,6 +105,7 @@ pub fn report<'facts>(
     names: &RepositoryNames<'_>,
     judged: &'facts [ProjectFacts],
     facts: &'facts [ReportFacts],
+    faults: &'facts [String],
 ) -> Report<'facts> {
     let scan = Scan::new(judged.iter().map(|project| &project.owner_scan));
     let definitions = definitions(facts.iter().flat_map(|project| &project.concepts));
@@ -114,6 +116,7 @@ pub fn report<'facts>(
         owned_literals: owned_literals(&scan, facts),
         restated_values: judge(judged, &scan, names).restated,
         mixed_roles: mixed_roles(facts),
+        faults,
     }
 }
 
@@ -177,14 +180,18 @@ fn text_of(report: &Report<'_>) -> String {
             mixed.roles().join(", ")
         )
     });
-    [
+    let mut sections = vec![
         section("Similar shapes", similar),
         section("Equal value sets", equal),
         section("Owner literals in non-owner positions", literals),
         section("Values that another declaration holds", restated),
         section("Concepts used in more than one role", roles),
-    ]
-    .join("\n\n")
+    ];
+    if !report.faults.is_empty() {
+        let faults = report.faults.iter().cloned();
+        sections.push(section("Files that cannot be read", faults));
+    }
+    sections.join("\n\n")
 }
 
 impl fmt::Display for Report<'_> {

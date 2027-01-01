@@ -31,6 +31,7 @@ pub struct Reading<'facts> {
     owners: Vec<OwnerEntry<'facts>>,
     problems: Vec<Finding<'facts>>,
     unread: Vec<&'facts str>,
+    faults: &'facts [String],
 }
 
 impl<'facts> From<&'facts Concept> for ConceptEntry<'facts> {
@@ -59,6 +60,7 @@ pub fn read<'facts>(
     facts: &'facts [ProjectFacts],
     names: &RepositoryNames<'_>,
     sources: &'facts [String],
+    faults: &'facts [String],
 ) -> Reading<'facts> {
     let scan = Scan::new(facts.iter().map(|project| &project.owner_scan));
     let problems = judge(facts, &scan, names).findings;
@@ -80,5 +82,6 @@ pub fn read<'facts>(
             .map(String::as_str)
             .filter(|file| !files.contains(file))
             .collect(),
+        faults,
     }
 }

@@ -6,8 +6,6 @@ use tsrs_core::P;
 use super::Reader;
 use crate::syntax::{Key, key_of, source_file_of};
 
-const DERIVATION_DEPTH: usize = 4;
-
 fn contract_of(node: P<Node>) -> Option<P<Node>> {
     let parent = node.parent()?;
     match parent.kind() {
@@ -51,22 +49,17 @@ impl Reader<'_> {
     fn collect_source_keys(
         &mut self,
         node: P<Node>,
-        ancestors: &mut Vec<P<Symbol>>,
+        seen: &mut FxHashSet<P<Symbol>>,
         found: &mut Vec<Key>,
     ) {
         for &symbol in self.referenced_symbols(node).iter() {
-            if ancestors.contains(&symbol) {
+            if !seen.insert(symbol) {
                 continue;
             }
             for &declaration in symbol.declarations() {
-                let Some((key, body)) = derivation_of(declaration) else {
-                    continue;
-                };
-                found.push(key);
-                if ancestors.len() < DERIVATION_DEPTH {
-                    ancestors.push(symbol);
-                    self.collect_source_keys(body, ancestors, found);
-                    ancestors.pop();
+                if let Some((key, body)) = derivation_of(declaration) {
+                    found.push(key);
+                    self.collect_source_keys(body, seen, found);
                 }
             }
         }
@@ -77,7 +70,7 @@ impl Reader<'_> {
             return Vec::new();
         };
         let mut found = Vec::new();
-        self.collect_source_keys(body, &mut Vec::new(), &mut found);
+        self.collect_source_keys(body, &mut FxHashSet::default(), &mut found);
         unique(found.into_iter().filter(|&key| key != own))
     }
 }

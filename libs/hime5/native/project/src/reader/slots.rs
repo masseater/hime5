@@ -52,10 +52,13 @@ const fn is_fallback(operator: Kind) -> bool {
     )
 }
 
-fn without_choices(mut node: P<Node>) -> P<Node> {
+pub fn without_choices(mut node: P<Node>) -> P<Node> {
     while let Some(parent) = node.parent() {
         let chooses = match parent.kind() {
             Kind::ParenthesizedExpression => true,
+            Kind::AsExpression | Kind::TypeAssertionExpression => {
+                tsrs_ast::is_const_assertion(parent)
+            }
             Kind::ConditionalExpression => {
                 let conditional = parent.as_conditional_expression();
                 conditional.when_true == node || conditional.when_false == node
@@ -91,7 +94,7 @@ fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
     None
 }
 
-fn returning_function_of(outer: P<Node>) -> Option<P<Node>> {
+pub fn returning_function_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer.parent()?;
     match parent.kind() {
         Kind::ArrowFunction if parent.body() == Some(outer) => Some(parent),
@@ -102,7 +105,7 @@ fn returning_function_of(outer: P<Node>) -> Option<P<Node>> {
     }
 }
 
-fn container_of(outer: P<Node>) -> Option<P<Node>> {
+pub fn container_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer.parent()?;
     match parent.kind() {
         Kind::ArrayLiteralExpression => Some(parent),
@@ -113,7 +116,7 @@ fn container_of(outer: P<Node>) -> Option<P<Node>> {
     }
 }
 
-fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
+pub fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer
         .parent()
         .filter(|parent| parent.kind() == Kind::BinaryExpression)?;
@@ -122,14 +125,17 @@ fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
         .then_some(binary.left)
 }
 
-fn satisfies_annotation_of(expression: P<Node>) -> Option<P<Node>> {
+pub fn asserted_annotation_of(expression: P<Node>) -> Option<P<Node>> {
     let outer = without_choices(expression);
-    outer
+    let parent = outer
         .parent()
-        .filter(|parent| {
-            parent.kind() == Kind::SatisfiesExpression && parent.expression() == Some(outer)
-        })
-        .map(|parent| parent.as_satisfies_expression().type_)
+        .filter(|&parent| syntax::is_wrapper(parent) && !tsrs_ast::is_const_assertion(parent))?;
+    match parent.kind() {
+        Kind::AsExpression => Some(parent.as_as_expression().type_),
+        Kind::TypeAssertionExpression => Some(parent.as_type_assertion().type_),
+        Kind::SatisfiesExpression => Some(parent.as_satisfies_expression().type_),
+        _ => None,
+    }
 }
 
 const fn is_equality(operator: Kind) -> bool {
@@ -166,12 +172,15 @@ pub fn is_value_position(node: P<Node>) -> bool {
             binary.right() == node
                 || (binary.left == node && is_equality(binary.operator_token.kind()))
         }
-        Kind::CaseClause | Kind::SatisfiesExpression => parent.expression() == Some(node),
+        Kind::CaseClause
+        | Kind::SatisfiesExpression
+        | Kind::AsExpression
+        | Kind::TypeAssertionExpression => parent.expression() == Some(node),
         _ => false,
     }
 }
 
-fn comparison_peer_of(expression: P<Node>) -> Option<P<Node>> {
+pub fn comparison_peer_of(expression: P<Node>) -> Option<P<Node>> {
     let parent = expression.parent()?;
     match parent.kind() {
         Kind::BinaryExpression => {
@@ -237,6 +246,13 @@ pub fn alias_declaration_of(alias: P<Symbol>) -> Option<P<Node>> {
         .find(|declaration| declaration.kind() == Kind::TypeAliasDeclaration)
 }
 
+fn is_rest(parameter: P<Node>) -> bool {
+    parameter
+        .as_parameter_declaration()
+        .dot_dot_dot_token()
+        .is_some()
+}
+
 impl Reader<'_> {
     fn argument_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
         let call = expression
@@ -249,7 +265,11 @@ impl Reader<'_> {
         let declaration = self
             .signature_declaration(call)
             .filter(|&declaration| tsrs_ast::is_function_like(declaration))?;
-        declaration.parameters().get(index).copied()
+        let parameters = declaration.parameters();
+        parameters
+            .get(index)
+            .or_else(|| parameters.last().filter(|&&last| is_rest(last)))
+            .copied()
     }
 
     fn attribute_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
@@ -272,7 +292,7 @@ impl Reader<'_> {
         self.destructured_property_of(element)
     }
 
-    fn destructured_property_of(&mut self, element: P<Node>) -> Option<P<Node>> {
+    pub fn destructured_property_of(&mut self, element: P<Node>) -> Option<P<Node>> {
         if element.kind() != Kind::BindingElement {
             return None;
         }
@@ -364,7 +384,7 @@ impl Reader<'_> {
             let slot = self.slot_of(outer);
             let annotations = [
                 slot.and_then(annotation_of),
-                satisfies_annotation_of(outer),
+                asserted_annotation_of(outer),
                 returning_function_of(outer).and_then(|function| function.type_node()),
             ];
             let mut found = Vec::new();
@@ -406,7 +426,7 @@ impl Reader<'_> {
         self.awaited_return_type_of(expression)
             .or_else(|| self.contextual_type(expression))
             .or_else(|| {
-                satisfies_annotation_of(expression).map(|annotation| self.type_from(annotation))
+                asserted_annotation_of(expression).map(|annotation| self.type_from(annotation))
             })
     }
 
@@ -422,7 +442,7 @@ impl Reader<'_> {
             expected.symbols.extend(Self::alias_of(t));
             return expected;
         }
-        satisfies_annotation_of(expression).map_or_else(Expected::default, |annotation| Expected {
+        asserted_annotation_of(expression).map_or_else(Expected::default, |annotation| Expected {
             symbols: self.referenced_symbols(annotation).to_vec(),
             is_nested: false,
         })
@@ -446,22 +466,6 @@ impl Reader<'_> {
     pub fn external_slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {
         self.slot_of(expression)
             .filter(|&slot| self.is_external(slot))
-    }
-
-    pub fn is_given_outside(&mut self, expression: P<Node>, t: P<Type>) -> bool {
-        let mut givers: Vec<P<Node>> = self.slot_of(expression).into_iter().collect();
-        if let Some(peer) = comparison_peer_of(expression) {
-            let named = self.symbol_at(syntax::unwrapped(peer));
-            givers.extend(named.iter().flat_map(|symbol| symbol.declarations()));
-        }
-        givers.extend(
-            Self::alias_of(t)
-                .iter()
-                .flat_map(|symbol| symbol.declarations()),
-        );
-        givers
-            .into_iter()
-            .any(|declaration| self.is_external(declaration))
     }
 
     pub fn slot_target(&mut self, expression: P<Node>) -> Option<String> {

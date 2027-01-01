@@ -9,6 +9,8 @@ use crate::syntax::{
 const OPEN: &str = "/**";
 const CLOSE: &str = "*/";
 const LINE: &str = " * ";
+const PROBE: &str = "probe";
+const PROBED: &str = "\nconst probed = 0;\n";
 
 struct Edit {
     start: usize,
@@ -35,11 +37,13 @@ fn tag_of(concept: &str) -> String {
 }
 
 fn last_block_of(host: P<Node>, file: P<SourceFile>) -> Option<Block> {
-    syntax::blocks_of(host, file)
-        .next_back()
-        .map(|block| Block {
-            start: index_of(start_of(block, file)),
-            end: index_of(end_of(block)),
+    let end = end_of(syntax::blocks_of(host, file).next_back()?);
+    let from = host.pos().expect_source("a parsed node has a start");
+    tsrs_scanner::get_leading_comment_ranges(file.text(), from)
+        .find(|comment| comment.end() == end)
+        .map(|comment| Block {
+            start: index_of(comment.pos()),
+            end: index_of(end),
         })
 }
 
@@ -109,17 +113,43 @@ fn fix_of(file: P<SourceFile>, edit: Edit) -> Fix {
     }
 }
 
+fn inside(text: &str, block: &Block, concept: &str) -> Edit {
+    if text[block.start..block.end].contains('\n') {
+        extended(text, block, concept)
+    } else {
+        widened(text, block, concept)
+    }
+}
+
 pub fn addition_of(declaration: P<Node>, file: P<SourceFile>, concept: &str) -> Fix {
     let text = file.text();
     let host = host_of(declaration);
-    let edit = match last_block_of(host, file) {
-        None => new_block(text, index_of(start_of(host, file)), concept),
-        Some(block) if text[block.start..block.end].contains('\n') => {
-            extended(text, &block, concept)
-        }
-        Some(block) => widened(text, &block, concept),
-    };
+    let edit = last_block_of(host, file).map_or_else(
+        || new_block(text, index_of(start_of(host, file)), concept),
+        |block| inside(text, &block, concept),
+    );
     fix_of(file, edit)
+}
+
+pub fn reads_a_tag_as_text(declaration: P<Node>, file: P<SourceFile>) -> bool {
+    let text = file.text();
+    last_block_of(host_of(declaration), file).is_some_and(|block| {
+        let edit = inside(text, &block, PROBE);
+        let edited = format!(
+            "{}{}{}{PROBED}",
+            &text[block.start..edit.start],
+            edit.replacement,
+            &text[edit.end..block.end]
+        );
+        !matches!(
+            syntax::first_annotations_in(edited).as_slice(),
+            [read] if read.concept == PROBE && !read.described
+        )
+    })
+}
+
+fn trailing_spaces(text: &str) -> usize {
+    text.len() - text.trim_start_matches([' ', '\t']).len()
 }
 
 fn undecorated(text: &str) -> impl Iterator<Item = char> {
@@ -135,29 +165,51 @@ fn whole_block(text: &str, block: &Block, host_start: usize) -> Option<Edit> {
     })
 }
 
-fn tag_line_in(text: &str, block: &Block) -> Option<Edit> {
-    let marker = format!("* {CONCEPT_MARKER} ");
-    let block_text = &text[block.start..block.end];
-    let mut lines = block_text
-        .split('\n')
-        .filter(|line| trim(line).starts_with(&marker));
-    let line = lines.next()?;
-    if lines.next().is_some() {
+fn is_decoration(text: &str) -> bool {
+    undecorated(text).next().is_none()
+}
+
+fn tag_end_in(text: &str, start: usize, concept: &str) -> Option<usize> {
+    let named = text[start..].strip_prefix(CONCEPT_MARKER)?;
+    let spaced = named.trim_start_matches([' ', '\t']);
+    spaced
+        .starts_with(concept)
+        .then(|| text.len() - spaced.len() + concept.len())
+}
+
+fn tag_in(text: &str, block: &Block, annotation: &Annotation) -> Option<Edit> {
+    let start = index_of(annotation.start);
+    let end = tag_end_in(text, start, &annotation.concept)?;
+    let (open, close) = (block.start + OPEN.len(), block.end - CLOSE.len());
+    if start < open || end > close {
         return None;
     }
-    let start = block.start + block_text.find(line)?;
-    let end = start + line.len();
-    if end == block.end {
-        return Some(Edit {
-            start: block.start + trim_end(&text[block.start..start]).len(),
-            end: end - CLOSE.len(),
+    let line_start = line_start_at(text, start).max(open);
+    let line_end = text[end..close].find('\n').map_or(close, |at| end + at);
+    let is_alone = is_decoration(&text[line_start..start]) && is_decoration(&text[end..line_end]);
+    let kept = trim_end(&text[open..start]).len() + open;
+    Some(if !is_alone || line_start == open {
+        Edit {
+            start: kept,
+            end: if is_alone {
+                end + trailing_spaces(&text[end..line_end])
+            } else {
+                end
+            },
+            replacement: String::new(),
+        }
+    } else if line_end == close {
+        Edit {
+            start: trim_end(&text[open..line_start]).len() + open,
+            end: close,
             replacement: format!("\n{} ", indent_at(text, block.start)),
-        });
-    }
-    Some(Edit {
-        start,
-        end: end + 1,
-        replacement: String::new(),
+        }
+    } else {
+        Edit {
+            start: line_start,
+            end: line_end + 1,
+            replacement: String::new(),
+        }
     })
 }
 
@@ -179,8 +231,10 @@ pub fn removal_of(
         .collect();
     let edit = if undecorated(body).eq(undecorated(&tags)) {
         whole_block(text, &block, index_of(start_of(host, file)))
+    } else if let [annotation] = annotations {
+        tag_in(text, &block, annotation)
     } else {
-        tag_line_in(text, &block)
+        None
     };
     edit.map(|edit| fix_of(file, edit))
 }
