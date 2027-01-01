@@ -317,8 +317,68 @@ export type Gathered = ReadonlySet<"up" | "down">;
 `,
     },
     expected: [
-      "src/cart.ts:1 concept-tag CartStatus is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it. Its values are a part of the set at src/order.ts:1, so derive it from that set, or choose the id by hand when it is another concept.",
+      "src/cart.ts:1 concept-tag CartStatus is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it. The set at src/order.ts:1 holds its values, so derive it from that set, or choose the id by hand when it is another concept.",
       "src/order.ts:1 concept-tag ORDER holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "a set without a tag that a set reported for another reason holds",
+    files: {
+      "src/mail.ts": `/** @hime5 mail.ends */
+export const ENDS = ["draft", "sent"] as const;
+`,
+      "src/letter.ts": `export type Letter = "draft" | "queued" | "sent";
+`,
+      "src/open.ts": `export const OPEN = ["draft", "queued"] as const;
+`,
+    },
+    expected: [
+      'src/letter.ts:1 owner-extension This set adds "queued" to mail.ends (ENDS) at src/mail.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/open.ts:1 concept-tag OPEN holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it. The set at src/letter.ts:1 holds its values, so derive it from that set, or choose the id by hand when it is another concept.",
+    ],
+  },
+  {
+    name: "a set without a tag that a set built from others holds",
+    files: {
+      "src/rights.ts": `export const BASE = ["read", "write"] as const;
+export const RIGHTS = [...BASE, "admin"] as const;
+`,
+      "src/access.ts": `export type Access = "read" | "write" | "admin";
+`,
+    },
+    expected: [
+      "src/access.ts:1 concept-tag Access is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it. The set at src/rights.ts:2 holds its values, so derive it from that set, or choose the id by hand when it is another concept.",
+      "src/rights.ts:1 concept-tag BASE holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/rights.ts:2 concept-tag RIGHTS holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "copies and owners written as tuple types, Readonly types, sets and objects",
+    files: {
+      "src/owner.ts": `/** @hime5 o.ways */
+export const WAYS = new Set(["up", "down"] as const);
+`,
+      "src/copies.ts": `export const COPY: readonly ["up", "down"] = ["up", "down"];
+export type Both = readonly ["up", "down"];
+export type Sides = Readonly<("up" | "down")[]>;
+`,
+      "src/others.ts": `/** @hime5 p.turns */
+export const TURNS: readonly ["up", "down"] = ["up", "down"];
+/** @hime5 p.moves */
+export type Moves = readonly ["up", "down"];
+/** @hime5 p.keys */
+export type Keys = Readonly<Set<"up" | "down">>;
+/** @hime5 p.labels */
+export const LABELS = { left: "up", right: "down" } as const satisfies Record<
+  string,
+  "up" | "down"
+>;
+`,
+    },
+    expected: [
+      'src/copies.ts:1 owner-value-set The values "down" | "up" are owned by p.turns (TURNS) at src/others.ts:2, p.labels (LABELS) at src/others.ts:8, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:2 owner-value-set The values "down" | "up" are owned by p.turns (TURNS) at src/others.ts:2, p.labels (LABELS) at src/others.ts:8, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:3 owner-value-set The values "down" | "up" are owned by p.turns (TURNS) at src/others.ts:2, p.labels (LABELS) at src/others.ts:8, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {

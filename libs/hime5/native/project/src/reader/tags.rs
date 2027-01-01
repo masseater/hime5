@@ -111,7 +111,7 @@ impl Reader<'_> {
             Kind::TypeAliasDeclaration => {
                 let type_node = declaration.type_node()?;
                 if self.is_derived_type(declaration)
-                    || syntax::held_type(type_node).kind() != Kind::UnionType
+                    || !syntax::is_set_type(syntax::held_type(type_node))
                     || !self.has_no_value_sources(type_node, declaration)
                 {
                     return None;

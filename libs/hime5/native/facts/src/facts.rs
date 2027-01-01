@@ -87,6 +87,7 @@ pub struct ValueSite {
     pub declared: Option<Declared>,
     pub naming: Naming,
     pub values: Vec<OwnedValue>,
+    pub built_from: Vec<Text>,
 }
 
 #[derive(Clone, Debug)]

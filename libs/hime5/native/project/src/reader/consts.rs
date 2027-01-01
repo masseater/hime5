@@ -141,8 +141,7 @@ impl Reader<'_> {
 
     pub fn spelled_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
         let t = self.type_at(declaration.name()?);
-        self.finite_values_of(t)
-            .or_else(|| self.object_values_of(t))
+        self.container_values_of(t)
     }
 
     fn collected_values_of(&mut self, collected: P<Node>) -> Option<Values> {

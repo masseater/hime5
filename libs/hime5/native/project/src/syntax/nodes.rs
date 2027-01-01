@@ -70,6 +70,7 @@ impl Collector {
         matches!(
             kind,
             Kind::UnionType
+                | Kind::TupleType
                 | Kind::EnumDeclaration
                 | Kind::ArrayLiteralExpression
                 | Kind::ObjectLiteralExpression

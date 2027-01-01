@@ -2,6 +2,7 @@ use hime5_facts::{NewTag, Place, ProjectFacts, Rule, TagFix};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::finding::Finding;
+use super::wholes::Wholes;
 
 fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, &NewTag> {
     facts
@@ -14,15 +15,12 @@ fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, &NewTag> {
         .collect()
 }
 
-pub fn attach<'facts>(
-    facts: &'facts [ProjectFacts],
-    wholes: &FxHashMap<&Place, &Place>,
-    findings: &mut [Finding<'facts>],
-) {
+pub fn attach<'facts>(facts: &'facts [ProjectFacts], findings: &mut [Finding<'facts>]) {
     let tags = new_tags(facts);
     if tags.is_empty() {
         return;
     }
+    let wholes = Wholes::new(facts);
     let concepts = facts
         .iter()
         .flat_map(|project| &project.owner_scan.concepts);
@@ -32,11 +30,11 @@ pub fn attach<'facts>(
             continue;
         }
         if let Some(NewTag { concept, fix }) = tags.get(finding.place) {
-            if let Some(whole) = wholes.get(finding.place) {
+            if let Some(whole) = wholes.of(finding.place) {
                 let message = finding.message.to_mut();
-                message.push_str(" Its values are a part of the set at ");
+                message.push_str(" The set at ");
                 message.push_str(&whole.line_text());
-                message.push_str(", so derive it from that set, or choose the id by hand when it is another concept.");
+                message.push_str(" holds its values, so derive it from that set, or choose the id by hand when it is another concept.");
             } else if taken.insert(concept) {
                 finding.fix = Some(fix);
             } else {

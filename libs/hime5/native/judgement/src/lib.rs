@@ -14,6 +14,7 @@ mod scan;
 mod settled;
 mod tag_fixes;
 mod texts;
+mod wholes;
 
 pub use names::RepositoryNames;
 pub use reading::{Reading, read};
