@@ -8,6 +8,7 @@ use super::finding::compare_places;
 use super::overlaps::describe;
 use super::scan::{Holding, Scan, relation_of};
 use crate::facts::{Candidate, Known, LooseLiteral, Owner, ReportFacts};
+use crate::packages::Scope;
 use crate::strings;
 use crate::syntax::is_test_path;
 use crate::value::{OwnedValue, Value};
@@ -72,9 +73,9 @@ fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<
     found
 }
 
-fn can_import(project: &ReportFacts, package: Option<&str>) -> bool {
-    project.owner_scan.package.as_deref() == package
-        || package.is_some_and(|name| project.dependencies.iter().any(|held| held == name))
+fn can_import(scope: &Scope, package: Option<&str>) -> bool {
+    scope.name.as_deref() == package
+        || package.is_some_and(|name| scope.declared.iter().any(|held| held == name))
 }
 
 fn owned_literals<'facts>(
@@ -85,13 +86,8 @@ fn owned_literals<'facts>(
     let mut seen = FxHashSet::default();
     let mut found: Vec<_> = projects
         .iter()
-        .flat_map(|project| {
-            project
-                .literals
-                .iter()
-                .map(move |literal| (project, literal))
-        })
-        .filter_map(|(project, literal)| {
+        .flat_map(|project| &project.literals)
+        .filter_map(|literal| {
             let LooseLiteral {
                 file,
                 line,
@@ -99,13 +95,14 @@ fn owned_literals<'facts>(
                 value,
                 expected_type,
                 accepted,
+                scope,
             } = literal;
             let owners: Vec<Member<'_>> = owners
                 .get(&value.borrowed())?
                 .iter()
                 .filter(|owner| {
                     accepted.holds_all(&owner.values)
-                        && can_import(project, owner.concept.package.as_deref())
+                        && can_import(scope, owner.concept.package.as_deref())
                 })
                 .map(|owner| (&owner.concept).into())
                 .collect();

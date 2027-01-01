@@ -11,10 +11,9 @@ use crate::facts::{FileFacts, Problem, Text};
 use crate::lookup::{Lookup, describe_holders, holder_of};
 use crate::owners::Owner;
 use crate::project::{Key, Project, ProjectFile, key_of};
-use crate::reader::Vocabulary;
 use crate::slots::is_value_position;
 use crate::syntax::{self, source_file_of};
-use crate::value::Value;
+use crate::value::{Value, is_subset};
 
 const REQUIRE: &str = "require";
 
@@ -69,6 +68,10 @@ fn is_definition(node: P<Node>) -> bool {
         })
 }
 
+fn are_nested(left: &[Value<'_>], right: &[Value<'_>]) -> bool {
+    is_subset(left, right) || is_subset(right, left)
+}
+
 pub fn expected_owners_of(
     project: &mut Project<'_>,
     lookup: &mut Lookup,
@@ -76,14 +79,19 @@ pub fn expected_owners_of(
     expected: Option<P<Type>>,
     value: Value<'static>,
 ) -> Vec<Rc<Owner>> {
-    let names_all = |vocabulary: Vocabulary| !vocabulary.admits_unnamed;
-    let Some(t) = expected.filter(|&t| project.reader.vocabulary_of(t).is_some_and(names_all))
-    else {
+    let Some(t) = expected else {
         return Vec::new();
     };
-    let symbols = project.reader.expected_symbols_of(node, t);
-    let mut owners = lookup.owners_behind_all(project, &symbols);
-    owners.retain(|owner| owner.values.contains(&value));
+    let vocabulary = project.reader.vocabulary_of(t);
+    let Some(vocabulary) = vocabulary.filter(|vocabulary| !vocabulary.admits_unnamed) else {
+        return Vec::new();
+    };
+    let expected = project.reader.expected_symbols_of(node, t);
+    let mut owners = lookup.owners_behind_all(project, &expected.symbols);
+    owners.retain(|owner| {
+        owner.values.contains(&value)
+            && (!expected.is_nested || are_nested(&owner.values, &vocabulary.values))
+    });
     owners
 }
 
@@ -107,8 +115,10 @@ impl Project<'_> {
     fn free_values_in(&mut self, file: &ProjectFile, excluded: &Spans) -> Vec<String> {
         let mut found = Vec::new();
         for &node in &file.nodes.literals {
-            if node.kind() == Kind::StringLiteral
-                && is_name(node.text())
+            if matches!(
+                node.kind(),
+                Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
+            ) && is_name(node.text())
                 && is_definition(node)
                 && !is_module_specifier(node)
                 && !excluded.contain(node, file.source)

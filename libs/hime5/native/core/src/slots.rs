@@ -1,9 +1,15 @@
-use tsrs_ast::{Kind, Node, Symbol};
+use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
 use crate::reader::Reader;
 use crate::syntax;
+
+#[derive(Default)]
+pub struct Expected {
+    pub symbols: Vec<P<Symbol>>,
+    pub is_nested: bool,
+}
 
 pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     matches!(
@@ -17,10 +23,24 @@ pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     .flatten()
 }
 
-fn variable_slot(expression: P<Node>) -> Option<P<Node>> {
-    expression.parent().filter(|parent| {
-        parent.kind() == Kind::VariableDeclaration && parent.initializer() == Some(expression)
-    })
+const fn is_initialized(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::VariableDeclaration | Kind::Parameter | Kind::PropertyDeclaration
+    )
+}
+
+fn initialized_slot(expression: P<Node>) -> Option<P<Node>> {
+    expression
+        .parent()
+        .filter(|parent| is_initialized(parent.kind()) && parent.initializer() == Some(expression))
+}
+
+const fn is_fallback(operator: Kind) -> bool {
+    matches!(
+        operator,
+        Kind::QuestionQuestionToken | Kind::BarBarToken | Kind::AmpersandAmpersandToken
+    )
 }
 
 fn without_choices(mut node: P<Node>) -> P<Node> {
@@ -30,6 +50,10 @@ fn without_choices(mut node: P<Node>) -> P<Node> {
             Kind::ConditionalExpression => {
                 let conditional = parent.as_conditional_expression();
                 conditional.when_true == node || conditional.when_false == node
+            }
+            Kind::BinaryExpression => {
+                let binary = parent.as_binary_expression();
+                binary.right() == node && is_fallback(binary.operator_token.kind())
             }
             _ => false,
         };
@@ -58,16 +82,35 @@ fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
     None
 }
 
-fn return_annotation_of(expression: P<Node>) -> Option<P<Node>> {
-    let outer = without_choices(expression);
+fn returning_function_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer.parent()?;
     match parent.kind() {
-        Kind::ArrowFunction if parent.body() == Some(outer) => parent.type_node(),
-        Kind::ReturnStatement if parent.expression() == Some(outer) => {
-            enclosing_function_of(parent.parent()?)?.type_node()
+        Kind::ArrowFunction if parent.body() == Some(outer) => Some(parent),
+        Kind::ReturnStatement | Kind::YieldExpression if parent.expression() == Some(outer) => {
+            enclosing_function_of(parent.parent()?)
         }
         _ => None,
     }
+}
+
+fn container_of(outer: P<Node>) -> Option<P<Node>> {
+    let parent = outer.parent()?;
+    match parent.kind() {
+        Kind::ArrayLiteralExpression => Some(parent),
+        Kind::PropertyAssignment if parent.initializer() == Some(outer) => parent
+            .parent()
+            .filter(|object| object.kind() == Kind::ObjectLiteralExpression),
+        _ => None,
+    }
+}
+
+fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
+    let parent = outer
+        .parent()
+        .filter(|parent| parent.kind() == Kind::BinaryExpression)?;
+    let binary = parent.as_binary_expression();
+    (binary.operator_token.kind() == Kind::EqualsToken && binary.right() == outer)
+        .then_some(binary.left)
 }
 
 fn satisfies_annotation_of(expression: P<Node>) -> Option<P<Node>> {
@@ -100,9 +143,15 @@ pub fn is_value_position(node: P<Node>) -> bool {
         | Kind::ConditionalExpression
         | Kind::ParenthesizedExpression
         | Kind::ArrowFunction
-        | Kind::JsxExpression => true,
+        | Kind::JsxAttribute
+        | Kind::JsxExpression
+        | Kind::YieldExpression => true,
         Kind::CallExpression | Kind::NewExpression => parent.expression() != Some(node),
-        Kind::PropertyAssignment | Kind::VariableDeclaration => parent.initializer() == Some(node),
+        Kind::BindingElement
+        | Kind::Parameter
+        | Kind::PropertyAssignment
+        | Kind::PropertyDeclaration
+        | Kind::VariableDeclaration => parent.initializer() == Some(node),
         Kind::BinaryExpression => {
             let binary = parent.as_binary_expression();
             binary.right() == node
@@ -152,6 +201,35 @@ impl Reader<'_> {
         declaration.parameters().get(index).copied()
     }
 
+    fn attribute_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
+        let held = expression
+            .parent()
+            .filter(|parent| parent.kind() == Kind::JsxExpression)
+            .unwrap_or(expression);
+        let attribute = held
+            .parent()
+            .filter(|parent| parent.kind() == Kind::JsxAttribute)?;
+        let contextual = self.contextual_type(attribute.parent()?)?;
+        let name = tsrs_scanner::get_text_of_node(attribute.as_jsx_attribute().name);
+        self.property_declaration_of(contextual, &name)
+    }
+
+    fn destructured_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
+        let element = expression.parent().filter(|parent| {
+            parent.kind() == Kind::BindingElement && parent.initializer() == Some(expression)
+        })?;
+        let pattern = element
+            .parent()
+            .filter(|parent| parent.kind() == Kind::ObjectBindingPattern)?;
+        let held = self.type_at(pattern);
+        let name = tsrs_scanner::get_text_of_node(element.property_name_or_name()?);
+        self.property_declaration_of(held, &name)
+    }
+
+    fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
+        self.property_of(t, name)?.declarations().first().copied()
+    }
+
     fn property_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
         let assignment = expression
             .parent()
@@ -161,20 +239,34 @@ impl Reader<'_> {
             .filter(|parent| parent.kind() == Kind::ObjectLiteralExpression)?;
         let contextual = self.contextual_type(object)?;
         let name = tsrs_scanner::get_text_of_node(assignment.name()?);
-        self.property_of(contextual, &name)?
-            .declarations()
-            .first()
-            .copied()
+        self.property_declaration_of(contextual, &name)
     }
 
     pub fn slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {
         self.argument_slot(expression)
             .or_else(|| self.property_slot(expression))
-            .or_else(|| variable_slot(expression))
+            .or_else(|| self.attribute_slot(expression))
+            .or_else(|| self.destructured_slot(expression))
+            .or_else(|| initialized_slot(expression))
     }
 
-    fn expression_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Vec<P<Symbol>> {
-        let mut found: Vec<_> = Self::alias_of(t).into_iter().collect();
+    fn annotated_symbols_of(
+        &mut self,
+        expression: P<Node>,
+        passed: &mut Vec<P<Node>>,
+        found: &mut Vec<P<Symbol>>,
+    ) {
+        let expression = syntax::unwrapped(expression);
+        if passed.contains(&expression) {
+            return;
+        }
+        passed.push(expression);
+        if expression.kind() == Kind::AwaitExpression {
+            if let Some(awaited) = expression.expression() {
+                self.annotated_symbols_of(awaited, passed, found);
+            }
+            return;
+        }
         if expression.kind() == Kind::CallExpression {
             let returned = self
                 .signature_declaration(expression)
@@ -183,52 +275,96 @@ impl Reader<'_> {
             if let Some(annotation) = returned {
                 found.extend(self.referenced_symbols(annotation).iter());
             }
-        } else if let Some(symbol) = self.symbol_at(expression) {
-            for annotation in symbol
-                .declarations()
-                .iter()
-                .filter_map(|&found| annotation_of(found))
-            {
+            return;
+        }
+        let Some(symbol) = self.symbol_at(expression) else {
+            return;
+        };
+        for &declaration in symbol.declarations() {
+            if let Some(annotation) = annotation_of(declaration) {
                 found.extend(self.referenced_symbols(annotation).iter());
+            } else if declaration.kind() == Kind::VariableDeclaration
+                && let Some(initializer) = declaration.initializer()
+            {
+                self.annotated_symbols_of(initializer, passed, found);
             }
         }
+    }
+
+    fn expression_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Vec<P<Symbol>> {
+        let mut found: Vec<_> = Self::alias_of(t).into_iter().collect();
+        self.annotated_symbols_of(expression, &mut Vec::new(), &mut found);
         syntax::unique(found)
     }
 
-    fn slot_symbols_of(&mut self, expression: P<Node>) -> Vec<P<Symbol>> {
-        let direct = self.slot_of(expression).and_then(annotation_of);
-        let annotations = [
-            direct,
-            satisfies_annotation_of(expression),
-            return_annotation_of(expression),
-        ];
-        let mut found = Vec::new();
-        for annotation in annotations.into_iter().flatten() {
-            found.extend(self.referenced_symbols(annotation).iter());
+    fn slot_symbols_of(&mut self, expression: P<Node>) -> Expected {
+        let mut outer = without_choices(expression);
+        let mut is_nested = false;
+        loop {
+            let slot = self.slot_of(outer);
+            let annotations = [
+                slot.and_then(annotation_of),
+                satisfies_annotation_of(outer),
+                returning_function_of(outer).and_then(|function| function.type_node()),
+            ];
+            let mut found = Vec::new();
+            for annotation in annotations.into_iter().flatten() {
+                found.extend(self.referenced_symbols(annotation).iter());
+            }
+            if let Some(target) = assigned_target_of(outer) {
+                self.annotated_symbols_of(target, &mut Vec::new(), &mut found);
+            }
+            match container_of(outer) {
+                Some(container) if slot.is_none() && found.is_empty() => {
+                    outer = without_choices(container);
+                    is_nested = true;
+                }
+                _ => {
+                    return Expected {
+                        symbols: found,
+                        is_nested,
+                    };
+                }
+            }
         }
-        found
+    }
+
+    fn awaited_return_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
+        let outer = without_choices(expression);
+        let function = returning_function_of(outer)
+            .filter(|function| function.modifier_flags().intersects(ModifierFlags::Async))?;
+        let returned = self.type_from(function.type_node()?);
+        self.checker
+            .get_awaited_type_exported(returned)
+            .filter(|&awaited| awaited != returned)
     }
 
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
         if let Some(peer) = comparison_peer_of(expression) {
             return Some(self.type_at(peer));
         }
-        self.contextual_type(expression).or_else(|| {
-            satisfies_annotation_of(expression).map(|annotation| self.type_from(annotation))
-        })
+        self.awaited_return_type_of(expression)
+            .or_else(|| self.contextual_type(expression))
+            .or_else(|| {
+                satisfies_annotation_of(expression).map(|annotation| self.type_from(annotation))
+            })
     }
 
-    pub fn expected_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Vec<P<Symbol>> {
+    pub fn expected_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Expected {
         if let Some(peer) = comparison_peer_of(expression) {
-            return self.expression_symbols_of(peer, t);
+            return Expected {
+                symbols: self.expression_symbols_of(peer, t),
+                is_nested: false,
+            };
         }
         if self.contextual_type(expression).is_some() {
-            let alias = Self::alias_of(t);
-            let slots = self.slot_symbols_of(expression);
-            return syntax::unique(alias.into_iter().chain(slots));
+            let mut expected = self.slot_symbols_of(expression);
+            expected.symbols.extend(Self::alias_of(t));
+            return expected;
         }
-        satisfies_annotation_of(expression).map_or_else(Vec::new, |annotation| {
-            self.referenced_symbols(annotation).to_vec()
+        satisfies_annotation_of(expression).map_or_else(Expected::default, |annotation| Expected {
+            symbols: self.referenced_symbols(annotation).to_vec(),
+            is_nested: false,
         })
     }
 }

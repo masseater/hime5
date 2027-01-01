@@ -56,23 +56,22 @@ fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
     }
 }
 
-pub fn literal_values_of(types: impl ExactSizeIterator<Item = P<Type>>) -> Option<Values> {
-    let expected = types.len();
-    if expected < MINIMUM_SET_SIZE {
-        return None;
-    }
-    let mut values = Vec::with_capacity(expected);
+fn literal_values_of(types: impl Iterator<Item = P<Type>>) -> Option<Values> {
+    let mut values = Vec::new();
     for t in types {
         values.push(literal_value_of(t)?);
     }
+    let count = values.len();
     let values = syntax::unique(values);
-    (values.len() == expected).then(|| values.into())
+    (count >= MINIMUM_SET_SIZE && values.len() == count).then(|| values.into())
 }
 
 pub fn literal_union_of(t: P<Type>) -> Option<Values> {
-    t.is_union()
-        .then(|| literal_values_of(t.types().iter().copied()))
-        .flatten()
+    if !t.is_union() {
+        return None;
+    }
+    let is_present = |member: &P<Type>| !member.flags().intersects(TypeFlags::Nullable);
+    literal_values_of(t.types().iter().copied().filter(is_present))
 }
 
 impl<'checker> Reader<'checker> {

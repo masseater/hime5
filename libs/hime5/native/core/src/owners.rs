@@ -46,7 +46,7 @@ impl Project<'_> {
             file: place.file,
             line: place.line,
             column: place.column,
-            package: self.package.clone(),
+            package: self.scope_of(key.file).name.as_deref().map(Into::into),
             upstream: false,
         }
     }

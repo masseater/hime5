@@ -15,22 +15,20 @@ struct Repository {
 }
 
 impl Repository {
-    fn at(root: String) -> Self {
+    fn at(root: String) -> io::Result<Self> {
         let root = if cfg!(windows) {
             root.replace('\\', "/")
         } else {
             root
         };
-        let (listed, generated) = std::thread::scope(|scope| {
-            let generated = scope.spawn(|| git::generated_files_in(&root));
-            (git::files_in(&root), generated.join().unwrap_or_default())
-        });
-        let workspace = Workspace::new(&root, &listed, generated);
-        Self {
+        let listed = git::files_in(&root)?;
+        let generated = git::generated_among(&root, &listed)?;
+        let workspace = Workspace::new(&root, &listed, &generated);
+        Ok(Self {
             root,
             listed,
             workspace,
-        }
+        })
     }
 
     fn names(&self) -> RepositoryNames<'_> {
@@ -48,7 +46,7 @@ fn free_later(held: impl Send + 'static) {
 }
 
 pub fn read_repository(root: String) -> io::Result<String> {
-    let repository = Repository::at(root);
+    let repository = Repository::at(root)?;
     let facts = repository.workspace.facts();
     let answer = serde_json::to_string(&read(&facts, &repository.names()))?;
     free_later((facts, repository));
@@ -56,7 +54,7 @@ pub fn read_repository(root: String) -> io::Result<String> {
 }
 
 pub fn tag_repository(root: String) -> io::Result<String> {
-    let repository = Repository::at(root);
+    let repository = Repository::at(root)?;
     let facts = repository.workspace.facts();
     let answer = format_tagged(&write_missing_tags(Path::new(&repository.root), &facts)?);
     free_later((facts, repository));
@@ -64,7 +62,7 @@ pub fn tag_repository(root: String) -> io::Result<String> {
 }
 
 pub fn report_repository(root: String, json: bool) -> io::Result<String> {
-    let repository = Repository::at(root);
+    let repository = Repository::at(root)?;
     let facts = repository.workspace.report_facts();
     let found = report(paths::base_name(&repository.root), &facts);
     let answer = if json {

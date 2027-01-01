@@ -7,8 +7,6 @@ use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{self, source_file_of, unwrapped};
 use crate::value::{Value, is_subset, same_values};
 
-const MAX_OBJECT_PROPERTIES: usize = 64;
-
 fn number_in(node: P<Node>) -> f64 {
     tsrs_core::jsnum::from_string(node.text()).0
 }
@@ -20,6 +18,12 @@ const fn is_sign(operator: Kind) -> bool {
 pub fn literal_value_at(node: P<Node>) -> Option<Value<'static>> {
     match node.kind() {
         Kind::StringLiteral => Some(Value::Text(node.text())),
+        Kind::NoSubstitutionTemplateLiteral => {
+            let is_tagged = node
+                .parent()
+                .is_some_and(|parent| parent.kind() == Kind::TaggedTemplateExpression);
+            (!is_tagged).then(|| Value::Text(node.text()))
+        }
         Kind::NumericLiteral => {
             let signed = node.parent().is_some_and(|parent| {
                 parent.kind() == Kind::PrefixUnaryExpression
@@ -87,21 +91,14 @@ impl Reader<'_> {
         literal_union_of(self.checker.get_type_at_position_exported(signature, 0))
     }
 
-    fn bounded_object_values_of(&mut self, t: P<Type>) -> Option<Values> {
-        if self.properties_of(t).len() > MAX_OBJECT_PROPERTIES {
-            return None;
-        }
-        self.object_values_of(t)
-    }
-
     pub fn container_values_of(&mut self, t: P<Type>) -> Option<Values> {
         self.finite_values_of(t)
             .or_else(|| self.set_element_values_of(t))
-            .or_else(|| self.bounded_object_values_of(t))
+            .or_else(|| self.object_values_of(t))
     }
 
     fn object_values_and_keys_of(&mut self, t: P<Type>) -> Option<Values> {
-        let values = self.bounded_object_values_of(t)?;
+        let values = self.object_values_of(t)?;
         let names = self.properties_of(t).iter().map(|&property| {
             Value::Text(match syntax::display_name(property) {
                 std::borrow::Cow::Borrowed(name) => name,
@@ -159,7 +156,7 @@ impl Reader<'_> {
         let initializer = unwrapped(declaration.initializer()?);
         match initializer.kind() {
             Kind::ArrayLiteralExpression => self.finite_values_of(t),
-            Kind::ObjectLiteralExpression => self.bounded_object_values_of(t),
+            Kind::ObjectLiteralExpression => self.object_values_of(t),
             Kind::CallExpression => self
                 .schema_type_of(t)
                 .and_then(literal_union_of)

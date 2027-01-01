@@ -8,7 +8,7 @@ use crate::project::{Key, Project, key_of};
 use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{self, source_file_of, wrapping};
 use crate::tags::{is_module_const, is_module_type};
-use crate::value::{Value, is_subset};
+use crate::value::{Value, has_text, is_subset};
 
 pub struct Site {
     pub node: P<Node>,
@@ -178,7 +178,7 @@ impl Reader<'_> {
             Kind::UnionType => self.union_values_of(node),
             Kind::EnumDeclaration => {
                 let t = self.type_at(node.name()?);
-                literal_union_of(t)
+                literal_union_of(t).filter(|values| has_text(values.iter().copied()))
             }
             Kind::ArrayLiteralExpression => {
                 if names_every_element(node) {
@@ -215,7 +215,9 @@ impl Reader<'_> {
         self.referenced_symbols(scope)
             .iter()
             .copied()
-            .filter(|&symbol| self.has_source_values(symbol))
+            .filter(|&symbol| {
+                !symbol.declarations().contains(&node) && self.has_source_values(symbol)
+            })
             .collect()
     }
 
