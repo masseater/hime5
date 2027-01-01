@@ -6,11 +6,13 @@ use crate::paths;
 use crate::repository::{
     RepositoryNames, format_report, format_tagged, package_names, read, report, write_missing_tags,
 };
+use crate::syntax;
 use crate::workspace::Workspace;
 
 struct Repository {
     root: String,
     listed: Vec<String>,
+    sources: Vec<String>,
     workspace: Workspace,
 }
 
@@ -24,9 +26,15 @@ impl Repository {
         let listed = git::files_in(&root)?;
         let generated = git::generated_among(&root, &listed)?;
         let workspace = Workspace::new(&root, &listed, &generated);
+        let sources = listed
+            .iter()
+            .filter(|path| syntax::is_source_path(path) && !generated.contains(*path))
+            .cloned()
+            .collect();
         Ok(Self {
             root,
             listed,
+            sources,
             workspace,
         })
     }
@@ -48,7 +56,7 @@ fn free_later(held: impl Send + 'static) {
 pub fn read_repository(root: String) -> io::Result<String> {
     let repository = Repository::at(root)?;
     let facts = repository.workspace.facts();
-    let answer = serde_json::to_string(&read(&facts, &repository.names()))?;
+    let answer = serde_json::to_string(&read(&facts, &repository.names(), &repository.sources))?;
     free_later((facts, repository));
     Ok(answer)
 }

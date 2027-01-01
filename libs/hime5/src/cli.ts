@@ -2,8 +2,8 @@ import type { defineTool } from "@r_masseater/vpa";
 import { Console, Effect, Path } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { answerOf } from "#/native.ts";
-import type { Native } from "#/native.ts";
+import { answerOf } from "#/analysis/index.ts";
+import type { Native } from "#/analysis/index.ts";
 
 type ToolCli = NonNullable<Parameters<typeof defineTool>[0]["cli"]>;
 

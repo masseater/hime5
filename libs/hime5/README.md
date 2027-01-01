@@ -48,7 +48,7 @@ vp exec hime5 --fix
 
 `--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with the id that `hime5 tag` would write, and removes the tag of a declaration that is derived from an owner.
 
-The run fails without a rule turned on, and when no `tsconfig.json` includes any of the `.ts`, `.tsx`, `.mts` and `.cts` files to check. A `tsconfig.json` that only has `references` includes none. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
+The run fails without a rule turned on, and when no `tsconfig.json` reads one of the `.ts`, `.tsx`, `.mts` and `.cts` files to check, which the message names. Add such a file to an `include` or leave it out with `ignores`. A `tsconfig.json` that only has `references` reads none. Declaration files and files that Git marks `linguist-generated` may stay unread. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
 
 ## Commands
 
@@ -73,7 +73,6 @@ const smallOwner = defineRule({
     owners
       .filter(({ values }) => values.length < 3)
       .map(({ file, line, column, id }) => ({
-        rule: "small-owner",
         file,
         line,
         column,

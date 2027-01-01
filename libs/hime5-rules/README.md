@@ -2,7 +2,7 @@
 
 ![Logo](https://raw.githubusercontent.com/masseater/hime5/main/logo.svg)
 
-The official rules for the concept linter [`@r_masseater/hime5`](https://www.npmjs.com/package/@r_masseater/hime5), as functions that return a config. They keep every concept of a TypeScript repository in one place, for a [Vite+](https://viteplus.dev) repository.
+The official rules for the concept linter [`@r_masseater/hime5`](https://www.npmjs.com/package/@r_masseater/hime5), as a function that returns a config. They keep every concept of a TypeScript repository in one place, for a [Vite+](https://viteplus.dev) repository.
 
 - `concept-tag`: every constant that holds a value and every type that no value derives names its concept with one `@hime5` tag.
 - `owner-annotation`: a concept id is defined once, and a `@hime5-distinct` allowance carries a reason.
@@ -13,7 +13,7 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 
 ## Core Concepts
 
-- **Config function**: `recommended()` or `concepts()`, put in `extends` to register the rules.
+- **Config function**: `recommended()`, put in `extends` to register the rules and turn them on.
 - **Concept and owner**: a named idea of the codebase and the one declaration that holds it, as `@r_masseater/hime5` finds them.
 - **Allowance**: a `@hime5-distinct` comment with a reason, which says two equal things are different concepts.
 
@@ -45,7 +45,7 @@ export default defineConfig({
 vp run hime5
 ```
 
-`recommended()` turns on every rule above under the plugin name `concepts`, and `concepts()` gives the same rules on their own. Each rule is turned off one at a time with `"off"`.
+`recommended()` turns on every rule above under the plugin name `concepts`. Each rule is turned off one at a time with `"off"`.
 
 ## Skills
 

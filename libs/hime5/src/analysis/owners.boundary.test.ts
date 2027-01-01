@@ -8,8 +8,9 @@ import {
 import { Array as Arr, Effect, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { readRepository } from "#/reading.ts";
 import type { Problem } from "#/types.ts";
+
+import { readRepository } from "./reading.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -46,7 +47,7 @@ const fixtureRepository = Effect.fn(function* fixtureRepository(
   const defaults = yield* defaultFiles;
   const root = yield* directoryWith({ ...defaults, ...files });
   yield* fixtures.symlink(
-    repositoryFiles.resolve(import.meta.dirname, "..", "node_modules", "effect"),
+    repositoryFiles.resolve(import.meta.dirname, "..", "..", "node_modules", "effect"),
     repositoryFiles.join(root, "node_modules", "effect"),
   );
   return root;

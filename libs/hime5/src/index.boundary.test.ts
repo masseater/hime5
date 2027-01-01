@@ -7,10 +7,9 @@ import { Array as Arr, Effect, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
 import { TestClock } from "effect/testing";
 
-import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
-import type { linter } from "./linter.ts";
+import { definePlugin, defineRule, hime5, nativePlugin } from "./index.ts";
 
-type Hime5Settings = (typeof linter)["settings"]["Type"];
+type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
 
 type Findings = Effect.Success<ReturnType<typeof lintFiles>>;
 
@@ -57,7 +56,6 @@ const local = definePlugin({
         pipe(
           owners,
           Arr.map(({ file, line, column, id }) => ({
-            rule: "owner-count",
             file,
             line,
             column,
@@ -193,6 +191,11 @@ const UNREAD_CASES: readonly UnreadCase[] = [
     name: "the given file is outside every project",
     files: { ...FILES, "scripts/build.ts": "export const BUILD = 6;\n" },
     given: ["scripts/build.ts"],
+  },
+  {
+    name: "one file is outside every project while the others are read",
+    files: { ...FILES, "scripts/build.ts": "export const BUILD = 6;\n" },
+    given: [],
   },
 ];
 
