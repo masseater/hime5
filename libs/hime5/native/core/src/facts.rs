@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+use crate::packages::Scope;
 use crate::value::OwnedValue;
 
 pub type Text = Arc<str>;
@@ -66,7 +67,7 @@ pub struct Candidate {
 
 #[derive(Clone, Debug, Default)]
 pub struct OwnerScan {
-    pub package: Option<Text>,
+    pub packages: Vec<String>,
     pub concepts: Vec<Concept>,
     pub owners: Vec<Owner>,
     pub distinct_candidates: Vec<Candidate>,
@@ -87,7 +88,6 @@ pub struct SitePlace {
 pub struct Comparison {
     pub site: SitePlace,
     pub values: Vec<OwnedValue>,
-    pub excluded: Vec<Text>,
 }
 
 #[derive(Clone, Debug)]
@@ -189,6 +189,7 @@ pub struct LooseLiteral {
     pub value: OwnedValue,
     pub expected_type: String,
     pub accepted: Accepted,
+    pub scope: Arc<Scope>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -196,5 +197,4 @@ pub struct ReportFacts {
     pub owner_scan: OwnerScan,
     pub concepts: Vec<ConceptDetail>,
     pub literals: Vec<LooseLiteral>,
-    pub dependencies: Vec<String>,
 }

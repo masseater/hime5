@@ -171,6 +171,7 @@ impl Project<'_> {
             value: value.into(),
             expected_type,
             accepted,
+            scope: self.scope_of(source_file_of(node)),
         })
     }
 
@@ -194,7 +195,7 @@ impl Project<'_> {
         found
     }
 
-    pub fn report_facts(&mut self, scan: Scan, dependencies: Vec<String>) -> ReportFacts {
+    pub fn report_facts(&mut self, scan: Scan) -> ReportFacts {
         let files = Rc::clone(&self.files);
         let mut concepts = Vec::new();
         for file in files.iter().filter(|file| !file.is_test) {
@@ -209,7 +210,6 @@ impl Project<'_> {
             owner_scan: scan.facts,
             concepts,
             literals,
-            dependencies,
         }
     }
 }

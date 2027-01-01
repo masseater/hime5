@@ -14,39 +14,50 @@ use crate::syntax::{NODE_MODULES, is_declaration_path};
 
 const PACKAGE_JSON: &str = "package.json";
 const NODE_MODULES_DIRECTORY: &str = "node_modules";
-const TYPES_CONDITION: &str = "types";
+const MODULE_FORMATS: [&str; 2] = ["import", "require"];
+const COMMON_CONDITIONS: [&str; 3] = ["types", "node", "default"];
+const INDEX_DECLARATIONS: &str = "index.d.ts";
 const TYPES_SCOPE: &str = "@types/";
 const DECLARATION_SUFFIXES: [&str; 9] = [
     ".d.ts", ".d.mts", ".d.cts", ".ts", ".tsx", ".mts", ".mtsx", ".cts", ".ctsx",
 ];
 const SCRIPT_SUFFIXES: [(&str, &str); 3] =
     [(".js", ".d.ts"), (".mjs", ".d.mts"), (".cjs", ".d.cts")];
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 const FILES_AT_ONCE: usize = 24;
 
 pub struct Dependency {
     pub specifier: String,
-    pub declarations: String,
+    pub declarations: Vec<String>,
     pub is_marked: bool,
-    pub mentions_owner: bool,
 }
 
-pub struct Package {
+impl Dependency {
+    pub fn root(&self) -> &str {
+        &self.declarations[0]
+    }
+
+    pub fn resolved(&self, is_loaded: impl Fn(&str) -> bool) -> &str {
+        let mut declarations = self.declarations.iter().map(String::as_str);
+        if self.is_marked {
+            return self.root();
+        }
+        declarations
+            .find(|path| is_loaded(path))
+            .unwrap_or_else(|| self.root())
+    }
+}
+
+#[derive(Debug)]
+pub struct Scope {
     pub directory: String,
     pub name: Option<String>,
     pub declared: Vec<String>,
-    pub dependencies: Vec<Dependency>,
 }
 
 pub struct Packages {
-    packages: Vec<Package>,
+    dependencies: Vec<Vec<Dependency>>,
     of_configs: Vec<Option<usize>>,
-}
-
-struct Local {
-    directory: String,
-    name: Option<String>,
-    declared: Vec<String>,
-    installed: Vec<Installed>,
 }
 
 struct Installed {
@@ -56,8 +67,7 @@ struct Installed {
 
 struct Declarations {
     specifier: String,
-    path: String,
-    mentions_owner: bool,
+    paths: Vec<String>,
 }
 
 struct Reach {
@@ -89,33 +99,25 @@ struct Installation {
     at: FxHashMap<String, usize>,
 }
 
-#[derive(Default)]
-struct Targets<'json> {
-    typed: Option<&'json str>,
-    first: Option<&'json str>,
-}
-
 fn is_installed(directory: &str) -> bool {
     directory.contains(NODE_MODULES)
 }
 
-fn find_targets<'json>(value: &'json Json, is_typed: bool, found: &mut Targets<'json>) {
+fn holds(condition: &str, format: &str) -> bool {
+    condition == format || COMMON_CONDITIONS.contains(&condition)
+}
+
+fn targets_in<'json>(value: &'json Json, format: &str, found: &mut Vec<&'json str>) {
     match value {
-        Json::Text(file) => {
-            let file = file.strip_prefix("./").unwrap_or(file);
-            found.first = found.first.or(Some(file));
-            if is_typed {
-                found.typed = found.typed.or(Some(file));
-            }
-        }
+        Json::Text(file) => found.push(file.strip_prefix("./").unwrap_or(file)),
         Json::List(items) => {
             for item in items {
-                find_targets(item, is_typed, found);
+                targets_in(item, format, found);
             }
         }
         Json::Map(entries) => {
-            for (key, item) in entries {
-                find_targets(item, key == TYPES_CONDITION, found);
+            for (_, item) in entries.iter().filter(|(key, _)| holds(key, format)) {
+                targets_in(item, format, found);
             }
         }
         Json::Other => {}
@@ -133,17 +135,26 @@ fn subpaths_of(exports: &Json) -> Vec<(&str, &Json)> {
     }
 }
 
-fn declarations_candidate(path: &str) -> Option<String> {
+fn declaration_candidates(path: &str) -> Vec<String> {
     if DECLARATION_SUFFIXES
         .iter()
         .any(|suffix| path.ends_with(suffix))
     {
-        return Some(path.to_owned());
+        return vec![path.to_owned()];
     }
-    SCRIPT_SUFFIXES.iter().find_map(|(suffix, declaration)| {
+    let beside = SCRIPT_SUFFIXES.iter().find_map(|(suffix, declaration)| {
         path.strip_suffix(suffix)
             .map(|stem| format!("{stem}{declaration}"))
-    })
+    });
+    beside.map_or_else(
+        || {
+            vec![
+                format!("{path}.d.ts"),
+                format!("{path}/{INDEX_DECLARATIONS}"),
+            ]
+        },
+        |found| vec![found],
+    )
 }
 
 fn import_name_of(package: &str) -> String {
@@ -236,10 +247,10 @@ impl Places {
 }
 
 impl Installation {
-    fn of(files: &impl Files, locals: &[Local]) -> Self {
+    fn of(files: &impl Files, locals: &[Vec<Installed>]) -> Self {
         let mut places = Places::default();
         let mut names: Vec<Vec<String>> = Vec::new();
-        for installed in locals.iter().flat_map(|local| &local.installed) {
+        for installed in locals.iter().flatten() {
             let at = places.at(installed.directory.clone());
             names.resize_with(places.directories.len(), Vec::new);
             if !names[at].contains(&installed.name) {
@@ -270,10 +281,10 @@ impl Installation {
         }
     }
 
-    fn dependencies_of(&self, local: &Local) -> Vec<Dependency> {
+    fn dependencies_of(&self, local: &[Installed]) -> Vec<Dependency> {
         let mut seen = FxHashSet::default();
         let mut found = Vec::new();
-        for installed in &local.installed {
+        for installed in local {
             let at = self.at[&installed.directory];
             let names = self.names[at].iter();
             for (_, declarations) in names
@@ -284,9 +295,8 @@ impl Installation {
                     if seen.insert(each.specifier.as_str()) {
                         found.push(Dependency {
                             specifier: each.specifier.clone(),
-                            declarations: each.path.clone(),
+                            declarations: each.paths.clone(),
                             is_marked: self.marks[at] || !is_installed(&installed.directory),
-                            mentions_owner: each.mentions_owner,
                         });
                     }
                 }
@@ -299,7 +309,7 @@ impl Installation {
 
 fn manifest_in(files: &impl Files, directory: &str) -> Option<Manifest> {
     let text = files.read(&format!("{directory}/{PACKAGE_JSON}"))?;
-    serde_json::from_slice(&text).ok()
+    serde_json::from_slice(text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(&text)).ok()
 }
 
 fn package_around(files: &impl Files, file: &str, root: &str) -> String {
@@ -317,23 +327,28 @@ fn package_around(files: &impl Files, file: &str, root: &str) -> String {
     }
 }
 
-fn local_in(files: &impl Files, directory: String) -> Local {
+pub fn scope_around(files: &impl Files, file: &str, root: &str) -> Scope {
+    let directory = package_around(files, file, root);
     let manifest = manifest_in(files, &directory).unwrap_or_default();
-    let real = files.real(&directory);
-    let installed = real.iter().flat_map(|real| {
-        manifest.declared().into_iter().filter_map(|name| {
-            Some(Installed {
-                name: name.to_owned(),
-                directory: files.real_below(real, &format!("{NODE_MODULES_DIRECTORY}/{name}"))?,
-            })
-        })
-    });
-    Local {
-        installed: installed.collect(),
+    Scope {
         declared: manifest.names().map(str::to_owned).collect(),
         name: manifest.name,
         directory,
     }
+}
+
+fn local_in(files: &impl Files, directory: &str) -> Vec<Installed> {
+    let manifest = manifest_in(files, directory).unwrap_or_default();
+    let real = files.real(directory);
+    let installed = real.iter().flat_map(|real| {
+        manifest.declared().into_iter().filter_map(|name| {
+            Some(Installed {
+                name: name.to_owned(),
+                directory: installed_directory_of(files, name, real)?,
+            })
+        })
+    });
+    installed.collect()
 }
 
 fn real_path_in(files: &impl Files, directory: &str, path: &str) -> Option<String> {
@@ -350,12 +365,11 @@ fn real_path_in(files: &impl Files, directory: &str, path: &str) -> Option<Strin
 fn first_declarations<'path>(
     files: &impl Files,
     directory: &str,
-    paths: impl IntoIterator<Item = Option<&'path str>>,
+    paths: impl IntoIterator<Item = &'path str>,
 ) -> Option<String> {
     paths
         .into_iter()
-        .flatten()
-        .filter_map(declarations_candidate)
+        .flat_map(declaration_candidates)
         .find_map(|path| real_path_in(files, directory, &path))
 }
 
@@ -371,22 +385,28 @@ fn declarations_of(
         .iter()
         .flat_map(subpaths_of)
         .filter_map(|(subpath, value)| {
-            let mut targets = Targets::default();
-            find_targets(value, false, &mut targets);
-            Some(Declarations {
+            let mut paths: Vec<String> = MODULE_FORMATS
+                .iter()
+                .filter_map(|format| {
+                    let mut targets = Vec::new();
+                    targets_in(value, format, &mut targets);
+                    first_declarations(files, directory, targets)
+                })
+                .collect();
+            paths.dedup();
+            (!paths.is_empty()).then(|| Declarations {
                 specifier: format!("{name}{}", &subpath[1..]),
-                path: first_declarations(files, directory, [targets.typed, targets.first])?,
-                mentions_owner: false,
+                paths,
             })
         })
         .collect();
     if found.iter().all(|each| each.specifier != name) {
         let entries = [&manifest.types, &manifest.typings, &manifest.main];
-        let entry = first_declarations(files, directory, entries.map(Option::as_deref));
+        let named = entries.into_iter().filter_map(Option::as_deref);
+        let entry = first_declarations(files, directory, named.chain([INDEX_DECLARATIONS]));
         found.extend(entry.map(|path| Declarations {
             specifier: name,
-            path,
-            mentions_owner: false,
+            paths: vec![path],
         }));
     }
     found
@@ -460,18 +480,13 @@ fn reach_of(files: &impl Files, directory: &str, manifest: &Manifest) -> Reach {
 
 fn direct_in(files: &impl Files, directory: &str, names: &[String]) -> Direct {
     let manifest = manifest_in(files, directory).unwrap_or_default();
-    let mut declarations: Vec<Vec<Declarations>> = names
+    let declarations: Vec<Vec<Declarations>> = names
         .iter()
         .map(|name| declarations_of(files, name, directory, &manifest))
         .collect();
     let has_declarations = declarations.iter().any(|found| !found.is_empty());
     let reach = (has_declarations && is_installed(directory))
         .then(|| reach_of(files, directory, &manifest));
-    if reach.as_ref().is_none_or(|reach| reach.declares) {
-        for each in declarations.iter_mut().flatten() {
-            each.mentions_owner = mentions_marker(files, &[&each.path]);
-        }
-    }
     Direct {
         declarations,
         reach,
@@ -493,29 +508,24 @@ impl Packages {
             .iter()
             .map(|config| config.map(&mut place_of))
             .collect();
-        let locals: Vec<Local> = directories
-            .into_par_iter()
+        let locals: Vec<Vec<Installed>> = directories
+            .par_iter()
             .with_max_len(1)
             .map(|directory| local_in(files, directory))
             .collect();
         let found = Installation::of(files, &locals);
-        let packages = locals
+        let dependencies = locals
             .into_iter()
-            .map(|local| Package {
-                dependencies: found.dependencies_of(&local),
-                directory: local.directory,
-                name: local.name,
-                declared: local.declared,
-            })
+            .map(|local| found.dependencies_of(&local))
             .collect();
         Self {
-            packages,
+            dependencies,
             of_configs,
         }
     }
 
-    pub fn of_config(&self, at: usize) -> Option<&Package> {
-        self.of_configs[at].map(|at| &self.packages[at])
+    pub fn of_config(&self, at: usize) -> Option<&[Dependency]> {
+        self.of_configs[at].map(|at| &*self.dependencies[at])
     }
 }
 
@@ -526,15 +536,13 @@ mod tests {
 
     fn lines_of(packages: &Packages) -> Vec<String> {
         let mut lines = Vec::new();
-        for package in &packages.packages {
-            let name = package.name.as_deref().unwrap_or("-");
-            lines.push(format!("{} {name}", package.directory));
-            for each in &package.dependencies {
+        for package in &packages.dependencies {
+            for each in package {
                 let marked = if each.is_marked { " marked" } else { "" };
-                let owner = if each.mentions_owner { " owner" } else { "" };
                 lines.push(format!(
-                    "  {} {}{marked}{owner}",
-                    each.specifier, each.declarations
+                    "  {} {}{marked}",
+                    each.specifier,
+                    each.declarations.join(" ")
                 ));
             }
         }
@@ -576,7 +584,6 @@ mod tests {
         assert_eq!(
             lines_around(&files, "/r/tsconfig.json"),
             [
-                "/r -",
                 "  local /r/packages/local/i.d.ts marked",
                 "  plugin /r/node_modules/plugin/i.d.ts marked",
                 "  user /r/node_modules/user/i.d.ts marked",
@@ -615,7 +622,6 @@ mod tests {
         assert_eq!(
             lines_around(&files, "/r/tsconfig.json"),
             [
-                "/r -",
                 "  a /r/node_modules/a/i.d.ts",
                 "  b /r/node_modules/b/i.d.ts",
                 "  c /r/node_modules/c/i.d.ts",
@@ -634,7 +640,7 @@ mod tests {
             .with_link("/r/node_modules/a/t/y", "..");
         assert_eq!(
             lines_around(&files, "/r/tsconfig.json"),
-            ["/r -", "  a /r/node_modules/a/i.d.ts marked owner"]
+            ["  a /r/node_modules/a/i.d.ts marked"]
         );
     }
 
@@ -677,11 +683,9 @@ mod tests {
         assert_eq!(
             lines_of(&found),
             [
-                "/r root",
                 "  @s/n /r/node_modules/@types/s__n/index.d.ts",
                 "  a /r/node_modules/a/a.d.ts marked",
-                "  a/x /r/node_modules/a/x.d.ts marked owner",
-                "/r/b -",
+                "  a/x /r/node_modules/a/x.d.ts marked",
                 "  c /r/b/node_modules/c/c.d.ts marked",
                 "  d /r/b/node_modules/d/lib/d.d.mts",
             ]

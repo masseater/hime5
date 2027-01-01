@@ -39,7 +39,10 @@ impl Collector {
             nodes.annotatable.push(node);
         }
         match kind {
-            Kind::StringLiteral | Kind::NumericLiteral | Kind::PrefixUnaryExpression => {
+            Kind::StringLiteral
+            | Kind::NoSubstitutionTemplateLiteral
+            | Kind::NumericLiteral
+            | Kind::PrefixUnaryExpression => {
                 nodes.literals.push(node);
             }
             Kind::Identifier | Kind::PropertyAccessExpression | Kind::ElementAccessExpression => {

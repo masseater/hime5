@@ -85,7 +85,6 @@ impl Analysis<'_, '_, '_> {
         &mut self,
         site: &Site,
         values: &[Value<'static>],
-        owners: &[Rc<Owner>],
         fallback: Settled,
     ) -> SiteOutcome {
         if site.is_distinct || values.len() < MINIMUM_SET_SIZE {
@@ -94,10 +93,6 @@ impl Analysis<'_, '_, '_> {
         let comparison = Comparison {
             site: self.place_of(site),
             values: values.iter().map(|&value| value.into()).collect(),
-            excluded: owners
-                .iter()
-                .map(|owner| self.project.text_of(owner.key))
-                .collect(),
         };
         SiteOutcome {
             comparison: Some(comparison),
@@ -157,7 +152,7 @@ impl Analysis<'_, '_, '_> {
             .declaration
             .is_some_and(|key| self.lookup.known(key).is_some())
         {
-            return self.compared(site, &added, &owners, Settled::default());
+            return self.compared(site, &added, Settled::default());
         }
         if !holders.is_empty() && !added.is_empty() {
             let message = format!(
@@ -251,7 +246,7 @@ impl Analysis<'_, '_, '_> {
             self.library_settled(at)
         };
         let sites = std::mem::take(&mut self.sites);
-        let outcome = self.compared(&sites[at], &sites[at].values, &[], fallback);
+        let outcome = self.compared(&sites[at], &sites[at].values, fallback);
         self.sites = sites;
         outcome
     }

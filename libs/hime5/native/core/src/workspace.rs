@@ -16,7 +16,7 @@ use crate::files::Disk;
 use crate::library::{Detail, Libraries, Library};
 use crate::nodes::nodes_in;
 use crate::owners::Scan;
-use crate::packages::{Dependency, Package, Packages};
+use crate::packages::{Dependency, Packages};
 use crate::paths;
 use crate::project::{Project, ProjectFile};
 use crate::reader::Reader;
@@ -38,7 +38,7 @@ struct Config {
 pub struct Workspace {
     root: String,
     configs: Vec<String>,
-    generated: FxHashSet<String>,
+    judged: FxHashSet<String>,
     host: ConfigHost,
 }
 
@@ -69,12 +69,16 @@ fn skips_type_checking(file: P<SourceFile>) -> bool {
 }
 
 impl Workspace {
-    pub fn new(root: &str, listed: &[String], generated: FxHashSet<String>) -> Self {
+    pub fn new(root: &str, listed: &[String], generated: &FxHashSet<String>) -> Self {
         tsrs_compiler::enable_lazy_dts();
         Self {
             root: root.to_owned(),
             configs: config_files_in(root, listed),
-            generated,
+            judged: listed
+                .iter()
+                .filter(|&path| !generated.contains(path))
+                .map(|path| format!("{root}/{path}"))
+                .collect(),
             host: ConfigHost {
                 fs: engine::file_system(),
                 cwd: root.to_owned(),
@@ -103,7 +107,7 @@ impl Workspace {
         let names: FxHashSet<&str> = config
             .file_names
             .iter()
-            .filter(|&name| !self.generated.contains(name))
+            .filter(|&name| self.judged.contains(name))
             .map(String::as_str)
             .collect();
         program
@@ -146,11 +150,10 @@ impl Workspace {
             .collect();
         let missing: Vec<String> = dependencies
             .iter()
-            .filter(|dependency| {
-                imported.contains(dependency.specifier.as_str())
-                    && main.get_source_file(&dependency.declarations).is_none()
-            })
-            .map(|dependency| dependency.declarations.clone())
+            .filter(|dependency| imported.contains(dependency.specifier.as_str()))
+            .map(|dependency| dependency.resolved(|path| main.get_source_file(path).is_some()))
+            .filter(|declarations| main.get_source_file(declarations).is_none())
+            .map(str::to_owned)
             .collect();
         let others = (!missing.is_empty()).then(|| self.program_of(config, missing, None));
         Loaded::new(main, others.as_ref())
@@ -166,39 +169,33 @@ impl Workspace {
         let mut seen = FxHashSet::default();
         let roots = dependencies
             .iter()
-            .map(|dependency| &dependency.declarations)
+            .map(|dependency| dependency.resolved(|path| main.get_source_file(path).is_some()))
             .filter(|&declarations| seen.insert(declarations))
-            .cloned()
+            .map(str::to_owned)
             .collect();
         let owner = self.program_of(config, roots, loaded.clone());
         Library::new(owner, main, loaded, dependencies)
     }
 
-    fn has_owners(project: &mut Project<'_>, config: &Config, dependencies: &[Dependency]) -> bool {
-        config.file_names.iter().any(|name| {
-            project
-                .reader
-                .program
-                .get_source_file(name)
-                .is_some_and(|file| project.reader.marks_of(file).owner)
-        }) || dependencies
+    fn has_owners(project: &mut Project<'_>) -> bool {
+        let files = project.reader.program.get_source_files();
+        files
             .iter()
-            .any(|dependency| dependency.mentions_owner)
+            .any(|&file| project.reader.marks_of(file).owner)
     }
 
     fn with_project<Found>(
         &self,
         config: &Config,
-        package: &Package,
+        dependencies: &[Dependency],
         read: impl FnOnce(Project<'_>, Scan) -> Found,
     ) -> Found {
-        let dependencies = &package.dependencies;
         let mut roots = config.file_names.clone();
         roots.extend(
             dependencies
                 .iter()
                 .filter(|dependency| dependency.is_marked)
-                .map(|dependency| dependency.declarations.clone()),
+                .map(|dependency| dependency.root().to_owned()),
         );
         let owner = self.program_of(config, roots, None);
         let program = owner.program;
@@ -206,20 +203,18 @@ impl Workspace {
         let mut checker = program.get_type_checker(&Context::default());
         let reader = Reader::new(&mut checker, program);
         let files = self.files_of(program, config);
-        let name = package.name.as_deref().map(Arc::from);
-        let mut project = Project::new(reader, &self.root, name, &package.directory, files);
-        let mut scan = if Self::has_owners(&mut project, config, dependencies) {
+        let mut project = Project::new(reader, &self.root, files);
+        let mut scan = if Self::has_owners(&mut project) {
             project.scan_owners()
         } else {
             Scan::default()
         };
-        scan.facts.package.clone_from(&project.package);
+        scan.facts.packages = project.package_names();
         read(project, scan)
     }
 
-    fn facts_at(&self, config: &Config, package: &Package) -> ProjectFacts {
-        let dependencies = &package.dependencies;
-        self.with_project(config, package, |mut project, scan| {
+    fn facts_at(&self, config: &Config, dependencies: &[Dependency]) -> ProjectFacts {
+        self.with_project(config, dependencies, |mut project, scan| {
             let program = project.reader.program;
             let files = Rc::clone(&project.files);
             let libraries = Libraries::new(|detail| {
@@ -233,7 +228,7 @@ impl Workspace {
 
     fn each_project<Found: Default + Send + Sync>(
         &self,
-        read: impl Fn(&Config, &Package) -> Found + Sync,
+        read: impl Fn(&Config, &[Dependency]) -> Found + Sync,
     ) -> Vec<Found> {
         let region = Region::new_scratch(FIRST_CHUNK);
         let (parsed, packages) = tsrs_compiler::worker_pool().install(|| {
@@ -268,8 +263,8 @@ impl Workspace {
                     let entered = scratch.enter();
                     while let Some(&at) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
                         let project = parsed[at].as_ref().zip(packages.of_config(at));
-                        let facts =
-                            project.map_or_default(|(config, package)| read(config, package));
+                        let facts = project
+                            .map_or_default(|(config, dependencies)| read(config, dependencies));
                         let _ = results[at].set(facts);
                     }
                     drop(entered);
@@ -288,13 +283,13 @@ impl Workspace {
     }
 
     pub fn facts(&self) -> Vec<ProjectFacts> {
-        self.each_project(|config, package| self.facts_at(config, package))
+        self.each_project(|config, dependencies| self.facts_at(config, dependencies))
     }
 
     pub fn report_facts(&self) -> Vec<ReportFacts> {
-        self.each_project(|config, package| {
-            self.with_project(config, package, |mut project, scan| {
-                project.report_facts(scan, package.declared.clone())
+        self.each_project(|config, dependencies| {
+            self.with_project(config, dependencies, |mut project, scan| {
+                project.report_facts(scan)
             })
         })
     }

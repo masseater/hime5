@@ -255,7 +255,13 @@ impl Reader<'_> {
                 "The JSDoc tags of {name} are split across multiple blocks. Put all tags in a single JSDoc block, one tag per line."
             ));
         }
-        self.annotations_of(declaration).iter().any(|tag| tag.described).then(|| {
+        let annotations = self.annotations_of(declaration);
+        if annotations.len() > 1 {
+            return Some(format!(
+                "{name} has more than one @hime5 tag, so it names more than one concept. Keep one id."
+            ));
+        }
+        annotations.iter().any(|tag| tag.described).then(|| {
             format!(
                 "The concept tag of {name} has a description. Write /** @hime5 <concept-id> */ with nothing after the id, and let the id name what the value means."
             )

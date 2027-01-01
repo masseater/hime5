@@ -154,6 +154,7 @@ impl Manifest {
             .iter()
             .chain(&self.development)
             .chain(&self.peers)
+            .chain(&self.optional)
         {
             match found.iter_mut().find(|(held, _)| held == name) {
                 Some((_, held)) => *held = range,

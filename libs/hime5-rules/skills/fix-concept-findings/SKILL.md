@@ -51,6 +51,7 @@ export const PAGE_SIZE = 25;
 - Effect values that only look constructible need a tag too: `Schema.Literals`, `Schema.Struct`, `Schema.Enum`, `Context.Service`, `HttpApi*`, `Rpc*`, `Toolkit` and `Workflow` constants.
 - No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedErrorClass`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract`, `extends` or an indexed access. A tag on a derived constant or type is itself a `concept-tag` finding.
 - A constant whose type annotation or `satisfies` names an existing type, such as `const EMPTY: readonly CartLine[] = []`, needs no tag but may carry one.
+- An `enum` is never an owner and takes no tag, but one whose values are texts is compared with the owners like any other set.
 - Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept, and its value written elsewhere is not reported.
 - A constant in a test file needs a tag, but it never becomes an owner, and literals in test files are never reported as owned literals.
 
@@ -77,7 +78,7 @@ hime5 compares sets across the whole repository, so a finding can name a place i
 
 ### Write an owner's value through its binding
 
-`owned-literal` means a literal such as `"paid"` stands where the expected type comes from an owner: a comparison, a `switch` case, `satisfies`, a declared return type, a call argument or the initializer of an annotated constant. Name the value through the owner:
+`owned-literal` means a literal such as `"paid"` stands where the expected type comes from an owner: a comparison, a `switch` case, `satisfies`, a declared return type, a call argument, an assignment, a default value, the right side of `??`, a JSX attribute, or the initializer of an annotated constant or property, also inside an array or object there. Name the value through the owner:
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";
@@ -151,6 +152,10 @@ A made-up reason such as `Open statuses are their own concept` makes `vp run him
 ### MEDIUM: Writing a description after the id
 
 `/** @hime5 shop.orders.page-size Rows per page. */` and a description line directly under the `@hime5` line are `concept-tag` findings. Move the prose above the tag in the same block.
+
+### MEDIUM: Naming two concepts in one block
+
+Two `@hime5` lines in one block are a `concept-tag` finding, because a declaration means one thing. Keep the id that names it.
 
 ### MEDIUM: Splitting tags across blocks
 

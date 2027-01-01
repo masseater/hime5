@@ -133,7 +133,7 @@ pub fn has_text<'text>(values: impl IntoIterator<Item = Value<'text>>) -> bool {
 
 fn described(value: Value<'_>) -> String {
     match value {
-        Value::Text(text) => format!("\"{text}\""),
+        Value::Text(text) => serde_json::Value::from(text).to_string(),
         Value::Number(number) => Number(number).to_string(),
     }
 }

@@ -44,7 +44,12 @@ fn last_block_of(host: P<Node>, file: P<SourceFile>) -> Option<Block> {
 
 fn new_block(text: &str, start: usize, concept: &str) -> Edit {
     let indent = indent_at(text, start);
-    let replacement = format!("{OPEN} {} {CLOSE}\n{indent}", tag_of(concept));
+    let before = if trim(&text[line_start_at(text, start)..start]).is_empty() {
+        ""
+    } else {
+        "\n"
+    };
+    let replacement = format!("{before}{OPEN} {} {CLOSE}\n{indent}", tag_of(concept));
     Edit {
         start,
         end: start,
@@ -140,9 +145,17 @@ fn tag_line_in(text: &str, block: &Block) -> Option<Edit> {
         return None;
     }
     let start = block.start + block_text.find(line)?;
+    let end = start + line.len();
+    if end == block.end {
+        return Some(Edit {
+            start: block.start + trim_end(&text[block.start..start]).len(),
+            end: end - CLOSE.len(),
+            replacement: format!("\n{} ", indent_at(text, block.start)),
+        });
+    }
     Some(Edit {
         start,
-        end: start + line.len() + 1,
+        end: end + 1,
         replacement: String::new(),
     })
 }

@@ -6,7 +6,9 @@ use tsrs_ast::{Node, SourceFile};
 use tsrs_core::P;
 
 use crate::facts::{Problem, Text};
+use crate::files::Disk;
 use crate::nodes::Nodes;
+use crate::packages::{Scope, scope_around};
 use crate::paths;
 use crate::reader::Reader;
 use crate::syntax::{self, source_file_of};
@@ -15,6 +17,7 @@ use crate::syntax::{self, source_file_of};
 pub struct Key {
     pub file: P<SourceFile>,
     pub name: &'static str,
+    pub is_type: bool,
 }
 
 pub fn key_of(declaration: P<Node>) -> Option<Key> {
@@ -22,6 +25,7 @@ pub fn key_of(declaration: P<Node>) -> Option<Key> {
     (name.kind() == tsrs_ast::Kind::Identifier).then(|| Key {
         file: source_file_of(declaration),
         name: name.text(),
+        is_type: syntax::is_type_declaration(declaration),
     })
 }
 
@@ -40,30 +44,38 @@ pub struct Place {
 pub struct Project<'checker> {
     pub reader: Reader<'checker>,
     pub root: &'checker str,
-    pub package: Option<Text>,
-    pub package_directory: &'checker str,
     pub files: Rc<[ProjectFile]>,
     pub own: FxHashSet<P<SourceFile>>,
     paths: FxHashMap<P<SourceFile>, Text>,
+    scopes: FxHashMap<String, Arc<Scope>>,
 }
 
 impl<'checker> Project<'checker> {
-    pub fn new(
-        reader: Reader<'checker>,
-        root: &'checker str,
-        package: Option<Text>,
-        package_directory: &'checker str,
-        files: Vec<ProjectFile>,
-    ) -> Self {
+    pub fn new(reader: Reader<'checker>, root: &'checker str, files: Vec<ProjectFile>) -> Self {
         Project {
             reader,
             root,
-            package,
-            package_directory,
             own: files.iter().map(|file| file.source).collect(),
             files: files.into(),
             paths: FxHashMap::default(),
+            scopes: FxHashMap::default(),
         }
+    }
+
+    pub fn scope_of(&mut self, file: P<SourceFile>) -> Arc<Scope> {
+        let name = file.file_name();
+        let root = self.root;
+        let scope = self.scopes.entry(paths::parent(name).to_owned());
+        Arc::clone(scope.or_insert_with(|| Arc::new(scope_around(&Disk, name, root))))
+    }
+
+    pub fn package_names(&mut self) -> Vec<String> {
+        let files = Rc::clone(&self.files);
+        let names = files
+            .iter()
+            .filter_map(|file| self.scope_of(file.source).name.clone());
+        let found: FxHashSet<String> = names.collect();
+        found.into_iter().collect()
     }
 
     pub fn path_of(&mut self, file: P<SourceFile>) -> Text {
@@ -98,6 +110,7 @@ impl<'checker> Project<'checker> {
     }
 
     pub fn text_of(&mut self, key: Key) -> Text {
-        format!("{}#{}", self.path_of(key.file), key.name).into()
+        let meaning = if key.is_type { "type" } else { "value" };
+        format!("{}#{meaning}:{}", self.path_of(key.file), key.name).into()
     }
 }

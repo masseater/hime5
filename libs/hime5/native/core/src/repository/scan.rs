@@ -59,8 +59,10 @@ impl<'facts> Scan<'facts> {
         let found = || scans().flat_map(|scan| &scan.concepts);
         let mut concepts = unique(found());
         concepts.sort_by_key(|concept| !concept.upstream);
-        let packages: FxHashSet<&str> =
-            scans().filter_map(|scan| scan.package.as_deref()).collect();
+        let packages: FxHashSet<&str> = scans()
+            .flat_map(|scan| &scan.packages)
+            .map(String::as_str)
+            .collect();
         let mut owners = unique(scans().flat_map(|scan| &scan.owners));
         owners.retain(|Owner { concept, .. }| !is_published_copy(concept, &packages));
         let candidates = unique(scans().flat_map(|scan| &scan.distinct_candidates));

@@ -14,26 +14,17 @@ pub struct Settled<'facts> {
 struct Owners<'scan, 'facts> {
     all: &'scan [&'facts Owner],
     by_value: FxHashMap<Value<'facts>, Vec<usize>>,
-    empty: Vec<usize>,
 }
 
 impl<'scan, 'facts> Owners<'scan, 'facts> {
     fn new(all: &'scan [&'facts Owner]) -> Self {
         let mut by_value: FxHashMap<Value<'facts>, Vec<usize>> = FxHashMap::default();
-        let mut empty = Vec::new();
         for (index, owner) in all.iter().enumerate() {
-            if owner.values.is_empty() {
-                empty.push(index);
-            }
             for value in &owner.values {
                 by_value.entry(value.borrowed()).or_default().push(index);
             }
         }
-        Owners {
-            all,
-            by_value,
-            empty,
-        }
+        Owners { all, by_value }
     }
 
     fn candidates(&self, comparison: &Comparison) -> Vec<&'facts Owner> {
@@ -41,13 +32,13 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
             .values
             .iter()
             .filter_map(|value| self.by_value.get(&value.borrowed()));
-        let mut indices: Vec<usize> = sharing.chain([&self.empty]).flatten().copied().collect();
+        let mut indices: Vec<usize> = sharing.flatten().copied().collect();
         indices.sort_unstable();
         indices.dedup();
         indices
             .into_iter()
             .map(|index| self.all[index])
-            .filter(|owner| may_own(comparison, owner))
+            .filter(|owner| may_own(&comparison.site, owner))
             .collect()
     }
 
@@ -89,7 +80,7 @@ fn place_of(site: &SitePlace) -> (&str, usize, usize) {
     (&site.file, site.line, site.column)
 }
 
-fn may_own(Comparison { site, excluded, .. }: &Comparison, owner: &Owner) -> bool {
+fn may_own(site: &SitePlace, owner: &Owner) -> bool {
     let is_own_declaration = site
         .declaration
         .as_ref()
@@ -98,7 +89,7 @@ fn may_own(Comparison { site, excluded, .. }: &Comparison, owner: &Owner) -> boo
         .concept
         .as_ref()
         .is_some_and(|id| *id == owner.concept.id || owner.distinct_reason.is_some());
-    !is_own_declaration && !is_named_apart && !excluded.contains(&owner.concept.key)
+    !is_own_declaration && !is_named_apart
 }
 
 fn blocking<'facts>(

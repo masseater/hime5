@@ -222,7 +222,8 @@ impl Library {
         let entries = dependencies
             .iter()
             .filter_map(|dependency| {
-                let file = program.get_source_file(&dependency.declarations)?;
+                let declarations = dependency.resolved(|path| main.get_source_file(path).is_some());
+                let file = program.get_source_file(declarations)?;
                 Some(Entry {
                     specifier: dependency.specifier.as_str().into(),
                     exports: exports_of(&mut reader, file),

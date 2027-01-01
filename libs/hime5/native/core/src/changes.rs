@@ -55,9 +55,10 @@ impl Project<'_> {
         text: &Text,
     ) -> Option<MissingTag> {
         let name = declaration.name()?.text();
-        let module_path = paths::relative(self.package_directory, file.file_name());
-        let package = self.package.clone();
-        let package = package
+        let scope = self.scope_of(file);
+        let module_path = paths::relative(&scope.directory, file.file_name());
+        let package = scope
+            .name
             .as_deref()
             .unwrap_or_else(|| paths::base_name(self.root));
         let concept = concept_id_of(package, &module_path, name).unwrap_or_default();
