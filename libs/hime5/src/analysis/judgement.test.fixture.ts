@@ -326,7 +326,7 @@ export const named = { a: A, b: B } as const;
     expected: [],
   },
   {
-    name: "tsconfig files in build output and hidden directories",
+    name: "reads the tsconfig files that Git lists in any directory",
     files: {
       "src/status.ts": ORDER_STATUS,
       "dist/tsconfig.json": TSCONFIG,
@@ -336,7 +336,7 @@ export const named = { a: A, b: B } as const;
       ".cache/src/a.ts": `export type S = "draft" | "archived";
 `,
     },
-    expected: [],
+    expected: [".cache/src/a.ts:1 owner-value-set", "dist/src/a.ts:1 owner-value-set"],
   },
 ];
 /** @hime5 hime5.test.judgement.message-cases */

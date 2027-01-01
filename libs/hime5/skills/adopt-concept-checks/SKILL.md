@@ -35,7 +35,7 @@ export default defineConfig({
 
 It runs on Node.js 26.13.1 or later.
 
-Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored). Outside a Git repository, such as in a copy without `.git`, it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so check that `git ls-files --cached --others --exclude-standard` lists the files you expect. It also fails on each TypeScript file that no `tsconfig.json` reads, and names it: add it to an `include`, or to `ignores` when it is no code of the repository. A `tsconfig.json` that only has `references` reads nothing, so give each project a `tsconfig.json` with an `include` of its own.
+Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored). Outside a Git repository, such as in a copy without `.git`, it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so check that `git ls-files --cached --others --exclude-standard` lists the files you expect. It also fails on each TypeScript file that no `tsconfig.json` reads, and names it: add it to an `include`, or to `ignores` when it is no code of the repository. A `tsconfig.json` with `"files": []` and `references` reads nothing, so give each project a `tsconfig.json` with an `include` of its own.
 
 ## Core Patterns
 
@@ -57,7 +57,7 @@ What it leaves stays a finding, and the message says what to do:
 - `Its JSDoc is split across multiple blocks`: merge the blocks into one, with `@hime5 <id>` on a line of its own.
 - `Its JSDoc leaves a code fence or an inline tag open`: close it, then write `@hime5 <id>` on a line of its own in the same block.
 - `The id ... is already defined`: the id exists in the repository, in a dependency's `.d.ts`, or was given to an earlier declaration in the same run. If the declaration means the same as the existing one, derive it from that one; otherwise choose another id.
-- `Its values are a part of the set at <file>:<line>`: derive it from that set. Running `--fix` again after the wider set has its tag reports it as `owner-value-set`. Give it an id by hand only when it is another concept.
+- `The set at <file>:<line> holds its values`: derive it from that set. Running `--fix` again after the wider set has its tag reports it as `owner-value-set`. Give it an id by hand only when it is another concept.
 - A finding of another rule, such as `duplicate-value-set`, `hand-written-names` or `duplicate-text`, without a `concept-tag` finding beside it: the declaration is a copy. Derive it from the original instead of tagging it. When two untagged sets are equal, tag one as the owner first.
 
 ### Fix what the check reports now

@@ -3,7 +3,7 @@ use tsrs_core::P;
 
 use super::{is_wrapper, unwrapped, wrapping};
 
-const COLLECTIONS: [&str; 4] = ["Array", "ReadonlyArray", "Set", "ReadonlySet"];
+const COLLECTIONS: [&str; 5] = ["Array", "ReadonlyArray", "Set", "ReadonlySet", "Readonly"];
 const SET: &str = "Set";
 const OBJECT: &str = "Object";
 const FREEZE: &str = "freeze";
@@ -43,6 +43,10 @@ pub fn collecting(expression: P<Node>) -> P<Node> {
         .parent()
         .filter(|&call| collected_by(call) == Some(outer))
         .map_or(outer, collecting)
+}
+
+pub fn is_set_type(node: P<Node>) -> bool {
+    matches!(node.kind(), Kind::UnionType | Kind::TupleType)
 }
 
 fn satisfied_type_of(node: P<Node>) -> Option<P<Node>> {

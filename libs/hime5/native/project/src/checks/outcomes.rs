@@ -51,7 +51,7 @@ fn describe(holders: &Holders) -> String {
 }
 
 fn is_constant(site: &Site) -> bool {
-    site.node.kind() != Kind::UnionType
+    !syntax::is_set_type(site.node)
         && site
             .declared
             .is_some_and(|(_, declaration)| declaration.kind() == Kind::VariableDeclaration)
@@ -70,7 +70,7 @@ fn advice_on(site: &Site) -> &'static str {
         Kind::ArrayLiteralExpression => {
             "Tie this list to the library type with `satisfies readonly <type>[]`, which needs no @hime5 tag."
         }
-        Kind::UnionType => "Derive this set from the library type.",
+        Kind::UnionType | Kind::TupleType => "Derive this set from the library type.",
         _ => "Tie this set to the library type with an annotation or `satisfies`.",
     }
 }
@@ -81,6 +81,14 @@ impl Judge<'_, '_, '_> {
     }
 
     fn value_site_of(&mut self, site: &Site) -> ValueSite {
+        let built_from = site
+            .declared
+            .map_or_else(Vec::new, |(_, declaration)| {
+                self.project.reader.derivation_sources_of(declaration)
+            })
+            .into_iter()
+            .map(|key| self.project.text_of(key))
+            .collect();
         ValueSite {
             place: self.project.place_of(site.node),
             start: syntax::utf16_offset(site.file, site.start),
@@ -93,6 +101,7 @@ impl Judge<'_, '_, '_> {
                 naming => naming.clone(),
             },
             values: owned(&site.values),
+            built_from,
         }
     }
 
@@ -234,7 +243,7 @@ impl Judge<'_, '_, '_> {
         } else {
             self.derived_outcome(site)
         };
-        if compared.is_empty() && matches!(fallback, Fallback::Nothing) {
+        if site.declared.is_none() && compared.is_empty() && matches!(fallback, Fallback::Nothing) {
             return None;
         }
         Some(SiteOutcome {

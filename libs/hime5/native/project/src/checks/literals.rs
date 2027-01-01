@@ -105,11 +105,18 @@ const fn advice_on(owner: &Holder) -> &'static str {
     }
 }
 
+fn holder_of(literal: P<Node>) -> Option<P<Node>> {
+    let value = syntax::wrapping(literal);
+    let parent = value.parent()?;
+    match parent.kind() {
+        Kind::ArrayLiteralExpression => Some(parent),
+        Kind::PropertyAssignment if parent.initializer() == Some(value) => parent.parent(),
+        _ => None,
+    }
+}
+
 fn is_listed_in_its_own_set(reader: &mut Reader<'_>, literal: P<Node>) -> bool {
-    let list = syntax::wrapping(literal)
-        .parent()
-        .filter(|list| list.kind() == Kind::ArrayLiteralExpression);
-    let Some(constant) = list.and_then(enclosing_declaration_of) else {
+    let Some(constant) = holder_of(literal).and_then(enclosing_declaration_of) else {
         return false;
     };
     !types_written_on(constant)

@@ -20,7 +20,6 @@ use crate::report_facts::report_facts_of;
 use crate::syntax::{self, nodes_in};
 
 const CONFIG_FILE: &str = "tsconfig.json";
-const SKIPPED_DIRECTORIES: [&str; 3] = ["node_modules", "dist", "coverage"];
 const FIRST_CHUNK: usize = 1 << 20;
 const STACK_SIZE: usize = 512 << 20;
 
@@ -37,15 +36,10 @@ pub struct Workspace {
     host: ConfigHost,
 }
 
-fn is_visible(path: &str) -> bool {
-    path.split('/')
-        .all(|segment| !segment.starts_with('.') && !SKIPPED_DIRECTORIES.contains(&segment))
-}
-
 fn config_files_in(root: &str, listed: &[String]) -> Vec<String> {
     let mut configs: Vec<String> = listed
         .iter()
-        .filter(|path| paths::base_name(path) == CONFIG_FILE && is_visible(path))
+        .filter(|path| paths::base_name(path) == CONFIG_FILE)
         .map(|path| format!("{root}/{path}"))
         .collect();
     configs.sort_unstable();

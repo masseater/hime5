@@ -665,7 +665,7 @@ export const DECLARATION = extensionsOf("Declaration");
 export const RAW_EXTENSIONS = [".d.ts", ".d.mts"] as const;
 `,
     },
-    expected: ["src/use.ts:3 owned-literal"],
+    expected: ["src/kinds.ts:4 owner-value-set", "src/use.ts:3 owned-literal"],
   },
   {
     name: "emits only owner-extension when a type adds values to an owner",

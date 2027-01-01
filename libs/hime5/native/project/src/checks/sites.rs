@@ -122,7 +122,7 @@ fn typed_constant_of(node: P<Node>) -> Option<P<Node>> {
 }
 
 pub fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
-    let outer = if node.kind() == Kind::UnionType {
+    let outer = if syntax::is_set_type(node) {
         holding_type(node)
     } else {
         chained(collecting(node))
@@ -189,6 +189,16 @@ impl Reader<'_> {
         (!self.selects_keys(node, &values) && !self.filters_by(node)).then_some(values)
     }
 
+    fn tuple_values_of(&mut self, node: P<Node>) -> Option<Values> {
+        let t = self.type_from(node);
+        let values = self.finite_values_of(t)?;
+        let spelled = spelled_values_in(node);
+        values
+            .iter()
+            .any(|value| spelled.contains(value))
+            .then_some(values)
+    }
+
     fn constant_list_values_of(&mut self, list: P<Node>) -> Option<Values> {
         enclosing_declaration_of(list)?;
         self.list_values_of(list)
@@ -197,6 +207,7 @@ impl Reader<'_> {
     fn site_values_of(&mut self, node: P<Node>) -> Option<Values> {
         match node.kind() {
             Kind::UnionType => self.union_values_of(node),
+            Kind::TupleType => self.tuple_values_of(node),
             Kind::EnumDeclaration => {
                 let t = self.type_at(node.name()?);
                 literal_union_of(t).filter(|values| has_text(values.iter().copied()))

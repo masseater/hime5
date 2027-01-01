@@ -42,4 +42,4 @@ The message says why the list is a copy and what to derive it from. A concept id
 - `are workspace packages`: derive the names from the workspace manifests or from a property that each package declares.
 - `are types that the language or a package declares`: the names are type names such as `HTMLElement` or a package's interfaces. Decide by where each type is declared in the code that reads the list, so a new type does not need a new entry.
 
-Names written inside functions or inside records of data (`[{ effort: "low" }]`) are not lists and are never reported. Lists in test files are not reported either.
+A plain array of texts inside a function is reported only when its names are types that the language or a package declares, while an `as const` array and a union type are compared wherever they stand. Single names inside records of data (`[{ effort: "low" }]`) are not lists and are never reported. Lists in test files are not reported either.
