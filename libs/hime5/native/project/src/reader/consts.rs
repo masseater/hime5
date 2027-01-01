@@ -72,6 +72,12 @@ impl Reader<'_> {
             .or_else(|| self.object_values_of(t))
     }
 
+    pub fn record_values_of(&mut self, t: P<Type>) -> Option<Values> {
+        self.checker
+            .get_string_index_type(t)
+            .and_then(literal_union_of)
+    }
+
     fn named_values_of(&mut self, expression: P<Node>) -> Option<Values> {
         let t = self.type_at(expression);
         if let Some(values) = self.container_values_of(t) {
@@ -116,7 +122,7 @@ impl Reader<'_> {
             })
     }
 
-    fn source_values_of(&mut self, symbol: P<Symbol>) -> Option<Values> {
+    pub fn source_values_of(&mut self, symbol: P<Symbol>) -> Option<Values> {
         if let Some(found) = self.sources.get(&symbol) {
             return found.clone();
         }

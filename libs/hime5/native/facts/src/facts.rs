@@ -1,6 +1,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use rustc_hash::FxHashSet;
 use serde::Serialize;
 
 use crate::place::{Place, Text};
@@ -32,8 +33,12 @@ pub struct Concept {
 }
 
 pub fn describe_concepts<'facts>(concepts: impl IntoIterator<Item = &'facts Concept>) -> String {
+    let mut upstream = FxHashSet::default();
     concepts
         .into_iter()
+        .filter(|concept| {
+            !concept.upstream || upstream.insert((&concept.package, &concept.id, &concept.name))
+        })
         .map(
             |Concept {
                  id, name, place, ..
@@ -239,6 +244,7 @@ impl Scope {
 #[derive(Clone, Debug)]
 pub struct LooseLiteral {
     pub place: Place,
+    pub declared: Option<Text>,
     pub value: OwnedValue,
     pub expected_type: String,
     pub accepted: Accepted,

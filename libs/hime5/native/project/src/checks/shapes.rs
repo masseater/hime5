@@ -181,7 +181,7 @@ fn library_matches<'library>(
     library: &'library Library,
 ) -> Vec<&'library Shape> {
     let names: Vec<&str> = locals.iter().map(|local| local.name.as_ref()).collect();
-    let mut named = library.shapes_named(&names);
+    let mut named = library.shapes_named(&names, reader.module_format_of(source_file_of(node)));
     if named.is_empty() {
         return named;
     }

@@ -4,7 +4,7 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_core::P;
 
 use super::Reader;
-use crate::syntax::{Key, key_of, source_file_of};
+use crate::syntax::{self, Key, key_of, source_file_of};
 
 fn contract_of(node: P<Node>) -> Option<P<Node>> {
     let parent = node.parent()?;
@@ -39,11 +39,22 @@ impl Reader<'_> {
     pub fn derived_declarations_of(&mut self, node: P<Node>) -> FxHashSet<P<Node>> {
         let mut found = FxHashSet::default();
         for scope in std::iter::once(node).chain(contract_of(node)) {
-            for symbol in self.referenced_symbols(scope).iter() {
-                found.extend(symbol.declarations());
-            }
+            self.collect_derived_declarations(scope, &mut found);
         }
         found
+    }
+
+    fn collect_derived_declarations(&mut self, scope: P<Node>, found: &mut FxHashSet<P<Node>>) {
+        for symbol in self.referenced_symbols(scope).iter() {
+            for &declaration in symbol.declarations() {
+                if found.insert(declaration)
+                    && syntax::is_type_declaration(declaration)
+                    && self.is_derived_type(declaration)
+                {
+                    self.collect_derived_declarations(declaration, found);
+                }
+            }
+        }
     }
 
     fn collect_source_keys(
@@ -65,12 +76,18 @@ impl Reader<'_> {
         }
     }
 
+    pub fn source_keys_of(&mut self, node: P<Node>) -> Vec<Key> {
+        let mut found = Vec::new();
+        self.collect_source_keys(node, &mut FxHashSet::default(), &mut found);
+        unique(found)
+    }
+
     pub fn derivation_sources_of(&mut self, declaration: P<Node>) -> Vec<Key> {
         let Some((own, body)) = derivation_of(declaration) else {
             return Vec::new();
         };
-        let mut found = Vec::new();
-        self.collect_source_keys(body, &mut FxHashSet::default(), &mut found);
-        unique(found.into_iter().filter(|&key| key != own))
+        let mut found = self.source_keys_of(body);
+        found.retain(|&key| key != own);
+        found
     }
 }

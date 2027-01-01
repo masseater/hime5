@@ -66,8 +66,21 @@ export const loose: string = "dark";
   });
 });
 
+/** @hime5 hime5.test.report.names-the-unreadable-config */
+const namesTheUnreadableConfig = Effect.gen(function* namesTheUnreadableConfig() {
+  const root = yield* repositoryOf({
+    "tsconfig.json": '{"extends":"./none.json","include":["src"]}',
+    "src/a.ts": "export {};\n",
+  });
+  const failure = yield* answerOf((native) => native.report(root, false)).pipe(Effect.flip);
+
+  expect(failure.message).toContain("reads a TypeScript file\ntsconfig.json cannot be read: ");
+});
+
 layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer))("the report of a repository", (it) => {
   it.effect.each(REPORT_CASES)("lists $name", printsReport);
 
   it.effect("writes the same lists as JSON", () => writesTheReportAsJson);
+
+  it.effect("names a tsconfig.json that cannot be read", () => namesTheUnreadableConfig);
 });

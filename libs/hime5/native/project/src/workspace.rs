@@ -147,7 +147,8 @@ impl Workspace {
         let missing: Vec<String> = dependencies
             .iter()
             .filter(|dependency| imported.contains(dependency.specifier.as_str()))
-            .map(|dependency| declarations_in(dependency, main))
+            .flat_map(|dependency| declarations_in(dependency, main))
+            .map(|(_, declarations)| declarations)
             .filter(|declarations| main.get_source_file(declarations).is_none())
             .map(str::to_owned)
             .collect();
@@ -165,7 +166,8 @@ impl Workspace {
         let mut seen = FxHashSet::default();
         let roots = dependencies
             .iter()
-            .map(|dependency| declarations_in(dependency, main))
+            .flat_map(|dependency| declarations_in(dependency, main))
+            .map(|(_, declarations)| declarations)
             .filter(|&declarations| seen.insert(declarations))
             .map(str::to_owned)
             .collect();
@@ -196,7 +198,8 @@ impl Workspace {
         let entries: Vec<P<SourceFile>> = dependencies
             .iter()
             .filter(|dependency| dependency.is_marked)
-            .filter_map(|dependency| program.get_source_file(dependency.root()))
+            .flat_map(|dependency| &dependency.declarations)
+            .filter_map(|path| program.get_source_file(path))
             .collect();
         let mut project = Project::new(reader, &self.root, &files, &entries);
         let scan = scan_owners(&mut project, &files);

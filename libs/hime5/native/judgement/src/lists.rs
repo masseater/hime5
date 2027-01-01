@@ -120,7 +120,7 @@ impl<'facts> Lists<'facts> {
             .map(|file| self.files[*file])
             .collect();
         Some(format!(
-            "{} are each written in another module ({}). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.",
+            "{} are each written in another module ({}). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.",
             described(&names),
             shown.join(", ")
         ))

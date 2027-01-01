@@ -91,9 +91,9 @@ export const KEPT = ["alpha-check", "beta-check"] as const;
     },
     expected: [
       'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/kept-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/kept-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
       'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:2, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/tagged-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/tagged-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
     ],
   },
   {
@@ -382,6 +382,113 @@ export const LABELS = { left: "up", right: "down" } as const satisfies Record<
     ],
   },
   {
+    name: "an untagged copy whose file comes before the tagged set",
+    files: {
+      "src/a.ts": `import { BASE } from "./base.ts";
+export const COPY = [...BASE, "admin"] as const;
+`,
+      "src/b.ts": `import { BASE } from "./base.ts";
+/** @hime5 x.wide */
+export const WIDE = [...BASE, "admin"] as const;
+`,
+      "src/base.ts": `/** @hime5 x.base */
+export const BASE = ["read", "write"] as const;
+`,
+    },
+    expected: [
+      "src/a.ts:2 concept-tag COPY holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it. The set at src/b.ts:3 holds its values, so derive it from that set, or choose the id by hand when it is another concept.",
+    ],
+  },
+  {
+    name: "wider sets that are built from a part without a tag",
+    files: {
+      "src/a.ts": `export type Part = "left" | "right";
+export const ALL: readonly (Part | "center")[] = ["left", "right", "center"];
+`,
+      "src/b.ts": `export const ENDS = ["first", "last"] as const;
+export const go = (to: (typeof ENDS)[number] | "next"): void => void to;
+`,
+    },
+    expected: [
+      "src/a.ts:1 concept-tag Part is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/b.ts:1 concept-tag ENDS holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "unrelated sets beside an owner's type in one type reference",
+    files: {
+      "src/levels.ts": `/** @hime5 o.levels */
+export const LEVELS = ["debug", "info", "warn"] as const;
+export type Level = (typeof LEVELS)[number];
+`,
+      "src/a.ts": `import type { Level } from "./levels.ts";
+export const count = (by: Record<"dev" | "prod", Level>): void => void by;
+/** @hime5 a.colors */
+export type Colors = Readonly<Record<Level, "red" | "green">>;
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "objects whose annotation types their values",
+    files: {
+      "src/levels.ts": `/** @hime5 o.levels */
+export const LEVELS = ["debug", "info", "warn"] as const;
+export type Level = (typeof LEVELS)[number];
+`,
+      "src/a.ts": `import type { Level } from "./levels.ts";
+export const TYPED: Record<string, Level> = { dev: "debug", prod: "info" };
+export const SPELLED: Record<string, "debug" | "info"> = { dev: "debug", prod: "info" };
+/** @hime5 a.noises */
+export const NOISES: Record<string, "debug" | "info" | "warn"> = { dev: "debug" };
+export const SPREAD: Record<string, Level> = { ...TYPED, test: "warn" };
+`,
+    },
+    expected: [
+      'src/a.ts:2 owned-literal "debug" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:2 owned-literal "info" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:3 owner-value-set The values "debug" | "info" are owned by o.levels (LEVELS) at src/levels.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:6 owned-literal "warn" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "tuple types whose elements are unions",
+    files: {
+      "src/ways.ts": `/** @hime5 x.ways */
+export const WAYS = ["up", "down", "left"] as const;
+`,
+      "src/a.ts": `export type Turns = readonly ["up", "down" | "left"];
+export const QUEUE: readonly ["up" | "down", ...("up" | "down")[]] = ["up"];
+/** @hime5 a.moves */
+export type Moves = readonly ["near" | "far", ...("near" | "far")[]];
+`,
+    },
+    expected: [
+      'src/a.ts:1 owner-value-set The values "down" | "left" | "up" are owned by x.ways (WAYS) at src/ways.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:2 owner-value-set The values "down" | "up" are owned by x.ways (WAYS) at src/ways.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "sets that an imported conditional type filters by",
+    files: {
+      "src/ways.ts": `/** @hime5 x.ways */
+export const WAYS = ["up", "down", "left"] as const;
+export type Move = { way: "up"; by: 1 } | { way: "down"; by: 2 } | { way: "other" };
+`,
+      "src/filter.ts": `export type Where<Item, Way> = Item extends { way: Way } ? Item : never;
+`,
+      "src/a.ts": `import type { Where } from "./filter.ts";
+import type { Move } from "./ways.ts";
+export type Vertical = Where<Move, "up" | "down">;
+export type Pairs<Item> = Extract<Item, readonly ["up", "down"]>;
+`,
+    },
+    expected: [
+      "src/a.ts:3 concept-tag Vertical is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/ways.ts:3 concept-tag Move is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
     name: "names written by hand in a list that a wider owner holds",
     files: {
       "src/alpha.ts": `/** @hime5 x.alpha */
@@ -398,8 +505,8 @@ export const WORDS = ["alpha-check", "beta-check", "gamma-check"] as const;
 `,
     },
     expected: [
-      'src/checks.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
-      'src/words.ts:2 hand-written-names The names "alpha-check" | "beta-check" | "gamma-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/checks.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
+      'src/words.ts:2 hand-written-names The names "alpha-check" | "beta-check" | "gamma-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Build this list from them, or write it as a type with an @hime5 id and give those values that type, so that adding one does not mean editing two places.',
     ],
   },
 ];

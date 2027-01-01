@@ -135,6 +135,13 @@ pub fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
     })
 }
 
+fn is_declared_tuple(node: P<Node>) -> bool {
+    node.kind() == Kind::TupleType
+        && enclosing_declaration_of(node)
+            .or_else(|| typed_constant_of(node))
+            .is_some()
+}
+
 impl Reader<'_> {
     fn call_values_of(&mut self, call: P<Node>) -> Option<Values> {
         let t = self.type_at(call);
@@ -161,7 +168,7 @@ impl Reader<'_> {
                     .position(|&found| found == argument)
                     .is_some_and(|position| position > 0)
                 && self
-                    .raw_symbol_at(parent.as_type_reference_node().type_name)
+                    .symbol_at(parent.as_type_reference_node().type_name)
                     .is_some_and(|symbol| {
                         symbol
                             .declarations()
@@ -193,15 +200,24 @@ impl Reader<'_> {
         let t = self.type_from(node);
         let values = self.finite_values_of(t)?;
         let spelled = spelled_values_in(node);
-        values
-            .iter()
-            .any(|value| spelled.contains(value))
-            .then_some(values)
+        let is_spelled = values.iter().any(|value| spelled.contains(value));
+        (is_spelled && !self.filters_by(node)).then_some(values)
     }
 
     fn constant_list_values_of(&mut self, list: P<Node>) -> Option<Values> {
         enclosing_declaration_of(list)?;
         self.list_values_of(list)
+    }
+
+    fn types_a_property_of(&mut self, object: P<Node>) -> bool {
+        enclosing_declaration_of(object)
+            .is_some_and(|constant| !types_written_on(constant).is_empty())
+            && object
+                .properties()
+                .iter()
+                .filter(|property| property.kind() == Kind::PropertyAssignment)
+                .filter_map(|property| property.initializer())
+                .any(|value| self.has_finite_context(value))
     }
 
     fn site_values_of(&mut self, node: P<Node>) -> Option<Values> {
@@ -228,6 +244,9 @@ impl Reader<'_> {
                 values.filter(|_| !(is_given && self.has_finite_context(node)))
             }
             Kind::ObjectLiteralExpression => {
+                if self.types_a_property_of(node) {
+                    return None;
+                }
                 if !is_const_initializer(node)
                     || node
                         .properties()
@@ -246,16 +265,20 @@ impl Reader<'_> {
         }
     }
 
-    fn site_sources_of(&mut self, node: P<Node>) -> Vec<P<Symbol>> {
+    fn site_sources_of(&mut self, node: P<Node>, values: &[Value<'_>]) -> Vec<P<Symbol>> {
         let scope = node
             .parent()
             .filter(|parent| parent.kind() == Kind::TypeReference)
             .unwrap_or(node);
+        let within = self.referenced_symbols(node);
         self.referenced_symbols(scope)
             .iter()
             .copied()
             .filter(|&symbol| {
-                !symbol.declarations().contains(&node) && self.has_source_values(symbol)
+                !symbol.declarations().contains(&node)
+                    && self.source_values_of(symbol).is_some_and(|held| {
+                        within.contains(&symbol) || held.iter().any(|value| values.contains(value))
+                    })
             })
             .collect()
     }
@@ -264,16 +287,17 @@ impl Reader<'_> {
         let constant = typed_constant_of(union)?;
         let t = self.type_at(constant.name()?);
         self.container_values_of(t)
+            .or_else(|| self.record_values_of(t))
             .is_some_and(|held| same_values(&held, values))
             .then_some(constant)
     }
 
-    fn naming_of(&mut self, declaration: P<Node>) -> Naming {
+    fn naming_of(&mut self, declaration: P<Node>, is_typed_by_hand: bool) -> Naming {
         let Some(id) = self.concept_id_of(declaration) else {
             return Naming::Untagged;
         };
         let id = id.as_str().into();
-        if self.raw_values_of(declaration).is_some() {
+        if is_typed_by_hand || self.raw_values_of(declaration).is_some() {
             Naming::Concept(id)
         } else {
             Naming::Tagged(id)
@@ -281,35 +305,39 @@ impl Reader<'_> {
     }
 
     fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
-        let enclosing = enclosing_declaration_of(node).or_else(|| self.typed_by(node, &values));
+        let holder = enclosing_declaration_of(node);
+        let enclosing = holder.or_else(|| self.typed_by(node, &values));
         let file = source_file_of(node);
+        let sources = self.site_sources_of(node, &values);
+        let is_typed_by_hand = holder.is_none() && sources.is_empty();
         Site {
             node,
             file,
             start: syntax::start_of(node, file),
             end: syntax::end_of(node),
             values,
-            sources: self.site_sources_of(node),
+            sources,
             declared: enclosing.and_then(|found| Some((key_of(found)?, found))),
-            naming: enclosing.map_or(Naming::Untagged, |found| self.naming_of(found)),
+            naming: enclosing.map_or(Naming::Untagged, |found| {
+                self.naming_of(found, is_typed_by_hand)
+            }),
         }
     }
 
     fn sites_among(&mut self, nodes: &Nodes) -> Vec<Site> {
-        let mut found: Vec<Site> = Vec::new();
-        let mut nearest = usize::MAX;
+        let mut found: Vec<(usize, Site)> = Vec::new();
         for candidate in nodes.candidates.iter().rev() {
-            if nearest <= candidate.end {
+            let holds = |&(index, _): &(usize, Site)| index <= candidate.end;
+            if found.last().is_some_and(holds) && !is_declared_tuple(candidate.node) {
                 continue;
             }
             if let Some(values) = self.site_values_of(candidate.node) {
-                nearest = candidate.index;
+                while found.pop_if(|last| holds(last)).is_some() {}
                 let site = self.site_at(candidate.node, values);
-                found.push(site);
+                found.push((candidate.index, site));
             }
         }
-        found.reverse();
-        found
+        found.into_iter().rev().map(|(_, site)| site).collect()
     }
 }
 

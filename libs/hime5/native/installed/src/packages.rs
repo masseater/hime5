@@ -23,6 +23,12 @@ const SCRIPT_SUFFIXES: [(&str, &str); 3] =
     [(".js", ".d.ts"), (".mjs", ".d.mts"), (".cjs", ".d.cts")];
 const FILES_AT_ONCE: usize = 24;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModuleFormat {
+    Import,
+    Require,
+}
+
 pub struct Dependency {
     pub specifier: String,
     pub declarations: Vec<String>,
@@ -35,14 +41,17 @@ impl Dependency {
         &self.declarations[0]
     }
 
-    pub fn resolved(&self, is_loaded: impl Fn(&str) -> bool) -> &str {
-        let mut declarations = self.declarations.iter().map(String::as_str);
-        if self.is_marked {
-            return self.root();
+    pub fn loaded(&self, is_loaded: impl Fn(&str) -> bool) -> Vec<(Option<ModuleFormat>, &str)> {
+        let declarations = self.declarations.iter().map(String::as_str);
+        let loaded: Vec<&str> = declarations.filter(|path| is_loaded(path)).collect();
+        match loaded[..] {
+            [] => vec![(None, self.root())],
+            [only] => vec![(None, only)],
+            [import, .., require] => vec![
+                (Some(ModuleFormat::Import), import),
+                (Some(ModuleFormat::Require), require),
+            ],
         }
-        declarations
-            .find(|path| is_loaded(path))
-            .unwrap_or_else(|| self.root())
     }
 }
 

@@ -10,13 +10,14 @@ use std::rc::Rc;
 
 use hime5_facts::paths::NODE_MODULES;
 use hime5_facts::{Accepted, MINIMUM_SET_SIZE, OwnedValue, Value, unique};
+use hime5_installed::ModuleFormat;
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol, SymbolFlags};
 use tsrs_checker::{
     Checker, ContextFlags, LiteralValue, Signature, SignatureKind, Type, TypeFlags, TypeFormatFlags,
 };
 use tsrs_compiler::Program;
-use tsrs_core::P;
+use tsrs_core::{P, RESOLUTION_MODE_COMMON_JS};
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
 use crate::syntax::{self, Tag};
@@ -279,6 +280,14 @@ impl<'checker> Reader<'checker> {
         self.checker
             .get_index_info_of_type_exported(t, number)
             .map(|info| info.value_type())
+    }
+
+    pub fn module_format_of(&self, file: P<SourceFile>) -> ModuleFormat {
+        if self.program.get_default_resolution_mode_for_file(file) == RESOLUTION_MODE_COMMON_JS {
+            ModuleFormat::Require
+        } else {
+            ModuleFormat::Import
+        }
     }
 
     pub fn finite_values_of(&mut self, t: P<Type>) -> Option<Values> {
