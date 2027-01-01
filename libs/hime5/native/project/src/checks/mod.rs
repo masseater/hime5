@@ -10,7 +10,10 @@ mod sites;
 mod tags;
 mod texts;
 
-use hime5_facts::{ProjectFacts, SharedConstants, Text};
+use hime5_facts::{CopyProblem, Problem, ProjectFacts, SharedConstants, Text};
+
+use tsrs_ast::Node;
+use tsrs_core::P;
 
 use self::names::OutsideNames;
 use self::sites::sites_in;
@@ -25,6 +28,17 @@ fn list_candidates(candidates: &[String]) -> String {
         return format!("{shown} and {} more", candidates.len() - CANDIDATE_LIMIT);
     }
     shown
+}
+
+fn copy_of(
+    project: &mut Project<'_>,
+    problem: Problem,
+    declaration: Option<P<Node>>,
+) -> CopyProblem {
+    CopyProblem {
+        problem,
+        declared: declaration.map(|found| project.place_of(found)),
+    }
 }
 
 pub fn facts_of(
@@ -44,12 +58,13 @@ pub fn facts_of(
     let literals = literals::free_literals(project, &lookup, files, &sites);
     let mut problems = literals::owned_literal_problems(project, &mut lookup, files);
     let mut names = OutsideNames::new(libraries);
+    let mut copies = Vec::new();
     let mut tags = Vec::new();
     let mut constants = Vec::new();
     for file in files {
-        problems.extend(shapes::problems_in(project, libraries, file));
+        copies.extend(shapes::copies_in(project, libraries, file));
         if !file.is_test {
-            problems.extend(names.problems_in(project, file));
+            copies.extend(names.copies_in(project, file));
             problems.extend(shared::problems_in(project, file, shared));
             constants.extend(texts::constants_in(project, file.source, shared));
         }
@@ -60,6 +75,7 @@ pub fn facts_of(
         files: read,
         owner_scan: scan.facts,
         problems,
+        copies,
         tags,
         sites: outcomes,
         texts: constants,

@@ -1,10 +1,11 @@
-use hime5_facts::{Problem, Rule};
+use hime5_facts::{CopyProblem, Rule};
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
-use super::list_candidates;
+use super::sites::enclosing_declaration_of;
+use super::{copy_of, list_candidates};
 use crate::concepts::{Project, ProjectFile};
 use crate::library::{Libraries, Library, Shape};
 use crate::reader::{Reader, alias_declaration_of, describe_slot};
@@ -49,6 +50,14 @@ fn is_plain_shape(node: P<Node>) -> bool {
                     .is_some_and(|body| body.kind() == Kind::TypeLiteral)
         }
         _ => false,
+    }
+}
+
+fn declaration_holding(shape: P<Node>) -> Option<P<Node>> {
+    if syntax::is_module_type(shape) {
+        Some(shape)
+    } else {
+        enclosing_declaration_of(shape)
     }
 }
 
@@ -247,11 +256,11 @@ fn flow_message(targets: &[String]) -> String {
     )
 }
 
-pub fn problems_in(
+pub fn copies_in(
     project: &mut Project<'_>,
     libraries: &Libraries<'_>,
     file: &ProjectFile,
-) -> Vec<Problem> {
+) -> Vec<CopyProblem> {
     let reader = &mut project.reader;
     let mut sites = Vec::new();
     for &node in &file.nodes.shapes {
@@ -275,7 +284,8 @@ pub fn problems_in(
         .filter_map(|(node, message)| {
             let message =
                 message.or_else(|| targets.get(&node).map(|targets| flow_message(targets)))?;
-            Some(project.problem_at(node, Rule::LibraryShape, message))
+            let problem = project.problem_at(node, Rule::LibraryShape, message);
+            Some(copy_of(project, problem, declaration_holding(node)))
         })
         .collect()
 }

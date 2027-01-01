@@ -1,8 +1,9 @@
 use hime5_facts::paths::{self, is_test_path};
 use hime5_facts::{
-    FileFacts, OwnedValue, ProjectFacts, Rule, Text, Value, ValueSite, describe_values, is_subset,
+    FileFacts, OwnedValue, Place, ProjectFacts, Rule, Text, Value, ValueSite, describe_values,
+    is_subset,
 };
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::finding::Finding;
 use super::names::RepositoryNames;
@@ -184,6 +185,7 @@ pub fn findings<'facts>(
     sites: &[&'facts ValueSite],
     facts: &'facts [ProjectFacts],
     repository: &RepositoryNames<'_>,
+    copied: &FxHashSet<&Place>,
 ) -> Vec<(&'facts ValueSite, Finding<'facts>)> {
     let lists: Vec<NameList<'facts>> = sites.iter().filter_map(|site| list_of(site)).collect();
     if lists.is_empty() {
@@ -195,7 +197,10 @@ pub fn findings<'facts>(
     for list in &lists.all {
         let reason = listed_in(repository, list)
             .or_else(|| lists.defined_elsewhere(list, &mut counts))
-            .or_else(|| lists.part_of_another(list));
+            .or_else(|| {
+                let is_copied = copied.contains(&list.site.place);
+                (!is_copied).then(|| lists.part_of_another(list)).flatten()
+            });
         if let Some(reason) = reason {
             let names = described(&list.names);
             let message = format!("The names {names} are listed by hand, but {reason}");

@@ -583,6 +583,15 @@ export interface View {
   readonly mode: Mode;
   readonly zoom: number;
 }
+/** @hime5 a.wide-view */
+export interface WideView extends View {
+  readonly width: number;
+}
+/** @hime5 a.mode-holder */
+export interface ModeHolder {
+  readonly mode: View["mode"];
+  readonly title: string;
+}
 export type Window = Pick<Page, "order" | "limit" | "offset">;
 /** @hime5 a.rows */
 export type Rows = readonly Window[];
@@ -590,6 +599,15 @@ export const Viewed = struct({
   mode: literals(["light-mode", "dark-mode", "auto-mode"]),
   zoom: count,
 }) satisfies Made<View>;
+export const Widened = struct({
+  mode: literals(["light-mode", "dark-mode", "auto-mode"]),
+  zoom: count,
+  width: count,
+}) satisfies Made<WideView>;
+export const Held = struct({
+  mode: literals(["light-mode", "dark-mode", "auto-mode"]),
+  title: text,
+}) satisfies Made<ModeHolder>;
 export const Listed = array(struct({ order: text, limit: count, offset: count })) satisfies Made<
   readonly Window[]
 >;
@@ -602,7 +620,10 @@ export const Untied = array(struct({ order: text, limit: count, offset: count })
 `,
     },
     expected: [
-      "src/a.ts:22 library-shape This shape copies Page from dep. Derive it from the library type, for example with Pick, instead of copying its properties.",
+      'src/a.ts:20 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:24, src/a.ts:29. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:24 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:20, src/a.ts:29. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:29 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:20, src/a.ts:24. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/a.ts:40 library-shape This shape copies Page from dep. Derive it from the library type, for example with Pick, instead of copying its properties.",
     ],
   },
   {
@@ -625,6 +646,31 @@ export const OTHER = ["cyan", "pink"] as const;
       `src/use.ts:3 owned-literal "red" is a value of app.colors (COLORS) at src/colors.ts:2. Write it through the owner's binding instead of as a literal.`,
       'src/use.ts:4 owner-extension This set adds "blue" to app.colors (COLORS) at src/colors.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
       "src/use.ts:6 owner-annotation The concept app.colors is already defined at src/colors.ts:2.",
+    ],
+  },
+  {
+    name: "a schema tied to a mapped or conditional form of a library type",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/dep/index.d.ts": `export interface Options { readonly order: string; readonly limit: number; readonly offset: number }
+export interface Made<T> { readonly Type: T }
+export declare function struct<T>(fields: T): Made<T>;
+export declare const text: string;
+export declare const count: number;
+`,
+      "src/a.ts": `import { count, struct, text, type Made, type Options } from "dep";
+type Editable = { -readonly [Name in keyof Options]: Options[Name] };
+type Chosen = Options extends { order: string } ? Options : never;
+export const Edited = struct({ order: text, limit: count, offset: count }) satisfies Made<Editable>;
+export const Picked = struct({ order: text, limit: count, offset: count }) satisfies Made<Chosen>;
+export const Copied = struct({ order: text, limit: count, offset: count });
+`,
+    },
+    expected: [
+      "src/a.ts:2 concept-tag Editable is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:3 concept-tag Chosen is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      "src/a.ts:6 library-shape This shape copies Options from dep. Use the library type instead of copying it.",
     ],
   },
 ];

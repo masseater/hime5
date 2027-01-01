@@ -2,6 +2,7 @@ use std::fmt;
 
 use hime5_facts::{
     LooseLiteral, OwnedValue, Owner, Place, ProjectFacts, ReportFacts, Value, describe_values,
+    distinct_concepts,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
@@ -70,7 +71,7 @@ fn owned_literals<'facts>(
                 accepted,
                 scope,
             } = literal;
-            let owners: Vec<Member<'_>> = owners
+            let owners = owners
                 .get(&value.borrowed())?
                 .iter()
                 .filter(|owner| {
@@ -81,8 +82,8 @@ fn owned_literals<'facts>(
                             .as_ref()
                             .is_some_and(|key| owner.derived_from.contains(key))
                 })
-                .map(|owner| (&owner.concept).into())
-                .collect();
+                .map(|owner| &owner.concept);
+            let owners: Vec<Member<'_>> = distinct_concepts(owners).map(Into::into).collect();
             if owners.is_empty() {
                 return None;
             }

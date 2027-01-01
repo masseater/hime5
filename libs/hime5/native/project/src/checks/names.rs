@@ -1,9 +1,11 @@
 use std::cell::OnceCell;
 
-use hime5_facts::{Problem, Rule, Value, describe_values};
+use hime5_facts::{CopyProblem, Rule, Value, describe_values};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::Kind;
 
+use super::copy_of;
+use super::sites::enclosing_declaration_of;
 use crate::concepts::{Project, ProjectFile};
 use crate::library::Libraries;
 use crate::reader::Reader;
@@ -73,7 +75,7 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
         values.contains(name)
     }
 
-    pub fn problems_in(&mut self, project: &mut Project<'_>, file: &ProjectFile) -> Vec<Problem> {
+    pub fn copies_in(&mut self, project: &mut Project<'_>, file: &ProjectFile) -> Vec<CopyProblem> {
         let mut found = Vec::new();
         for &array in &file.nodes.arrays {
             let names: Vec<&'static str> = array
@@ -110,7 +112,8 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
                 describe_values(names.iter().map(|&name| Value::Text(name))),
                 describe_values(outside.iter().map(|&name| Value::Text(name)))
             );
-            found.push(project.problem_at(array, Rule::HandWrittenNames, message));
+            let problem = project.problem_at(array, Rule::HandWrittenNames, message);
+            found.push(copy_of(project, problem, enclosing_declaration_of(array)));
         }
         found
     }

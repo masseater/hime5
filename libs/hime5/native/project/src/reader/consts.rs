@@ -58,14 +58,6 @@ impl Reader<'_> {
         literal_union_of(self.checker.get_type_at_position_exported(signature, 0))
     }
 
-    fn listed_values_of(&mut self, t: P<Type>) -> Option<Values> {
-        if literal_union_of(t).is_some() {
-            return None;
-        }
-        self.finite_values_of(t)
-            .or_else(|| self.set_element_values_of(t))
-    }
-
     pub fn container_values_of(&mut self, t: P<Type>) -> Option<Values> {
         self.finite_values_of(t)
             .or_else(|| self.set_element_values_of(t))
@@ -272,8 +264,12 @@ impl Reader<'_> {
             return false;
         };
         let t = self.type_at(name);
+        if literal_union_of(t).is_some() {
+            return false;
+        }
         let values = if self.is_contracted(declaration) {
-            self.listed_values_of(t)
+            self.finite_values_of(t)
+                .or_else(|| self.set_element_values_of(t))
         } else {
             self.container_values_of(t).or_else(|| {
                 let collected = collected(initializer);

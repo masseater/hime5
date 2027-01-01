@@ -693,6 +693,62 @@ export const PromptSource = Schema.Literals(["user", "system"]).pipe(Schema.opti
     },
     expected: [],
   },
+  {
+    name: "literals for a parameter that an owner bounds",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+export type Status = (typeof STATUS)[keyof typeof STATUS];
+`,
+      "src/a.ts": `import type { Status } from "./status.ts";
+export const label = <S extends Status>(status: S): string => status;
+export const all = <S extends Status>(...status: readonly S[]): readonly S[] => status;
+export const named = <S extends string>(name: S): string => name;
+export const first = (): string => label("open-s");
+export const second = (): readonly Status[] => all("open-s");
+export const third = (): string => named("open-s");
+export const isOpen = <S extends Status>(status: S): boolean => status === "open-s";
+`,
+    },
+    expected: ["src/a.ts:5 owned-literal", "src/a.ts:6 owned-literal", "src/a.ts:8 owned-literal"],
+  },
+  {
+    name: "asks for no tag on a copy of a library shape or of library type names",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/dep/index.d.ts": `export interface PageRequest { limit: number; offset: number; cursor: string }
+export interface Leaf { kind: string }
+export interface Branch { kind: string }
+export interface Root { kind: string }
+`,
+      "src/a.ts": `import type { PageRequest } from "dep";
+export interface OrderPage { limit: number; offset: number; cursor: string }
+export const first = (page: PageRequest): number => page.limit;
+export const NODES = ["Leaf", "Branch", "Root"] as const;
+`,
+    },
+    expected: ["src/a.ts:2 library-shape", "src/a.ts:4 hand-written-names"],
+  },
+  {
+    name: "one value of an owner held with the type of all its values",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+export type Status = (typeof STATUS)[keyof typeof STATUS];
+`,
+      "src/a.ts": `import { STATUS, type Status } from "./status.ts";
+declare const isOpen: boolean;
+export const FIRST = STATUS.open as Status;
+export const CHOSEN = isOpen ? STATUS.open : STATUS.closed;
+/** @hime5 a.tagged-first */
+export const TAGGED_FIRST = STATUS.open as Status;
+/** @hime5 a.tagged-chosen */
+export const TAGGED_CHOSEN = isOpen ? STATUS.open : STATUS.closed;
+`,
+    },
+    expected: ["src/a.ts:3 concept-tag", "src/a.ts:4 concept-tag"],
+  },
 ];
 
 /** @hime5 hime5.test.owners.owner-message-cases */
@@ -714,6 +770,32 @@ export function run(): void {}
       "src/job.ts:2 owner-annotation @hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.",
       "src/job.ts:6 owner-annotation @hime5 does not go on a generic type, because it is a template and not a concept. Remove the tag.",
       "src/job.ts:8 owner-annotation @hime5 registers a concept only on a module-scope const or a module-scope type that no value derives.",
+    ],
+  },
+  {
+    name: "names only the owner that bounds a type parameter",
+    files: {
+      "src/order.ts": `/** @hime5 o.sort-order */
+export const SORT_ORDERS = ["asc", "desc"] as const;
+export type SortOrder = (typeof SORT_ORDERS)[number];
+/** @hime5 o.scroll-directions */
+export const SCROLL_DIRECTIONS = ["asc", "desc", "none"] as const;
+`,
+      "src/a.ts": `import type { SortOrder } from "./order.ts";
+export const bounded = <Order extends SortOrder>(order: Order): string => order;
+export const listed = <Order extends SortOrder>(orders: readonly Order[]): number => orders.length;
+export const held = <Order extends SortOrder>(options: { order: Order }): string => options.order;
+export const first = (): string => bounded("asc");
+export const second = (): number => listed(["asc"]);
+export const third = (): string => held({ order: "asc" });
+export const isUp = <Order extends SortOrder>(order: Order): boolean => order === "asc";
+`,
+    },
+    expected: [
+      'src/a.ts:5 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:6 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:7 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:8 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
 ];

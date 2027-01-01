@@ -474,4 +474,47 @@ Values that another declaration holds (0):
 Concepts used in more than one role (1):
 - shop.page-size (src/a.ts:2:7) 20: binary-offset (src/a.ts:4:57), comparison (src/a.ts:5:57), property-value pageSize (src/a.ts:6:43)`,
   },
+  {
+    name: "an owner of a package that is installed twice",
+    files: {
+      "package.json": '{"name":"fixture","private":true}',
+      "packages/a/package.json": '{"name":"a","dependencies":{"dep":"1.0.0"}}',
+      "packages/a/tsconfig.json":
+        '{"compilerOptions":{"strict":true,"module":"nodenext","target":"esnext","noEmit":true},"include":["src"]}',
+      "packages/a/node_modules/dep/package.json":
+        '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "packages/a/node_modules/dep/index.d.ts": `/** @hime5 dep.zones */
+export declare const ZONES: readonly ["utc-z", "jst-z"];
+`,
+      "packages/a/src/a.ts": `import { ZONES } from "dep";
+const at = (zone: string): string => zone;
+export const first = (): string => at("utc-z");
+export const zones = ZONES;
+`,
+      "packages/b/package.json": '{"name":"b","dependencies":{"dep":"1.0.0"}}',
+      "packages/b/tsconfig.json":
+        '{"compilerOptions":{"strict":true,"module":"nodenext","target":"esnext","noEmit":true},"include":["src"]}',
+      "packages/b/node_modules/dep/package.json":
+        '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "packages/b/node_modules/dep/index.d.ts": `/** @hime5 dep.zones */
+export declare const ZONES: readonly ["utc-z", "jst-z"];
+`,
+      "packages/b/src/a.ts": `import { ZONES } from "dep";
+const at = (zone: string): string => zone;
+export const first = (): string => at("utc-z");
+export const zones = ZONES;
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (2):
+- packages/a/src/a.ts:3:39 "utc-z" (expected string) -> dep.zones (packages/a/node_modules/dep/index.d.ts:2:22)
+- packages/b/src/a.ts:3:39 "utc-z" (expected string) -> dep.zones (packages/a/node_modules/dep/index.d.ts:2:22)
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):`,
+  },
 ];

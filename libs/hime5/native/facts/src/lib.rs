@@ -9,9 +9,10 @@ mod value;
 mod words;
 
 pub use facts::{
-    Accepted, Concept, ConceptDetail, Declared, Fallback, FileFacts, Fix, LooseLiteral, Naming,
-    NewTag, Owner, OwnerScan, Problem, ProjectFacts, ReportFacts, Role, Scope, SiteOutcome, TagFix,
-    TagProblem, TextConstant, Use, ValueSite, describe_concepts,
+    Accepted, Concept, ConceptDetail, CopyProblem, Declared, Fallback, FileFacts, Fix,
+    LooseLiteral, Naming, NewTag, Owner, OwnerScan, Problem, ProjectFacts, ReportFacts, Role,
+    Scope, SiteOutcome, TagFix, TagProblem, TextConstant, Use, ValueSite, describe_concepts,
+    distinct_concepts,
 };
 pub use markers::CONCEPT_MARKER;
 pub use place::{Place, Text};
