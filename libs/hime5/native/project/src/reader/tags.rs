@@ -132,7 +132,9 @@ impl Reader<'_> {
         if !matches!(
             initializer.kind(),
             Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
-        ) || self.is_contracted(declaration)
+        ) || syntax::types_written_on(declaration)
+            .into_iter()
+            .any(|written| self.names_a_declaration(written))
         {
             return None;
         }

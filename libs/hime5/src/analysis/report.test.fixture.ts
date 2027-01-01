@@ -374,4 +374,104 @@ Values that another declaration holds (1):
 
 Concepts used in more than one role (0):`,
   },
+  {
+    name: "values of an owner that its package does not export",
+    files: {
+      "node_modules/up/package.json": '{"name":"up","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/up/index.d.ts": `/** @hime5 up.status */
+declare const STATUSES: readonly ["open", "closed"];
+export declare function marked(status: (typeof STATUSES)[number]): void;
+export {};
+`,
+      "src/a.ts": `import { marked } from "up";
+export const isOpen = (status: string): boolean => status === "open";
+export const close = (): void => marked("closed");
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):`,
+  },
+  {
+    name: "objects that name their properties after constants",
+    files: {
+      "src/a.ts": `/** @hime5 a.read */
+export const READ = "read";
+/** @hime5 a.write */
+export const WRITE = "write";
+/** @hime5 a.kinds */
+export const KINDS = { READ, WRITE } as const;
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):`,
+  },
+  {
+    name: "sets that two declarations hold",
+    files: {
+      "src/themes.ts": `/** @hime5 shop.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 shop.shown-themes */
+export type Shown = readonly Theme[];
+/** @hime5 shop.theme-range */
+export type Range = readonly [from: Theme, to: Theme];
+`,
+      "src/a.ts": `/** @hime5 shop.default-theme */
+export const DEFAULT_THEME: "light" | "dark" = "light";
+/** @hime5 shop.theme-by-hour */
+export const THEME_BY_HOUR: Readonly<Record<string, "light" | "dark">> = { day: "light" };
+/** @hime5 shop.order-status */
+export type OrderStatus = "draft" | "paid" | "shipped";
+/** @hime5 shop.cart-status */
+export type CartStatus = "draft" | "paid";
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (1):
+- ["dark" | "light"]: shop.default-theme (src/a.ts:2:14), shop.theme-by-hour (src/a.ts:4:14), shop.themes (src/themes.ts:2:14)
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (1):
+- shop.cart-status (src/a.ts:8:26): The values "draft" | "paid" are a part of shop.order-status at src/a.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+
+Concepts used in more than one role (0):`,
+  },
+  {
+    name: "constants used as shorthand properties",
+    files: {
+      "src/a.ts": `/** @hime5 shop.page-size */
+const pageSize = 20;
+const load = (options: { pageSize: number }): number => options.pageSize;
+export const after = (start: number): number => start + pageSize;
+export const isLong = (size: number): boolean => size > pageSize;
+export const first = (): number => load({ pageSize });
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (1):
+- shop.page-size (src/a.ts:2:7) 20: binary-offset (src/a.ts:4:57), comparison (src/a.ts:5:57), property-value pageSize (src/a.ts:6:43)`,
+  },
 ];

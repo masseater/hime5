@@ -66,10 +66,17 @@ pub fn collection_types_of(expression: P<Node>) -> Vec<P<Node>> {
     types_within(expression, satisfied_type_of)
 }
 
-pub fn written_types_of(expression: P<Node>) -> Vec<P<Node>> {
+fn written_types_of(expression: P<Node>) -> Vec<P<Node>> {
     types_within(expression, |node| {
         satisfied_type_of(node).or_else(|| cast_type_of(node))
     })
+}
+
+pub fn types_written_on(constant: P<Node>) -> Vec<P<Node>> {
+    let asserted = constant
+        .initializer()
+        .map_or_else(Vec::new, written_types_of);
+    constant.type_node().into_iter().chain(asserted).collect()
 }
 
 fn types_within(

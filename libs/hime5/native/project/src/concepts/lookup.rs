@@ -193,7 +193,9 @@ impl Lookup {
             owners = self.owners_holding(project, node, &vocabulary.values);
         }
         let own = enclosing_constant_of(node).and_then(key_of);
-        owners.retain(|owner| Some(owner.key) != own);
+        owners.retain(|owner| {
+            own.is_none_or(|own| owner.key != own && !owner.derived_from.contains(&own))
+        });
         let (readable, hidden): (Holders, Holders) =
             owners.into_iter().partition(|owner| !owner.is_hidden);
         if readable.is_empty() {
@@ -247,6 +249,7 @@ pub fn tagged_type_holders_of(project: &mut Project<'_>, sources: &[P<Symbol>]) 
                         key,
                         concept,
                         values,
+                        derived_from: Vec::new(),
                         is_hidden: false,
                         is_widened: false,
                     }));

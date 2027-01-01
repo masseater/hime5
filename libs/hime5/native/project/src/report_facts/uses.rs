@@ -62,7 +62,8 @@ fn is_reference(identifier: P<Node>) -> bool {
         | Kind::TypeQuery
         | Kind::QualifiedName
         | Kind::TypeReference => false,
-        _ => parent.name() != Some(identifier) || parent.kind() == Kind::PropertyAccessExpression,
+        Kind::PropertyAccessExpression | Kind::ShorthandPropertyAssignment => true,
+        _ => parent.name() != Some(identifier),
     }
 }
 
@@ -127,7 +128,7 @@ impl Reader<'_> {
 
 impl Project<'_> {
     fn use_at(&mut self, identifier: P<Node>) -> Option<Use> {
-        let symbol = self.reader.symbol_at(identifier)?;
+        let symbol = self.reader.value_symbol_at(identifier)?;
         let &declaration = symbol
             .declarations()
             .iter()

@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::place::{Place, Text};
 use crate::rule::Rule;
-use crate::value::{OwnedValue, Value};
+use crate::value::{OwnedValue, Value, has_text};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Fix {
@@ -93,6 +93,20 @@ pub struct ValueSite {
     pub naming: Naming,
     pub values: Vec<OwnedValue>,
     pub built_from: Vec<Text>,
+}
+
+impl ValueSite {
+    #[must_use]
+    pub fn is_built_from(&self, other: &Self) -> bool {
+        let declared = other.declared.as_ref();
+        declared.is_some_and(|declared| self.built_from.contains(&declared.key))
+    }
+
+    #[must_use]
+    pub fn may_restate(&self, shared: &[OwnedValue], declared_in: &Text) -> bool {
+        has_text(shared)
+            || matches!(self.naming, Naming::Untagged) && self.place.file == *declared_in
+    }
 }
 
 #[derive(Clone, Debug)]

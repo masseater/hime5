@@ -13,7 +13,7 @@ use tsrs_core::P;
 
 pub use self::collections::{
     collected, collecting, collection_types_of, held_type, holding_type, is_set_type,
-    written_types_of,
+    types_written_on,
 };
 pub use self::declarations::{
     Key, enclosing_constant_of, has_split_blocks, host_of, is_declaration_const, is_module_const,
@@ -31,6 +31,17 @@ pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
         walk(child, visit);
         false
     });
+}
+
+pub fn walk_from<F: FnMut(P<Node>)>(root: P<Node>, visit: &mut F) {
+    visit(root);
+    walk(root, visit);
+}
+
+pub fn is_within(node: P<Node>, outer: P<Node>) -> bool {
+    source_file_of(node) == source_file_of(outer)
+        && node.pos() >= outer.pos()
+        && node.end() <= outer.end()
 }
 
 pub fn source_file_of(node: P<Node>) -> P<SourceFile> {

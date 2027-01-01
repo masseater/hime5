@@ -8,6 +8,7 @@ use super::overlaps::settle;
 use super::scan::Scan;
 use super::settled::Settled;
 use super::texts::settle_texts;
+use super::wholes::Wholes;
 use super::{concept_names, duplicates, lists, tag_fixes};
 
 #[derive(Debug)]
@@ -54,8 +55,10 @@ pub fn judge<'facts>(
     findings.extend(concept_names::findings(&scan.concepts));
     findings.extend(settled.findings);
     finding::sort(&mut findings);
-    tag_fixes::attach(facts, &mut findings);
+    let wholes = Wholes::new(facts);
+    tag_fixes::attach(facts, &wholes, &mut findings);
     let mut restated = settled.restated;
+    restated.extend(wholes.parts(&scan.owners));
     restated.retain(|Restated { finding, .. }| !is_test_path(&finding.place.file));
     restated.sort_by(|left, right| finding::compare(&left.finding, &right.finding));
     restated.dedup_by(|next, kept| finding::are_same(&next.finding, &kept.finding));

@@ -15,12 +15,15 @@ fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, &NewTag> {
         .collect()
 }
 
-pub fn attach<'facts>(facts: &'facts [ProjectFacts], findings: &mut [Finding<'facts>]) {
+pub fn attach<'facts>(
+    facts: &'facts [ProjectFacts],
+    wholes: &Wholes<'facts>,
+    findings: &mut [Finding<'facts>],
+) {
     let tags = new_tags(facts);
     if tags.is_empty() {
         return;
     }
-    let wholes = Wholes::new(facts);
     let concepts = facts
         .iter()
         .flat_map(|project| &project.owner_scan.concepts);

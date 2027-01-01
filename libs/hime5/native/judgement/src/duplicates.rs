@@ -18,7 +18,7 @@ fn finding<'facts>(
         group
             .iter()
             .copied()
-            .filter(|other| !std::ptr::eq(*other, site))
+            .filter(|other| !std::ptr::eq(*other, site) && !other.is_built_from(site))
     };
     let tagged = others().find_map(|other| match &other.naming {
         Naming::Concept(id)

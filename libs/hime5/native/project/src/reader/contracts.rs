@@ -48,10 +48,9 @@ fn is_record_utility(declaration: P<Node>) -> bool {
 impl Reader<'_> {
     pub fn names_a_declaration(&mut self, type_node: P<Node>) -> bool {
         self.referenced_symbols(type_node).iter().any(|symbol| {
-            symbol
-                .declarations()
-                .iter()
-                .any(|&declaration| !self.is_default_library(declaration))
+            symbol.declarations().iter().any(|&declaration| {
+                !self.is_default_library(declaration) && !syntax::is_within(declaration, type_node)
+            })
         })
     }
 

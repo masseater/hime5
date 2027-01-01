@@ -1,12 +1,14 @@
+use std::rc::Rc;
+
 use hime5_facts::{Naming, Value, has_text, is_subset, same_values};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 use crate::concepts::ProjectFile;
-use crate::reader::{Reader, Values, literal_union_of};
+use crate::reader::{Reader, Values, literal_union_of, literal_value_of};
 use crate::syntax::{
-    self, Key, Nodes, collecting, enclosing_constant_of, holding_type, is_module_const,
-    is_module_type, key_of, source_file_of, spelled_values_in, wrapping, written_types_of,
+    self, Key, Nodes, collecting, enclosing_constant_of, held_type, holding_type, is_module_const,
+    is_module_type, key_of, source_file_of, spelled_values_in, types_written_on, wrapping,
 };
 
 pub struct Site {
@@ -106,13 +108,6 @@ fn chained(node: P<Node>) -> P<Node> {
     call.map_or(outer, chained)
 }
 
-pub fn types_written_on(constant: P<Node>) -> Vec<P<Node>> {
-    let asserted = constant
-        .initializer()
-        .map_or_else(Vec::new, written_types_of);
-    constant.type_node().into_iter().chain(asserted).collect()
-}
-
 fn typed_constant_of(node: P<Node>) -> Option<P<Node>> {
     let constant = enclosing_constant_of(node)?;
     types_written_on(constant)
@@ -133,6 +128,24 @@ pub fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
                 && is_module_type(parent)
                 && parent.type_node() == Some(outer))
     })
+}
+
+fn repeated_type_of(spread: P<Node>) -> Option<P<Node>> {
+    let held = held_type(spread);
+    (held != spread).then(|| element_type_of(held)).flatten()
+}
+
+fn element_type_of(element: P<Node>) -> Option<P<Node>> {
+    match element.kind() {
+        Kind::RestType => element.type_node().and_then(repeated_type_of),
+        Kind::NamedTupleMember if element.as_named_tuple_member().dot_dot_dot_token.is_some() => {
+            element.type_node().and_then(repeated_type_of)
+        }
+        Kind::NamedTupleMember | Kind::OptionalType | Kind::ParenthesizedType => {
+            element.type_node().and_then(element_type_of)
+        }
+        _ => Some(element),
+    }
 }
 
 fn is_declared_tuple(node: P<Node>) -> bool {
@@ -196,12 +209,34 @@ impl Reader<'_> {
         (!self.selects_keys(node, &values) && !self.filters_by(node)).then_some(values)
     }
 
+    fn has_elements_of_one_kind(&mut self, tuple: P<Node>) -> bool {
+        let mut choices: Option<Values> = None;
+        let mut fixed = Vec::new();
+        let are_alike = tuple.elements().iter().all(|&element| {
+            let Some(held) = element_type_of(element) else {
+                return true;
+            };
+            let t = self.type_from(held);
+            if let Some(value) = literal_value_of(t) {
+                fixed.push(value);
+                return true;
+            }
+            let Some(values) = literal_union_of(t).filter(|_| held.kind() == Kind::UnionType)
+            else {
+                return false;
+            };
+            same_values(choices.get_or_insert_with(|| Rc::clone(&values)), &values)
+        });
+        are_alike && choices.is_none_or(|choices| is_subset(&fixed, &choices))
+    }
+
     fn tuple_values_of(&mut self, node: P<Node>) -> Option<Values> {
         let t = self.type_from(node);
         let values = self.finite_values_of(t)?;
         let spelled = spelled_values_in(node);
         let is_spelled = values.iter().any(|value| spelled.contains(value));
-        (is_spelled && !self.filters_by(node)).then_some(values)
+        (is_spelled && self.has_elements_of_one_kind(node) && !self.filters_by(node))
+            .then_some(values)
     }
 
     fn constant_list_values_of(&mut self, list: P<Node>) -> Option<Values> {
@@ -211,7 +246,7 @@ impl Reader<'_> {
 
     fn types_a_property_of(&mut self, object: P<Node>) -> bool {
         enclosing_declaration_of(object)
-            .is_some_and(|constant| !types_written_on(constant).is_empty())
+            .is_none_or(|constant| !types_written_on(constant).is_empty())
             && object
                 .properties()
                 .iter()
@@ -283,13 +318,52 @@ impl Reader<'_> {
             .collect()
     }
 
-    fn typed_by(&mut self, union: P<Node>, values: &[Value<'_>]) -> Option<P<Node>> {
+    fn typed_by(&mut self, union: P<Node>, values: &[Value<'_>]) -> Option<(P<Node>, Values)> {
         let constant = typed_constant_of(union)?;
         let t = self.type_at(constant.name()?);
         self.container_values_of(t)
             .or_else(|| self.record_values_of(t))
-            .is_some_and(|held| same_values(&held, values))
-            .then_some(constant)
+            .filter(|held| is_subset(held, values))
+            .map(|held| (constant, held))
+    }
+
+    fn set_spelled_in_types_of(&mut self, constant: P<Node>) -> Option<Values> {
+        let mut unions = Vec::new();
+        for written in types_written_on(constant) {
+            syntax::walk_from(written, &mut |node| {
+                if node.kind() == Kind::UnionType {
+                    unions.push(node);
+                }
+            });
+        }
+        unions.into_iter().find_map(|union| {
+            let values = self.union_values_of(union)?;
+            let (_, held) = self.typed_by(union, &values)?;
+            (same_values(&held, &values) && self.site_sources_of(union, &values).is_empty())
+                .then_some(values)
+        })
+    }
+
+    pub fn own_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
+        if declaration.kind() != Kind::TypeAliasDeclaration {
+            return self
+                .declared_const_values_of(declaration)
+                .or_else(|| self.set_spelled_in_types_of(declaration));
+        }
+        let type_node = declaration.type_node()?;
+        let held = held_type(type_node);
+        if held.kind() == Kind::TupleType && !self.has_elements_of_one_kind(held) {
+            return None;
+        }
+        let t = self.type_at(declaration.name()?);
+        let values = self
+            .finite_values_of(t)
+            .or_else(|| self.set_element_values_of(t))?;
+        let spelled = spelled_values_in(type_node);
+        values
+            .iter()
+            .any(|value| spelled.contains(value))
+            .then_some(values)
     }
 
     fn naming_of(&mut self, declaration: P<Node>, is_typed_by_hand: bool) -> Naming {
@@ -305,11 +379,19 @@ impl Reader<'_> {
     }
 
     fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
-        let holder = enclosing_declaration_of(node);
-        let enclosing = holder.or_else(|| self.typed_by(node, &values));
         let file = source_file_of(node);
         let sources = self.site_sources_of(node, &values);
+        let holder = enclosing_declaration_of(node);
+        let typed = if holder.is_none() {
+            self.typed_by(node, &values)
+        } else {
+            None
+        };
         let is_typed_by_hand = holder.is_none() && sources.is_empty();
+        let is_wider = typed
+            .as_ref()
+            .is_some_and(|(_, held)| !same_values(held, &values));
+        let enclosing = holder.or_else(|| typed.map(|(constant, _)| constant));
         Site {
             node,
             file,
@@ -318,9 +400,11 @@ impl Reader<'_> {
             values,
             sources,
             declared: enclosing.and_then(|found| Some((key_of(found)?, found))),
-            naming: enclosing.map_or(Naming::Untagged, |found| {
-                self.naming_of(found, is_typed_by_hand)
-            }),
+            naming: enclosing
+                .filter(|_| !is_wider)
+                .map_or(Naming::Untagged, |found| {
+                    self.naming_of(found, is_typed_by_hand)
+                }),
         }
     }
 

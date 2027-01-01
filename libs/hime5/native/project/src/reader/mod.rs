@@ -54,7 +54,7 @@ pub struct Reader<'checker> {
     tags: FxHashMap<P<Node>, Rc<[Tag]>>,
 }
 
-fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
+pub fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
     if !t.is_string_literal() && !t.is_number_literal() {
         return None;
     }
@@ -181,6 +181,18 @@ impl<'checker> Reader<'checker> {
         self.raw_symbol_at(node).map(|symbol| self.resolved(symbol))
     }
 
+    pub fn value_symbol_at(&mut self, identifier: P<Node>) -> Option<P<Symbol>> {
+        let shorthand = identifier
+            .parent()
+            .filter(|parent| parent.kind() == Kind::ShorthandPropertyAssignment);
+        if shorthand.is_none() {
+            return self.symbol_at(identifier);
+        }
+        self.checker
+            .get_shorthand_assignment_value_symbol(shorthand)
+            .map(|symbol| self.resolved(symbol))
+    }
+
     pub fn referenced_symbols(&mut self, node: P<Node>) -> Symbols {
         if let Some(found) = self.referenced.get(&node) {
             return Rc::clone(found);
@@ -196,7 +208,7 @@ impl<'checker> Reader<'checker> {
         });
         let symbols: Vec<_> = identifiers
             .into_iter()
-            .filter_map(|identifier| self.symbol_at(identifier))
+            .filter_map(|identifier| self.value_symbol_at(identifier))
             .collect();
         let found: Symbols = unique(symbols).into();
         self.referenced.insert(node, Rc::clone(&found));

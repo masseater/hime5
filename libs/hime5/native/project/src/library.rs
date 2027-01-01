@@ -53,6 +53,14 @@ impl Export {
 pub struct NamedValues {
     pub type_name: String,
     pub values: Values,
+    declaration: Option<P<Node>>,
+}
+
+impl NamedValues {
+    pub fn is_among(&self, declarations: &FxHashSet<P<Node>>) -> bool {
+        self.declaration
+            .is_some_and(|declaration| declarations.contains(&declaration))
+    }
 }
 
 pub struct Entry {
@@ -315,6 +323,7 @@ impl Library {
                             found.push(NamedValues {
                                 type_name,
                                 values: vocabulary.values,
+                                declaration: counterpart_in(self.main, declaration),
                             });
                         }
                     }
