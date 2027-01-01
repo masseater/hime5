@@ -1,0 +1,244 @@
+use hime5_facts::{
+    ACROSS_PACKAGES, Comparison, Fallback, MINIMUM_SET_SIZE, Problem, Rule, SiteOutcome, Unowned,
+    Value, describe_concepts, describe_values, has_text, is_subset, owned,
+};
+use rustc_hash::FxHashSet;
+
+use super::list_candidates;
+use crate::concepts::{
+    Flow, Holders, Lookup, Project, ProjectFile, Site, flows_in, tagged_type_holders_of,
+};
+use crate::library::{Entry, Libraries, Library};
+use crate::syntax::{self, spelled_values_in};
+
+type Values = Vec<Value<'static>>;
+
+struct Judge<'run, 'checker, 'load> {
+    project: &'run mut Project<'checker>,
+    lookup: &'run mut Lookup,
+    libraries: &'run Libraries<'load>,
+    files: &'run [ProjectFile],
+    sites: &'run [Site],
+    flows: Option<Vec<Flow>>,
+}
+
+fn imported_entries<'library>(
+    library: &'library Library,
+    imported: &FxHashSet<&'static str>,
+) -> impl Iterator<Item = &'library Entry> {
+    library
+        .entries()
+        .iter()
+        .filter(|entry| imported.contains(entry.specifier.as_ref()))
+}
+
+fn names_of(
+    library: &Library,
+    entry: &Entry,
+    values: &[Value<'static>],
+) -> impl Iterator<Item = String> {
+    library
+        .vocabularies_of(entry)
+        .iter()
+        .filter(|held| is_subset(values, &held.values))
+        .map(|held| format!("{} from {}", held.type_name, entry.specifier))
+}
+
+fn unique_texts(texts: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = FxHashSet::default();
+    texts
+        .into_iter()
+        .filter(|text| seen.insert(text.clone()))
+        .collect()
+}
+
+fn describe(holders: &Holders) -> String {
+    describe_concepts(holders.iter().map(|holder| &holder.concept))
+}
+
+impl Judge<'_, '_, '_> {
+    fn comparison_of(&mut self, site: &Site, values: &[Value<'static>]) -> Option<Comparison> {
+        if site.is_distinct || values.len() < MINIMUM_SET_SIZE {
+            return None;
+        }
+        Some(Comparison {
+            place: self.project.place_of(site.node),
+            declaration: site.declaration.map(|key| self.project.text_of(key)),
+            concept: site.concept.as_deref().map(Into::into),
+            values: owned(values),
+        })
+    }
+
+    fn restated_problem(
+        &mut self,
+        site: &Site,
+        owners: &Holders,
+        held: &FxHashSet<Value<'static>>,
+    ) -> Option<Problem> {
+        if owners.is_empty() {
+            return None;
+        }
+        let spelled = spelled_values_in(site.node);
+        let restated: Values = site
+            .values
+            .iter()
+            .copied()
+            .filter(|value| spelled.contains(value) && held.contains(value))
+            .collect();
+        if restated.is_empty() {
+            return None;
+        }
+        let message = format!(
+            "The values {} are owned by {}. Derive them from the owner instead of restating them as literals. {ACROSS_PACKAGES}",
+            describe_values(restated),
+            describe(owners)
+        );
+        Some(
+            self.project
+                .problem_at(site.node, Rule::OwnerValueSet, message),
+        )
+    }
+
+    fn derived_outcome(&mut self, site: &Site) -> SiteOutcome {
+        let owners = self.lookup.owners_behind_all(self.project, &site.sources);
+        let types = if owners.is_empty() {
+            tagged_type_holders_of(self.project, &site.sources)
+        } else {
+            Vec::new()
+        };
+        let holders = if owners.is_empty() { &types } else { &owners };
+        let held: FxHashSet<Value<'static>> = holders
+            .iter()
+            .flat_map(|holder| holder.values.iter().copied())
+            .collect();
+        let added: Values = site
+            .values
+            .iter()
+            .copied()
+            .filter(|value| !held.contains(value))
+            .collect();
+        if self.lookup.owns(site.declaration) {
+            return SiteOutcome {
+                comparison: self.comparison_of(site, &added),
+                fallback: Fallback::Nothing,
+            };
+        }
+        let problem = if holders.is_empty() || added.is_empty() {
+            self.restated_problem(site, &owners, &held)
+        } else {
+            let message = format!(
+                "This set adds {} to {}. Add the values to the owner, or register the wider set as its own concept. {ACROSS_PACKAGES}",
+                describe_values(added),
+                describe(holders)
+            );
+            Some(
+                self.project
+                    .problem_at(site.node, Rule::OwnerExtension, message),
+            )
+        };
+        SiteOutcome {
+            comparison: None,
+            fallback: problem.map_or(Fallback::Nothing, Fallback::Problem),
+        }
+    }
+
+    fn flow_targets_of(&mut self, at: usize) -> Vec<String> {
+        let flows = self
+            .flows
+            .get_or_insert_with(|| flows_in(&mut self.project.reader, self.files, self.sites));
+        unique_texts(
+            flows
+                .iter()
+                .filter(|flow| flow.site == at)
+                .map(|flow| flow.target.clone()),
+        )
+    }
+
+    fn library_candidates(&mut self, at: usize) -> Vec<String> {
+        let flowing = self.flow_targets_of(at);
+        let site = &self.sites[at];
+        if !flowing.is_empty() || !has_text(site.values.iter().copied()) {
+            return flowing;
+        }
+        let imported = syntax::imports_of(site.file);
+        let outline = self.libraries.outline();
+        let is_settled = imported_entries(outline, &imported).all(|entry| {
+            !outline.is_partial(entry) && names_of(outline, entry, &site.values).next().is_none()
+        });
+        if is_settled {
+            return Vec::new();
+        }
+        let library = self.libraries.complete();
+        unique_texts(
+            imported_entries(library, &imported)
+                .flat_map(|entry| names_of(library, entry, &site.values)),
+        )
+    }
+
+    fn library_fallback(&mut self, at: usize) -> Fallback {
+        let candidates = self.library_candidates(at);
+        let site = &self.sites[at];
+        if candidates.is_empty() {
+            return Fallback::Unowned(Unowned {
+                place: self.project.place_of(site.node),
+                start: syntax::utf16_offset(site.file, site.start),
+                concept: site.concept.as_deref().map(Into::into),
+                values: owned(&site.values),
+            });
+        }
+        let message = format!(
+            "The values {} restate a dependency type: {}. Derive this set from the library type.",
+            describe_values(site.values.iter().copied()),
+            list_candidates(&candidates)
+        );
+        Fallback::Problem(
+            self.project
+                .problem_at(site.node, Rule::LibraryValueSet, message),
+        )
+    }
+
+    fn original_outcome(&mut self, at: usize) -> SiteOutcome {
+        let site = &self.sites[at];
+        let fallback = if site.is_distinct || self.lookup.owns(site.declaration) {
+            Fallback::Nothing
+        } else {
+            self.library_fallback(at)
+        };
+        SiteOutcome {
+            comparison: self.comparison_of(site, &site.values),
+            fallback,
+        }
+    }
+
+    fn outcome_at(&mut self, at: usize) -> Option<SiteOutcome> {
+        let site = &self.sites[at];
+        let outcome = if site.sources.is_empty() {
+            self.original_outcome(at)
+        } else {
+            self.derived_outcome(site)
+        };
+        let is_empty =
+            outcome.comparison.is_none() && matches!(outcome.fallback, Fallback::Nothing);
+        (!is_empty).then_some(outcome)
+    }
+}
+
+pub fn outcomes(
+    project: &mut Project<'_>,
+    lookup: &mut Lookup,
+    libraries: &Libraries<'_>,
+    files: &[ProjectFile],
+    sites: &[Site],
+) -> Vec<SiteOutcome> {
+    let mut judge = Judge {
+        project,
+        lookup,
+        libraries,
+        files,
+        sites,
+        flows: None,
+    };
+    (0..sites.len())
+        .filter_map(|at| judge.outcome_at(at))
+        .collect()
+}

@@ -3,7 +3,11 @@ resolver = "3"
 members = [
   "libs/hime5/crate",
   "libs/hime5/native/core",
+  "libs/hime5/native/facts",
+  "libs/hime5/native/installed",
+  "libs/hime5/native/judgement",
   "libs/hime5/native/node",
+  "libs/hime5/native/project",
   "libs/hime5/test-plugin",
 ]
 
