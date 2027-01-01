@@ -144,6 +144,9 @@ impl<'facts> Lists<'facts> {
     }
 
     fn part_of_another(&self, list: &NameList<'facts>) -> Option<String> {
+        if list.site.naming.is_concept() {
+            return None;
+        }
         let uses = self.uses.get(list.names.first()?)?;
         let mut others = uses.lists.iter().map(|index| &self.all[*index]);
         let NameList { site, names } = others.find(|other| self.is_part(list, other))?;

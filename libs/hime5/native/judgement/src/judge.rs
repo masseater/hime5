@@ -54,7 +54,7 @@ pub fn judge<'facts>(
     findings.extend(concept_names::findings(&scan.concepts));
     findings.extend(settled.findings);
     finding::sort(&mut findings);
-    tag_fixes::attach(facts, &mut findings);
+    tag_fixes::attach(facts, &duplicates::wholes(&sites), &mut findings);
     let mut restated = settled.restated;
     restated.retain(|Restated { finding, .. }| !is_test_path(&finding.place.file));
     restated.sort_by(|left, right| finding::compare(&left.finding, &right.finding));

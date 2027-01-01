@@ -176,6 +176,35 @@ Values that another declaration holds (0):
 Concepts used in more than one role (0):`,
   },
   {
+    name: "a concept whose values a dependency also holds",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","types":"./index.d.ts"}',
+      "node_modules/dep/index.d.ts": `/** @hime5 dep.speeds */
+export declare const SPEEDS: readonly ["fast", "slow"];
+`,
+      "src/a.ts": `import { SPEEDS } from "dep";
+export const speeds = (): readonly string[] => SPEEDS;
+/** @hime5 a.paces */
+export const PACES = ["fast", "slow"] as const;
+/** @hime5 a.gears */
+export type Gear = ReadonlySet<"fast" | "slow">;
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (1):
+- ["fast" | "slow"]: a.gears (src/a.ts:6:1), a.paces (src/a.ts:4:14)
+
+Owner literals in non-owner positions (0):
+
+Values that another declaration holds (2):
+- a.paces (src/a.ts:4:22): The values "fast" | "slow" are owned by dep.speeds (SPEEDS) at node_modules/dep/index.d.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+- a.gears (src/a.ts:6:32): The values "fast" | "slow" are owned by dep.speeds (SPEEDS) at node_modules/dep/index.d.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+
+Concepts used in more than one role (0):`,
+  },
+  {
     name: "the values that another declaration holds under a concept of its own",
     files: {
       "src/status.ts": ORDER_STATUS,
@@ -197,11 +226,12 @@ Equal value sets (0):
 
 Owner literals in non-owner positions (0):
 
-Values that another declaration holds (5):
+Values that another declaration holds (6):
 - mail.status (src/b.ts:2:21): The values "draft" | "published" are owned by mail.all (ALL) at src/b.ts:6, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - mail.kind (src/b.ts:4:20): The values "archived" | "draft" are owned by mail.all (ALL) at src/b.ts:6, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - mail.all (src/b.ts:6:20): This set adds "deleted" to mail.status (MAIL) at src/b.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - mail.label (src/b.ts:10:14): "drafts-of-mail" is already the value of mail.folder (FOLDER) at src/b.ts:8. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
+- order.status (src/status.ts:2:31): This set adds "archived" to mail.status (MAIL) at src/b.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 - order.status (src/status.ts:2:31): The values "archived" | "draft" | "published" are owned by mail.all (ALL) at src/b.ts:6. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.
 
 Concepts used in more than one role (0):`,

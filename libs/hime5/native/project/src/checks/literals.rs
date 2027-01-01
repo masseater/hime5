@@ -2,7 +2,7 @@ use hime5_facts::{FileFacts, Problem, Rule, Text, describe_concepts, is_name, un
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use super::sites::Site;
+use super::sites::{Site, enclosing_declaration_of, types_written_on};
 use crate::concepts::{Holder, Lookup, Project, ProjectFile, owner_spans_in};
 use crate::reader::Reader;
 use crate::syntax::{self, Spans, is_module_specifier, source_file_of};
@@ -105,7 +105,22 @@ const fn advice_on(owner: &Holder) -> &'static str {
     }
 }
 
+fn is_listed_in_its_own_set(reader: &mut Reader<'_>, literal: P<Node>) -> bool {
+    let list = syntax::wrapping(literal)
+        .parent()
+        .filter(|list| list.kind() == Kind::ArrayLiteralExpression);
+    let Some(constant) = list.and_then(enclosing_declaration_of) else {
+        return false;
+    };
+    !types_written_on(constant)
+        .into_iter()
+        .any(|written| reader.names_a_declaration(written))
+}
+
 fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<Problem> {
+    if is_listed_in_its_own_set(&mut project.reader, node) {
+        return None;
+    }
     let owners = lookup.literal_use_at(project, node)?.owners;
     let advice = advice_on(owners.first()?);
     let message = format!(

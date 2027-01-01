@@ -44,7 +44,7 @@ impl Reader<'_> {
         set_of(found)
     }
 
-    fn set_element_values_of(&mut self, t: P<Type>) -> Option<Values> {
+    pub fn set_element_values_of(&mut self, t: P<Type>) -> Option<Values> {
         if t.is_union()
             || self.checker.is_array_like_type_exported(t)
             || self.property_of(t, "size").is_none()

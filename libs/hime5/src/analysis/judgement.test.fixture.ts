@@ -374,7 +374,7 @@ export type Same = 1e21 | -0.5 | 1e-7;
 `,
     },
     expected: [
-      "src/a.ts:3 owner-value-set The values -0.5 | 1e-7 | 1e+21 are owned by a.sizes (SIZES) at src/a.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.",
+      "src/a.ts:3 owner-value-set The values -0.5 | 1e-7 | 1e+21 are owned by a.sizes (SIZES) at src/a.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.",
     ],
   },
   {
@@ -388,7 +388,7 @@ export const MAIL = ["draft", "sent"] as const;
 `,
     },
     expected: [
-      'src/all.ts:1 owner-extension This set adds "new" to mail.status (MAIL) at src/mail.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/all.ts:1 owner-extension This set adds "new" to mail.status (MAIL) at src/mail.ts:2, order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -435,9 +435,9 @@ export const COPY = ORDER_STATUSES;
 `,
     },
     expected: [
-      'src/a.ts:7 owner-value-set The values "archived" | "draft" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/a.ts:8 owner-value-set The values "archived" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/a.ts:9 owner-value-set The values "archived" | "draft" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:7 owner-value-set The values "archived" | "draft" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:8 owner-value-set The values "archived" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:9 owner-value-set The values "archived" | "draft" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -457,8 +457,8 @@ export const run = (local: Local): void => sort(local);
 `,
     },
     expected: [
-      'src/a.ts:4 library-value-set The values "down" | "up" restate a dependency type: direction of move from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/a.ts:5 library-value-set The values "asc" | "desc" restate a dependency type: Order from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:4 library-value-set The values "down" | "up" restate a dependency type: direction of move from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:5 library-value-set The values "asc" | "desc" restate a dependency type: Order from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -479,8 +479,8 @@ export type Use = readonly A[];
 `,
     },
     expected: [
-      'src/a.ts:2 library-value-set The values "asc" | "desc" restate a dependency type: A from sorter, B from sorter, C from sorter and 1 more. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/a.ts:3 library-value-set The values "down" | "up" restate a dependency type: direction of move from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:2 library-value-set The values "asc" | "desc" restate a dependency type: A from sorter, B from sorter, C from sorter and 1 more. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:3 library-value-set The values "down" | "up" restate a dependency type: direction of move from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -499,7 +499,7 @@ export type Use = readonly Order[];
 `,
     },
     expected: [
-      'src/a.ts:4 owner-value-set The values "asc" | "desc" are owned by a.direction (DIRECTIONS) at src/a.ts:3. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:4 owner-value-set The values "asc" | "desc" are owned by a.direction (DIRECTIONS) at src/a.ts:3. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -603,7 +603,7 @@ export type V = "v1" | "v2";
     },
     expected: [
       "src/a.ts:3 library-shape This shape copies Bom from sorter. Use the library type instead of copying it.",
-      'src/a.ts:4 library-value-set The values "v1" | "v2" restate a dependency type: Other from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:4 library-value-set The values "v1" | "v2" restate a dependency type: Other from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -619,7 +619,7 @@ export type Use = readonly Way[];
 `,
     },
     expected: [
-      'src/a.ts:2 library-value-set The values "v1" | "v2" restate a dependency type: Way from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:2 library-value-set The values "v1" | "v2" restate a dependency type: Way from sorter. Derive this set from the library type. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -721,9 +721,9 @@ export const pair = { left: "five-e", right: "six-f" };
 `,
     },
     expected: [
-      'src/b.ts:1 duplicate-text "north-pole" is already the value of a at src/a.ts:1. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/c.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:1 duplicate-text "north-pole" is already the value of a at src/a.ts:1. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/c.ts:2 duplicate-text "left-side" is already the value of b at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/poles.ts:1 hand-written-names The names "north-pole" | "south-pole" are listed by hand, but "north-pole" | "south-pole" are each written in another module (src/a.ts, src/b.ts, src/c.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
     ],
   },

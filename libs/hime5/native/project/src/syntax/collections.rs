@@ -3,6 +3,7 @@ use tsrs_core::P;
 
 use super::{is_wrapper, unwrapped, wrapping};
 
+const COLLECTIONS: [&str; 4] = ["Array", "ReadonlyArray", "Set", "ReadonlySet"];
 const SET: &str = "Set";
 const OBJECT: &str = "Object";
 const FREEZE: &str = "freeze";
@@ -44,13 +45,37 @@ pub fn collecting(expression: P<Node>) -> P<Node> {
         .map_or(outer, collecting)
 }
 
+fn satisfied_type_of(node: P<Node>) -> Option<P<Node>> {
+    (node.kind() == Kind::SatisfiesExpression).then(|| node.as_satisfies_expression().type_)
+}
+
+fn cast_type_of(node: P<Node>) -> Option<P<Node>> {
+    match node.kind() {
+        _ if tsrs_ast::is_const_assertion(node) => None,
+        Kind::AsExpression => Some(node.as_as_expression().type_),
+        Kind::TypeAssertionExpression => Some(node.as_type_assertion().type_),
+        _ => None,
+    }
+}
+
 pub fn collection_types_of(expression: P<Node>) -> Vec<P<Node>> {
+    types_within(expression, satisfied_type_of)
+}
+
+pub fn written_types_of(expression: P<Node>) -> Vec<P<Node>> {
+    types_within(expression, |node| {
+        satisfied_type_of(node).or_else(|| cast_type_of(node))
+    })
+}
+
+fn types_within(
+    expression: P<Node>,
+    asserted_type_of: impl Fn(P<Node>) -> Option<P<Node>>,
+) -> Vec<P<Node>> {
     let mut found = Vec::new();
     let mut inner = Some(expression);
     while let Some(node) = inner {
-        if node.kind() == Kind::SatisfiesExpression {
-            found.push(node.as_satisfies_expression().type_);
-        }
+        found.extend(asserted_type_of(node));
         inner = if is_wrapper(node) {
             node.expression()
         } else {
@@ -60,4 +85,37 @@ pub fn collection_types_of(expression: P<Node>) -> Vec<P<Node>> {
         };
     }
     found
+}
+
+fn held_type_of(collection: P<Node>) -> Option<P<Node>> {
+    match collection.kind() {
+        Kind::ParenthesizedType => collection.type_node(),
+        Kind::ArrayType => Some(collection.as_array_type_node().element_type),
+        Kind::TypeOperator => {
+            let operator = collection.as_type_operator_node();
+            (operator.operator == Kind::ReadonlyKeyword).then_some(operator.type_)
+        }
+        Kind::TypeReference => match collection.type_arguments() {
+            &[held]
+                if COLLECTIONS
+                    .iter()
+                    .any(|name| is_named(collection.as_type_reference_node().type_name, name)) =>
+            {
+                Some(held)
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub fn held_type(type_node: P<Node>) -> P<Node> {
+    held_type_of(type_node).map_or(type_node, held_type)
+}
+
+pub fn holding_type(type_node: P<Node>) -> P<Node> {
+    type_node
+        .parent()
+        .filter(|&parent| held_type_of(parent) == Some(type_node))
+        .map_or(type_node, holding_type)
 }

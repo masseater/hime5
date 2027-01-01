@@ -49,7 +49,7 @@ impl<'facts> Finding<'facts> {
     pub fn or_another_concept(mut self) -> Self {
         let message = self.message.to_mut();
         message.push_str(
-            " When it is another concept that holds the same values by chance, declare it with an ",
+            " When it is another concept that holds the same values by chance, declare it as a constant or a type with an ",
         );
         message.push_str(CONCEPT_MARKER);
         message.push_str(" id of its own.");

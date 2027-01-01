@@ -38,54 +38,71 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
             .collect()
     }
 
-    fn overlap(&self, outcome: &'facts SiteOutcome) -> Option<Finding<'facts>> {
-        let SiteOutcome {
-            site,
-            compared: values,
-            ..
-        } = outcome;
+    fn overlaps(&self, outcome: &'facts SiteOutcome) -> Vec<Finding<'facts>> {
+        let SiteOutcome { site, compared, .. } = outcome;
         let (covering, others): (Vec<_>, Vec<_>) = self
             .candidates(outcome)
             .into_iter()
-            .partition(|owner| is_subset(values, &owner.values));
-        let covering = covering
-            .into_iter()
-            .filter(|owner| !(site.naming.is_concept() && same_values(values, &owner.values)));
-        let covering = blocking(site, covering, |_| values);
-        if !covering.is_empty() {
-            let message = format!(
-                "The values {} are owned by {}. {}",
-                describe_values(values),
-                describe_owners(&covering),
-                advice_on(&covering)
-            );
-            return Some(Finding::new(&site.place, Rule::OwnerValueSet, message));
-        }
-        let extended = others
-            .into_iter()
-            .filter(|owner| is_subset(&owner.values, values));
-        let extended = blocking(site, extended, |owner| &owner.values);
-        if extended.is_empty() {
-            return None;
-        }
-        let is_added =
-            |value: &&OwnedValue| !extended.iter().any(|owner| owner.values.contains(value));
-        let added: Vec<&OwnedValue> = values.iter().filter(is_added).collect();
-        let owned_by = describe_owners(&extended);
-        let message = if added.is_empty() {
-            format!(
-                "This set holds the values of {owned_by} together. {}",
-                union_advice_on(&extended)
-            )
+            .partition(|owner| is_subset(compared, &owner.values));
+        let covered = covered_by(site, compared, covering);
+        let extends = if covered.is_none() || site.naming.is_concept() {
+            extension_of(site, compared, others)
         } else {
-            format!(
-                "This set adds {} to {owned_by}. {}",
-                describe_values(added),
-                extension_advice_on(&extended)
-            )
+            None
         };
-        Some(Finding::new(&site.place, Rule::OwnerExtension, message))
+        covered.into_iter().chain(extends).collect()
     }
+}
+
+fn covered_by<'facts>(
+    site: &'facts ValueSite,
+    values: &'facts [OwnedValue],
+    covering: Vec<&'facts Owner>,
+) -> Option<Finding<'facts>> {
+    let covering = covering.into_iter().filter(|owner| {
+        !site.naming.is_concept() || owner.concept.upstream || !same_values(values, &owner.values)
+    });
+    let covering = blocking(site, covering, |_| values);
+    if covering.is_empty() {
+        return None;
+    }
+    let message = format!(
+        "The values {} are owned by {}. {}",
+        describe_values(values),
+        describe_owners(&covering),
+        advice_on(&covering)
+    );
+    Some(Finding::new(&site.place, Rule::OwnerValueSet, message))
+}
+
+fn extension_of<'facts>(
+    site: &'facts ValueSite,
+    values: &'facts [OwnedValue],
+    others: Vec<&'facts Owner>,
+) -> Option<Finding<'facts>> {
+    let extended = others
+        .into_iter()
+        .filter(|owner| is_subset(&owner.values, values));
+    let extended = blocking(site, extended, |owner| &owner.values);
+    if extended.is_empty() {
+        return None;
+    }
+    let is_added = |value: &&OwnedValue| !extended.iter().any(|owner| owner.values.contains(value));
+    let added: Vec<&OwnedValue> = values.iter().filter(is_added).collect();
+    let owned_by = describe_owners(&extended);
+    let message = if added.is_empty() {
+        format!(
+            "This set holds the values of {owned_by} together. {}",
+            union_advice_on(&extended)
+        )
+    } else {
+        format!(
+            "This set adds {} to {owned_by}. {}",
+            describe_values(added),
+            extension_advice_on(&extended)
+        )
+    };
+    Some(Finding::new(&site.place, Rule::OwnerExtension, message))
 }
 
 fn are_hidden(owners: &[&Owner]) -> bool {
@@ -149,19 +166,28 @@ pub fn settle<'facts>(
     settled: &mut Settled<'facts>,
 ) -> Vec<&'facts ValueSite> {
     let owners = Owners::new(owners);
-    let mut unmatched = Vec::new();
+    let mut compared = Vec::new();
     for outcome in facts.iter().flat_map(|project| &project.sites) {
         let site = &outcome.site;
-        if let Some(finding) = owners.overlap(outcome) {
+        let overlaps = owners.overlaps(outcome);
+        let is_settled = !overlaps.is_empty() && !site.naming.is_concept();
+        for finding in overlaps {
             settled.add_site(site, finding);
+        }
+        if is_settled {
             continue;
         }
         match &outcome.fallback {
             Fallback::Nothing => {}
-            Fallback::Dependency(problem) => settled.add_site(site, problem.into()),
+            Fallback::Dependency(problem) => {
+                settled.add_site(site, problem.into());
+                if site.naming.is_concept() {
+                    compared.push(site);
+                }
+            }
             Fallback::Source(problem) => settled.add_site_copy(site, problem.into()),
-            Fallback::Unmatched => unmatched.push(site),
+            Fallback::Unmatched => compared.push(site),
         }
     }
-    unmatched
+    compared
 }

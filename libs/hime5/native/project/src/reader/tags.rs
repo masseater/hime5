@@ -111,13 +111,14 @@ impl Reader<'_> {
             Kind::TypeAliasDeclaration => {
                 let type_node = declaration.type_node()?;
                 if self.is_derived_type(declaration)
-                    || type_node.kind() != Kind::UnionType
+                    || syntax::held_type(type_node).kind() != Kind::UnionType
                     || !self.has_no_value_sources(type_node, declaration)
                 {
                     return None;
                 }
                 let t = self.type_at(declaration.name()?);
                 self.finite_values_of(t)
+                    .or_else(|| self.set_element_values_of(t))
             }
             _ => None,
         }
