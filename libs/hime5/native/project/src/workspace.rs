@@ -1,8 +1,9 @@
 use std::num::NonZero;
+use std::panic::resume_unwind;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
 
-use hime5_facts::{ProjectFacts, ReportFacts, SharedConstants, compare, paths};
+use hime5_facts::{ProjectFacts, ReportFacts, SharedConstants, paths};
 use hime5_installed::{Dependency, Packages};
 use rustc_hash::FxHashSet;
 use tsrs_ast::SourceFile;
@@ -12,8 +13,8 @@ use tsrs_core::{CompilerOptions, P};
 
 use crate::checks::facts_of;
 use crate::concepts::{Project, ProjectFile, Scan, scan_owners};
-use crate::engine::{self, ConfigHost, Loaded, ProgramOwner};
-use crate::library::{Detail, Libraries, Library};
+use crate::engine::{ConfigHost, Loaded, ProgramOwner};
+use crate::library::{Libraries, Library, declarations_in};
 use crate::reader::Reader;
 use crate::report_facts::report_facts_of;
 use crate::syntax::{self, nodes_in};
@@ -47,13 +48,9 @@ fn config_files_in(root: &str, listed: &[String]) -> Vec<String> {
         .filter(|path| paths::base_name(path) == CONFIG_FILE && is_visible(path))
         .map(|path| format!("{root}/{path}"))
         .collect();
-    configs.sort_by(|left, right| compare(left, right));
+    configs.sort_unstable();
     configs.dedup();
     configs
-}
-
-pub fn free_later(held: impl Send + 'static) {
-    tsrs_compiler::worker_pool().spawn(move || drop(held));
 }
 
 impl Workspace {
@@ -68,23 +65,16 @@ impl Workspace {
                 .filter(|&path| !generated.contains(path))
                 .map(|path| format!("{root}/{path}"))
                 .collect(),
-            host: ConfigHost {
-                fs: engine::file_system(),
-                cwd: root.to_owned(),
-                shared: Arc::default(),
-            },
+            host: ConfigHost::new(root),
         }
     }
 
     fn config_at(&self, path: &str) -> Result<Option<Config>, String> {
-        let (parsed, _) = tsrs_tsoptions::get_parsed_command_line_of_config_file(
-            path,
-            None,
-            None,
-            &self.host,
-            Some(&*self.host.shared),
-        );
-        let Some(parsed) = parsed.filter(|parsed| !parsed.file_names().is_empty()) else {
+        let Some(parsed) = self
+            .host
+            .config_at(path)
+            .filter(|parsed| !parsed.file_names().is_empty())
+        else {
             return Ok(None);
         };
         if let Some(fault) = parsed.get_config_file_parsing_diagnostics().first() {
@@ -142,10 +132,11 @@ impl Workspace {
         &self,
         config: &Config,
         roots: Vec<String>,
-        loaded: Option<Arc<Loaded>>,
+        outlined_except: Option<Arc<Loaded>>,
     ) -> ProgramOwner {
         let directory = paths::parent(&config.path);
-        engine::create_program(config.options, roots, directory, &self.host, loaded)
+        self.host
+            .create_program(config.options, roots, directory, outlined_except)
     }
 
     fn loaded_for(
@@ -162,7 +153,7 @@ impl Workspace {
         let missing: Vec<String> = dependencies
             .iter()
             .filter(|dependency| imported.contains(dependency.specifier.as_str()))
-            .map(|dependency| dependency.resolved(|path| main.get_source_file(path).is_some()))
+            .map(|dependency| declarations_in(dependency, main))
             .filter(|declarations| main.get_source_file(declarations).is_none())
             .map(str::to_owned)
             .collect();
@@ -175,17 +166,17 @@ impl Workspace {
         config: &Config,
         dependencies: &[Dependency],
         main: &'static Program,
-        loaded: Option<Arc<Loaded>>,
+        outlined_except: Option<Arc<Loaded>>,
     ) -> Library {
         let mut seen = FxHashSet::default();
         let roots = dependencies
             .iter()
-            .map(|dependency| dependency.resolved(|path| main.get_source_file(path).is_some()))
+            .map(|dependency| declarations_in(dependency, main))
             .filter(|&declarations| seen.insert(declarations))
             .map(str::to_owned)
             .collect();
-        let owner = self.program_of(config, roots, loaded.clone());
-        Library::new(owner, main, loaded, dependencies)
+        let owner = self.program_of(config, roots, outlined_except.clone());
+        Library::new(owner, main, outlined_except, dependencies)
     }
 
     fn with_project<Found>(
@@ -215,15 +206,17 @@ impl Workspace {
             .collect();
         let mut project = Project::new(reader, &self.root, &files, &entries);
         let scan = scan_owners(&mut project, &files);
-        let libraries = Libraries::new(|detail| {
-            let loaded = (detail == Detail::Outline)
-                .then(|| Arc::new(self.loaded_for(config, dependencies, program, &files)));
-            self.library_of(config, dependencies, program, loaded)
-        });
+        let libraries = Libraries::new(
+            || {
+                let loaded = self.loaded_for(config, dependencies, program, &files);
+                self.library_of(config, dependencies, program, Some(Arc::new(loaded)))
+            },
+            || self.library_of(config, dependencies, program, None),
+        );
         (read(&mut project, &files, scan, &libraries), faults)
     }
 
-    fn each_project<Found: Send + Sync>(
+    fn each_project<Found: Send>(
         &self,
         read: impl Fn(&Config, &[Dependency]) -> (Found, Vec<String>) + Sync,
     ) -> (Vec<Found>, Vec<String>) {
@@ -246,35 +239,39 @@ impl Workspace {
         });
         let mut order: Vec<usize> = (0..parsed.len()).collect();
         order.sort_by_key(|&at| std::cmp::Reverse(parsed[at].file_names.len()));
-        let results: Vec<OnceLock<(Found, Vec<String>)>> =
-            parsed.iter().map(|_| OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
         let workers = std::thread::available_parallelism().map_or(1, NonZero::get);
-        let kept = Mutex::new(Vec::new());
-        std::thread::scope(|scope| {
-            for _ in 0..workers.min(parsed.len()) {
-                let work = || {
-                    let scratch = Region::new_scratch(FIRST_CHUNK);
-                    let entered = scratch.enter();
-                    while let Some(&at) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        let facts = read(&parsed[at], packages.of_config(at));
-                        let _ = results[at].set(facts);
-                    }
-                    drop(entered);
-                    engine::held(&kept).push(scratch);
-                };
-                std::thread::Builder::new()
-                    .stack_size(STACK_SIZE)
-                    .spawn_scoped(scope, work)
-                    .expect("the system starts a thread for each worker");
+        let work = || {
+            let scratch = Region::new_scratch(FIRST_CHUNK);
+            let entered = scratch.enter();
+            let mut found = Vec::new();
+            while let Some(&at) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+                found.push((at, read(&parsed[at], packages.of_config(at))));
             }
+            drop(entered);
+            (scratch, found)
+        };
+        let (scratches, found): (Vec<Region>, Vec<Vec<_>>) = std::thread::scope(|scope| {
+            let mut started = Vec::new();
+            for _ in 0..workers.min(parsed.len()) {
+                let worker = std::thread::Builder::new()
+                    .stack_size(STACK_SIZE)
+                    .spawn_scoped(scope, work);
+                started.push(worker.expect("the system starts a thread for each worker"));
+            }
+            started
+                .into_iter()
+                .map(|worker| worker.join().unwrap_or_else(|panic| resume_unwind(panic)))
+                .unzip()
         });
-        let read = results.into_iter().map(|found| {
-            let (found, broken) = found.into_inner().expect("a worker reads every project");
+        drop(scratches);
+        let mut read: Vec<_> = found.into_iter().flatten().collect();
+        read.sort_unstable_by_key(|(at, _)| *at);
+        let found = read.into_iter().map(|(_, (found, broken))| {
             faults.extend(broken);
             found
         });
-        let found = read.collect();
+        let found = found.collect();
         faults.sort_unstable();
         faults.dedup();
         (found, faults)

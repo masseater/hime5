@@ -1,5 +1,5 @@
 use hime5_facts::paths::is_test_path;
-use hime5_facts::{Place, ProjectFacts, Text, ValueSite};
+use hime5_facts::{Place, ProjectFacts, TagFix, Text, ValueSite};
 use rustc_hash::FxHashSet;
 
 use super::finding::{self, Finding, Restated};
@@ -45,8 +45,10 @@ pub fn judge<'facts>(
     let is_copy = |place: &Place| settled.copies.contains(place) || texts.copies.contains(place);
     let tags = facts.iter().flat_map(|project| &project.tags);
     findings.extend(
-        tags.filter(|problem| !(problem.is_missing && is_copy(&problem.place)))
-            .map(Finding::from),
+        tags.filter(|problem| {
+            !(matches!(problem.fix, TagFix::Missing(_)) && is_copy(&problem.place))
+        })
+        .map(Finding::from),
     );
     findings.extend(scan.findings());
     findings.extend(concept_names::findings(&scan.concepts));

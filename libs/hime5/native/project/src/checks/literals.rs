@@ -2,7 +2,8 @@ use hime5_facts::{FileFacts, Problem, Rule, Text, describe_concepts, is_name, un
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use crate::concepts::{Holder, Lookup, Project, ProjectFile, Site, owner_spans_in};
+use super::sites::Site;
+use crate::concepts::{Holder, Lookup, Project, ProjectFile, owner_spans_in};
 use crate::reader::{Reader, is_value_position};
 use crate::syntax::{
     self, Spans, is_module_specifier, literal_value_at, source_file_of, without_const_assertions,

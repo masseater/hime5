@@ -15,12 +15,6 @@ import { reportRepository } from "./report.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** @hime5 hime5.test.report.dark-call-line */
-const DARK_CALL_LINE = 5;
-
-/** @hime5 hime5.test.report.light-compare-line */
-const LIGHT_COMPARE_LINE = 6;
-
 /** @hime5 hime5.test.report.tsconfig */
 const TSCONFIG = {
   compilerOptions: {
@@ -204,11 +198,11 @@ const assertLiteralAndRestatedSections = (report: InspectionReport): void => {
   expect(
     pipe(
       report.nonOwnerLiterals,
-      Arr.map((site) => [site.file, site.line, site.value, site.expectedType] as const),
+      Arr.map((site) => [site.location, site.value, site.expectedType] as const),
     ),
   ).toStrictEqual([
-    ["src/usage.ts", DARK_CALL_LINE, "dark", "string"],
-    ["src/usage.ts", LIGHT_COMPARE_LINE, "light", "string"],
+    ["src/usage.ts:5:14", "dark", "string"],
+    ["src/usage.ts:6:61", "light", "string"],
   ]);
 
   expect(

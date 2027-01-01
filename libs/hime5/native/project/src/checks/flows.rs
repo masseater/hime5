@@ -4,8 +4,8 @@ use tsrs_ast::Node;
 use tsrs_checker::Type;
 use tsrs_core::P;
 
-use super::ProjectFile;
 use super::sites::Site;
+use crate::concepts::ProjectFile;
 use crate::reader::{Reader, alias_declaration_of};
 use crate::syntax::{self, source_file_of};
 

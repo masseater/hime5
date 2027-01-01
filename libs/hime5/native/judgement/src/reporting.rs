@@ -1,7 +1,7 @@
 use std::fmt;
 
 use hime5_facts::{
-    LooseLiteral, OwnedValue, Owner, Place, ProjectFacts, ReportFacts, Value, compare,
+    LooseLiteral, OwnedValue, Owner, Place, ProjectFacts, ReportFacts, Value, describe_values,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
@@ -12,14 +12,11 @@ use super::clusters::{
 use super::finding::{Finding, Restated};
 use super::judge::judge;
 use super::names::RepositoryNames;
-use super::overlaps::describe;
 use super::roles::{MixedRoles, mixed_roles};
 use super::scan::Scan;
 
 #[derive(Debug, Serialize)]
 pub struct OwnedLiteral<'facts> {
-    #[serde(flatten)]
-    pub place: &'facts Place,
     #[serde(serialize_with = "as_text")]
     pub location: &'facts Place,
     pub value: &'facts OwnedValue,
@@ -46,7 +43,7 @@ pub struct Report<'facts> {
 
 fn owners_by_value<'facts>(scan: &Scan<'facts>) -> FxHashMap<Value<'facts>, Vec<&'facts Owner>> {
     let mut owners = scan.owners.clone();
-    owners.sort_by(|left, right| compare(&left.concept.id, &right.concept.id));
+    owners.sort_by(|left, right| left.concept.id.cmp(&right.concept.id));
     let mut found: FxHashMap<Value<'_>, Vec<&Owner>> = FxHashMap::default();
     for owner in owners {
         for value in &owner.values {
@@ -87,7 +84,6 @@ fn owned_literals<'facts>(
             }
             seen.insert((place, value.borrowed()))
                 .then(|| OwnedLiteral {
-                    place,
                     location: place,
                     value,
                     expected_type,
@@ -95,7 +91,7 @@ fn owned_literals<'facts>(
                 })
         })
         .collect();
-    found.sort_by_key(|literal| literal.place);
+    found.sort_by_key(|literal| literal.location);
     found
 }
 
@@ -155,7 +151,7 @@ fn text_of(report: &Report<'_>) -> String {
     let equal = report.equal_values.iter().map(|cluster| {
         format!(
             "[{}]: {}",
-            describe(cluster.values),
+            describe_values(cluster.values),
             members_text(&cluster.concepts)
         )
     });
@@ -163,7 +159,7 @@ fn text_of(report: &Report<'_>) -> String {
         format!(
             "{} {} (expected {}) -> {}",
             literal.location,
-            describe(std::slice::from_ref(literal.value)),
+            describe_values([literal.value]),
             literal.expected_type,
             members_text(&literal.owners)
         )
@@ -176,7 +172,7 @@ fn text_of(report: &Report<'_>) -> String {
         let Member { id, location, .. } = mixed.member;
         format!(
             "{id} ({location}) {}: {}",
-            describe(std::slice::from_ref(mixed.value)),
+            describe_values([mixed.value]),
             mixed.roles().join(", ")
         )
     });

@@ -78,12 +78,12 @@ pub fn definitions<'facts>(
             });
         }
     }
-    found.sort_by(|left, right| compare(&left.member, &right.member));
+    found.sort_by(|left, right| by_id_and_place(&left.member, &right.member));
     found
 }
 
-pub fn compare(left: &Member<'_>, right: &Member<'_>) -> Ordering {
-    hime5_facts::compare(left.id, right.id).then_with(|| left.location.cmp(right.location))
+pub fn by_id_and_place(left: &Member<'_>, right: &Member<'_>) -> Ordering {
+    (left.id, left.location).cmp(&(right.id, right.location))
 }
 
 pub fn equal_values<'facts>(definitions: &[Definition<'facts>]) -> Vec<EqualValues<'facts>> {
@@ -109,7 +109,7 @@ pub fn equal_values<'facts>(definitions: &[Definition<'facts>]) -> Vec<EqualValu
 
 fn holds(sorted: &[String], property: &str) -> bool {
     sorted
-        .binary_search_by(|held| hime5_facts::compare(held, property))
+        .binary_search_by(|held| held.as_str().cmp(property))
         .is_ok()
 }
 

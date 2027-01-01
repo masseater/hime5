@@ -1,14 +1,11 @@
-use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::strings::compare;
-
 pub type Text = Arc<str>;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub struct Place {
     pub file: Text,
     pub line: usize,
@@ -25,18 +22,5 @@ impl Place {
 impl fmt::Display for Place {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}:{}:{}", self.file, self.line, self.column)
-    }
-}
-
-impl PartialOrd for Place {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl Ord for Place {
-    fn cmp(&self, other: &Self) -> Ordering {
-        compare(&self.file, &other.file)
-            .then((self.line, self.column).cmp(&(other.line, other.column)))
     }
 }

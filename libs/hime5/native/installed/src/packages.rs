@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use hime5_facts::paths::{self, NODE_MODULES, is_declaration_path};
-use hime5_facts::{CONCEPT_MARKER, Scope, compare};
+use hime5_facts::{CONCEPT_MARKER, Scope};
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_core::tspath;
@@ -293,7 +293,7 @@ impl Installation {
                 }
             }
         }
-        found.sort_by(|left, right| compare(&left.specifier, &right.specifier));
+        found.sort_by(|left, right| left.specifier.cmp(&right.specifier));
         found
     }
 }
@@ -301,6 +301,26 @@ impl Installation {
 fn manifest_in(files: &impl Files, directory: &str) -> Option<Manifest> {
     let text = files.read(&format!("{directory}/{PACKAGE_JSON}"))?;
     serde_json::from_slice(without_mark(&text)).ok()
+}
+
+fn names_of<'listing>(
+    files: &impl Files,
+    root: &str,
+    listed: impl IntoIterator<Item = &'listing str>,
+) -> Vec<String> {
+    listed
+        .into_iter()
+        .filter(|file| paths::base_name(file) == PACKAGE_JSON)
+        .filter_map(|file| manifest_in(files, paths::parent(&format!("{root}/{file}")))?.name)
+        .collect()
+}
+
+#[must_use]
+pub fn package_names<'listing>(
+    root: &str,
+    listed: impl IntoIterator<Item = &'listing str>,
+) -> Vec<String> {
+    names_of(&Disk, root, listed)
 }
 
 fn package_around(files: &impl Files, file: &str, root: &str) -> String {
@@ -526,7 +546,7 @@ impl Packages {
 
 #[cfg(test)]
 mod tests {
-    use super::Packages;
+    use super::{Packages, names_of};
     use crate::files::memory::Memory;
 
     fn lines_of(packages: &Packages) -> Vec<String> {
@@ -584,6 +604,19 @@ mod tests {
                 "  user /r/node_modules/user/i.d.ts marked",
             ]
         );
+    }
+
+    #[test]
+    fn names_a_package_whatever_its_other_fields_hold() {
+        let files = Memory::default()
+            .with("/r/package.json", r#"{"private": true}"#)
+            .with("/r/a/package.json", r#"{"name": "a", "native": true}"#)
+            .with("/r/b/package.json", r#"{"name": "b", "homepage": null}"#)
+            .with("/r/c/package.json", r#"{"name": 3}"#);
+        let listed = ["package.json", "a/package.json", "b/package.json"]
+            .into_iter()
+            .chain(["b/index.ts", "c/package.json", "gone/package.json"]);
+        assert_eq!(names_of(&files, "/r", listed), ["a", "b"]);
     }
 
     #[test]

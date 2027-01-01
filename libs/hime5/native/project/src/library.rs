@@ -1,10 +1,9 @@
 use std::borrow::Cow;
-use std::cell::OnceCell;
+use std::cell::{LazyCell, OnceCell};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use hime5_facts::paths;
 use hime5_installed::Dependency;
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
@@ -51,7 +50,7 @@ impl Export {
     }
 }
 
-pub struct Vocabulary {
+pub struct NamedValues {
     pub type_name: String,
     pub values: Values,
 }
@@ -59,7 +58,7 @@ pub struct Vocabulary {
 pub struct Entry {
     pub specifier: Arc<str>,
     exports: Vec<Export>,
-    vocabularies: OnceCell<Vec<Vocabulary>>,
+    named_values: OnceCell<Vec<NamedValues>>,
 }
 
 type HeldShape = Option<(P<Node>, Rc<PropertyNames>)>;
@@ -87,7 +86,7 @@ impl Shape {
     }
 
     pub fn package(&self) -> &str {
-        paths::package_of(source_file_of(self.declaration).get().file_name())
+        syntax::package_of(source_file_of(self.declaration))
     }
 
     pub fn type_in(&self, reader: &mut Reader<'_>) -> Option<P<Type>> {
@@ -106,7 +105,7 @@ impl Shape {
 pub struct Library {
     owner: ProgramOwner,
     main: &'static Program,
-    loaded: Option<Arc<Loaded>>,
+    outlined_except: Option<Arc<Loaded>>,
     entries: Vec<Entry>,
     shapes: OnceCell<Vec<Shape>>,
 }
@@ -192,15 +191,15 @@ fn is_indexed_declaration(node: P<Node>) -> bool {
     syntax::is_type_declaration(node) || node.kind() == Kind::VariableDeclaration
 }
 
-fn position_of(node: P<Node>) -> u32 {
+fn offset_of(node: P<Node>) -> u32 {
     node.pos().expect_source("a parsed node has a start")
 }
 
 fn same_place(root: P<Node>, declaration: P<Node>) -> Option<P<Node>> {
-    let place = position_of(declaration);
+    let place = offset_of(declaration);
     let mut found = None;
     root.for_each_child_static(&mut |child| {
-        let start = position_of(child);
+        let start = offset_of(child);
         if start > place || syntax::end_of(child) < place {
             return false;
         }
@@ -227,11 +226,18 @@ fn counterpart_in(program: &Program, declaration: P<Node>) -> Option<P<Node>> {
     }
 }
 
+pub fn declarations_in<'dependency>(
+    dependency: &'dependency Dependency,
+    main: &Program,
+) -> &'dependency str {
+    dependency.resolved(|path| main.get_source_file(path).is_some())
+}
+
 impl Library {
     pub fn new(
         owner: ProgramOwner,
         main: &'static Program,
-        loaded: Option<Arc<Loaded>>,
+        outlined_except: Option<Arc<Loaded>>,
         dependencies: &[Dependency],
     ) -> Self {
         let program = owner.program;
@@ -241,12 +247,12 @@ impl Library {
         let entries = dependencies
             .iter()
             .filter_map(|dependency| {
-                let declarations = dependency.resolved(|path| main.get_source_file(path).is_some());
+                let declarations = declarations_in(dependency, main);
                 let file = program.get_source_file(declarations)?;
                 Some(Entry {
                     specifier: dependency.specifier.as_str().into(),
                     exports: exports_of(&mut reader, file),
-                    vocabularies: OnceCell::new(),
+                    named_values: OnceCell::new(),
                 })
             })
             .collect();
@@ -254,7 +260,7 @@ impl Library {
         Self {
             owner,
             main,
-            loaded,
+            outlined_except,
             entries,
             shapes: OnceCell::new(),
         }
@@ -271,7 +277,7 @@ impl Library {
     }
 
     pub fn is_partial(&self, entry: &Entry) -> bool {
-        self.loaded.as_ref().is_some_and(|loaded| {
+        self.outlined_except.as_ref().is_some_and(|loaded| {
             entry
                 .exports
                 .iter()
@@ -285,8 +291,8 @@ impl Library {
         })
     }
 
-    pub fn vocabularies_of<'entry>(&self, entry: &'entry Entry) -> &'entry [Vocabulary] {
-        entry.vocabularies.get_or_init(|| {
+    pub fn named_values_of<'entry>(&self, entry: &'entry Entry) -> &'entry [NamedValues] {
+        entry.named_values.get_or_init(|| {
             self.read(|reader| {
                 let mut found = Vec::new();
                 for export in &entry.exports {
@@ -295,7 +301,7 @@ impl Library {
                             .and_then(|t| reader.vocabulary_of(t));
                         if let Some(vocabulary) = vocabulary {
                             let type_name = export.type_name(form);
-                            found.push(Vocabulary {
+                            found.push(NamedValues {
                                 type_name,
                                 values: vocabulary.values,
                             });
@@ -381,32 +387,29 @@ impl Library {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Detail {
-    Outline,
-    Complete,
-}
+type Loading<'load> = LazyCell<Library, Box<dyn FnOnce() -> Library + 'load>>;
 
 pub struct Libraries<'load> {
-    outline: OnceCell<Library>,
-    complete: OnceCell<Library>,
-    load: Box<dyn Fn(Detail) -> Library + 'load>,
+    outline: Loading<'load>,
+    complete: Loading<'load>,
 }
 
 impl<'load> Libraries<'load> {
-    pub fn new(load: impl Fn(Detail) -> Library + 'load) -> Self {
+    pub fn new(
+        outline: impl FnOnce() -> Library + 'load,
+        complete: impl FnOnce() -> Library + 'load,
+    ) -> Self {
         Self {
-            outline: OnceCell::new(),
-            complete: OnceCell::new(),
-            load: Box::new(load),
+            outline: LazyCell::new(Box::new(outline)),
+            complete: LazyCell::new(Box::new(complete)),
         }
     }
 
     pub fn outline(&self) -> &Library {
-        self.outline.get_or_init(|| (self.load)(Detail::Outline))
+        &self.outline
     }
 
     pub fn complete(&self) -> &Library {
-        self.complete.get_or_init(|| (self.load)(Detail::Complete))
+        &self.complete
     }
 }

@@ -2,7 +2,7 @@
 resolver = "3"
 members = [
   "libs/hime5/crate",
-  "libs/hime5/native/core",
+  "libs/hime5/native/repository",
   "libs/hime5/native/facts",
   "libs/hime5/native/installed",
   "libs/hime5/native/judgement",
@@ -16,6 +16,32 @@ edition = "2024"
 license = "MIT"
 repository = "https://github.com/masseater/hime5"
 rust-version = "1.100"
+
+[workspace.dependencies]
+dragonbox_ecma = "=0.1.12"
+hime5-facts = { path = "libs/hime5/native/facts" }
+hime5-installed = { path = "libs/hime5/native/installed" }
+hime5-judgement = { path = "libs/hime5/native/judgement" }
+hime5-project = { path = "libs/hime5/native/project" }
+hime5-repository = { path = "libs/hime5/native/repository" }
+memchr = "=2.8.4"
+rayon = "=1.12.0"
+rustc-hash = "=2.1.5"
+serde = "=1.0.230"
+serde_json = "=1.0.157"
+tsrs_ast = "=7.1.0"
+tsrs_binder = "=7.1.0"
+tsrs_checker = "=7.1.0"
+tsrs_compiler = "=7.1.0"
+tsrs_contentmapper = "=7.1.0"
+tsrs_core = "=7.1.0"
+tsrs_diagnostics = "=7.1.0"
+tsrs_module = "=7.1.0"
+tsrs_parser = "=7.1.0"
+tsrs_scanner = "=7.1.0"
+tsrs_tsoptions = "=7.1.0"
+tsrs_vfs = "=7.1.0"
+unicode-id-start = "=1.1.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

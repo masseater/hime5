@@ -23,7 +23,7 @@ const SMALLEST_FILE_REGION: usize = 4 << 10;
 const LARGEST_FILE_REGION: usize = 64 << 20;
 const SMALLEST_PARALLEL_ROUND: usize = 256;
 
-pub fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -61,7 +61,7 @@ impl FileCache {
 }
 
 #[derive(Default)]
-pub struct Shared {
+struct Shared {
     references: tsrs_core::collections::SyncMap<String, Option<P<ParsedCommandLine>>>,
     files: FileCache,
     outlines: FileCache,
@@ -93,11 +93,7 @@ impl Shared {
         Some(value)
     }
 
-    pub fn package_json_cache(
-        &self,
-        cwd: &str,
-        fs: &dyn FS,
-    ) -> P<tsrs_module::packagejson::InfoCache> {
+    fn package_json_cache(&self, cwd: &str, fs: &dyn FS) -> P<tsrs_module::packagejson::InfoCache> {
         *self.package_json_cache.get_or_init(|| {
             self.keep(0, || {
                 P::new(tsrs_module::packagejson::new_info_cache(
@@ -181,7 +177,7 @@ struct Host {
     inner: Arc<dyn CompilerHost>,
     shared: Arc<Shared>,
     config: P<ParsedCommandLine>,
-    loaded: Option<Arc<Loaded>>,
+    outlined_except: Option<Arc<Loaded>>,
 }
 
 impl Host {
@@ -191,7 +187,7 @@ impl Host {
     }
 
     fn takes_outline(&self, opts: &SourceFileParseOptions) -> bool {
-        self.loaded.as_ref().is_some_and(|loaded| {
+        self.outlined_except.as_ref().is_some_and(|loaded| {
             tspath::is_declaration_file_name(&opts.file_name) && !loaded.holds(&opts.path)
         })
     }
@@ -281,9 +277,9 @@ impl CompilerHost for Host {
 }
 
 pub struct ConfigHost {
-    pub fs: Arc<dyn FS>,
-    pub cwd: String,
-    pub shared: Arc<Shared>,
+    fs: Arc<dyn FS>,
+    cwd: String,
+    shared: Arc<Shared>,
 }
 
 impl ParseConfigHost for ConfigHost {
@@ -295,7 +291,7 @@ impl ParseConfigHost for ConfigHost {
     }
 }
 
-pub fn file_system() -> Arc<dyn FS> {
+fn file_system() -> Arc<dyn FS> {
     let read_cache = tsrs_core::collections::SyncMap::<String, Option<String>>::default();
     let fs = wrapvfs::wrap(
         osvfs::fs(),
@@ -349,67 +345,88 @@ fn holds_a_package_twice(program: &'static Program) -> bool {
         .any(|(path, id)| *path_of.entry(id).or_insert(path) != path)
 }
 
-pub fn create_program(
-    options: P<CompilerOptions>,
-    roots: Vec<String>,
-    directory: &str,
-    host: &ConfigHost,
-    loaded: Option<Arc<Loaded>>,
-) -> ProgramOwner {
-    let config = P::new(new_parsed_command_line(
-        P::new(CompilerOptions {
-            checkers: Some(1),
-            no_emit: Tristate::True,
-            ..(*options).clone()
-        }),
-        roots,
-        Vec::new(),
-        ComparePathsOptions {
-            use_case_sensitive_file_names: host.fs.use_case_sensitive_file_names(),
-            current_directory: directory.to_owned(),
-        },
-    ));
-    let shared = &host.shared;
-    let package_json_cache = shared.package_json_cache(&host.cwd, &*host.fs);
-    let extended_configs: Arc<dyn ExtendedConfigCache + Send> = Arc::<Shared>::clone(shared);
-    let compiler_host = tsrs_compiler::new_compiler_host(
-        directory,
-        Arc::clone(&host.fs),
-        &bundled::default_lib_path(),
-        Some(extended_configs),
-        None,
-        None,
-    );
-    config.file_names_by_path();
-    let program_host = Arc::new(Host {
-        inner: compiler_host,
-        shared: Arc::clone(shared),
-        config,
-        loaded,
-    });
-    let load = |single_threaded| {
-        let mut options = ProgramOptions::new(config, Arc::<Host>::clone(&program_host));
-        options.single_threaded = single_threaded;
-        options.min_parallel_round_files = SMALLEST_PARALLEL_ROUND;
-        options.use_source_of_project_reference = true;
-        options.regions = Some(Arc::default());
-        options.checker_regions = true;
-        let shared = Arc::clone(shared);
-        options.create_module_resolver = Some(Arc::new(move |mut resolver_options| {
-            resolver_options.package_json_cache = Some(package_json_cache);
-            resolver_options.shared_module_resolution_cache =
-                Some(shared.module_resolution_cache(&resolver_options));
-            Box::new(tsrs_module::new_resolver(resolver_options))
-        }));
-        ProgramOwner {
-            program: tsrs_compiler::new_program(&Context::default(), options)
-                .expect("a program without cancellation is always created"),
+impl ConfigHost {
+    pub fn new(root: &str) -> Self {
+        Self {
+            fs: file_system(),
+            cwd: root.to_owned(),
+            shared: Arc::default(),
         }
-    };
-    let loaded = load(Tristate::False);
-    if !holds_a_package_twice(loaded.program) {
-        return loaded;
     }
-    drop(loaded);
-    load(Tristate::True)
+
+    pub fn config_at(&self, path: &str) -> Option<ParsedCommandLine> {
+        tsrs_tsoptions::get_parsed_command_line_of_config_file(
+            path,
+            None,
+            None,
+            self,
+            Some(&*self.shared),
+        )
+        .0
+    }
+
+    pub fn create_program(
+        &self,
+        options: P<CompilerOptions>,
+        roots: Vec<String>,
+        directory: &str,
+        outlined_except: Option<Arc<Loaded>>,
+    ) -> ProgramOwner {
+        let config = P::new(new_parsed_command_line(
+            P::new(CompilerOptions {
+                checkers: Some(1),
+                no_emit: Tristate::True,
+                ..(*options).clone()
+            }),
+            roots,
+            Vec::new(),
+            ComparePathsOptions {
+                use_case_sensitive_file_names: self.fs.use_case_sensitive_file_names(),
+                current_directory: directory.to_owned(),
+            },
+        ));
+        let shared = &self.shared;
+        let package_json_cache = shared.package_json_cache(&self.cwd, &*self.fs);
+        let extended_configs: Arc<dyn ExtendedConfigCache + Send> = Arc::<Shared>::clone(shared);
+        let compiler_host = tsrs_compiler::new_compiler_host(
+            directory,
+            Arc::clone(&self.fs),
+            &bundled::default_lib_path(),
+            Some(extended_configs),
+            None,
+            None,
+        );
+        config.file_names_by_path();
+        let program_host = Arc::new(Host {
+            inner: compiler_host,
+            shared: Arc::clone(shared),
+            config,
+            outlined_except,
+        });
+        let load = |single_threaded| {
+            let mut options = ProgramOptions::new(config, Arc::<Host>::clone(&program_host));
+            options.single_threaded = single_threaded;
+            options.min_parallel_round_files = SMALLEST_PARALLEL_ROUND;
+            options.use_source_of_project_reference = true;
+            options.regions = Some(Arc::default());
+            options.checker_regions = true;
+            let shared = Arc::clone(shared);
+            options.create_module_resolver = Some(Arc::new(move |mut resolver_options| {
+                resolver_options.package_json_cache = Some(package_json_cache);
+                resolver_options.shared_module_resolution_cache =
+                    Some(shared.module_resolution_cache(&resolver_options));
+                Box::new(tsrs_module::new_resolver(resolver_options))
+            }));
+            ProgramOwner {
+                program: tsrs_compiler::new_program(&Context::default(), options)
+                    .expect("a program without cancellation is always created"),
+            }
+        };
+        let loaded = load(Tristate::False);
+        if !holds_a_package_twice(loaded.program) {
+            return loaded;
+        }
+        drop(loaded);
+        load(Tristate::True)
+    }
 }

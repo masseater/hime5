@@ -3,7 +3,6 @@ use std::hash::{Hash, Hasher};
 
 use rustc_hash::FxHashSet;
 use serde::{Serialize, Serializer};
-use tsrs_core::jsnum::Number;
 
 use crate::strings::is_name;
 
@@ -112,6 +111,12 @@ impl From<Value<'_>> for OwnedValue {
     }
 }
 
+impl<'value> From<&'value OwnedValue> for Value<'value> {
+    fn from(value: &'value OwnedValue) -> Self {
+        value.borrowed()
+    }
+}
+
 impl Serialize for OwnedValue {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
@@ -152,23 +157,23 @@ pub fn same_values<Item: Eq + Hash>(left: &[Item], right: &[Item]) -> bool {
     is_subset(left, right) && is_subset(right, left)
 }
 
-pub fn has_text<'text>(values: impl IntoIterator<Item = Value<'text>>) -> bool {
+pub fn has_text<'text>(values: impl IntoIterator<Item: Into<Value<'text>>>) -> bool {
     values
         .into_iter()
-        .any(|value| matches!(value, Value::Text(_)))
+        .any(|value| matches!(value.into(), Value::Text(_)))
 }
 
 fn described(value: Value<'_>) -> String {
     match value {
         Value::Text(text) => serde_json::Value::from(text).to_string(),
-        Value::Number(number) => Number(number).to_string(),
+        Value::Number(number) => dragonbox_ecma::Buffer::new().format(number).to_owned(),
     }
 }
 
-pub fn describe_values<'text>(values: impl IntoIterator<Item = Value<'text>>) -> String {
+pub fn describe_values<'text>(values: impl IntoIterator<Item: Into<Value<'text>>>) -> String {
     values
         .into_iter()
-        .map(described)
+        .map(|value| described(value.into()))
         .collect::<Vec<_>>()
         .join(" | ")
 }

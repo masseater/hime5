@@ -759,7 +759,7 @@ export type Use = readonly Big[];
     ],
   },
   {
-    name: "the packages of the workspace, one of them with a byte order mark",
+    name: "the packages of the workspace, whatever their other fields hold",
     files: {
       "packages/a/package.json": '\uFEFF{"name":"@x/a"}',
       "packages/b/package.json": '{"name":"@x/b"}',
@@ -770,6 +770,7 @@ export const Q = ["@x/c", "@x/b"] as const;
     },
     expected: [
       'src/p.ts:1 hand-written-names The names "@x/a" | "@x/b" are listed by hand, but "@x/a" | "@x/b" are workspace packages. Derive them from the workspace manifests or from a property that each package declares.',
+      'src/p.ts:2 hand-written-names The names "@x/b" | "@x/c" are listed by hand, but "@x/b" | "@x/c" are workspace packages. Derive them from the workspace manifests or from a property that each package declares.',
     ],
   },
   {

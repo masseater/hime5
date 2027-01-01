@@ -1,7 +1,5 @@
-mod flows;
 mod lookup;
 mod owners;
-mod sites;
 
 use std::cell::OnceCell;
 use std::sync::Arc;
@@ -12,10 +10,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Node, SourceFile, Symbol};
 use tsrs_core::P;
 
-pub use self::flows::{Flow, flows_in};
 pub use self::lookup::{Holders, Lookup, owner_spans_in, tagged_type_holders_of};
 pub use self::owners::{Holder, Scan, scan_owners};
-pub use self::sites::{Site, sites_in};
 use crate::reader::Reader;
 use crate::syntax::{self, Key, Nodes, source_file_of};
 

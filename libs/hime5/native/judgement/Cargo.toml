@@ -8,9 +8,9 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-hime5-facts = { path = "../facts" }
-rustc-hash = "=2.1.5"
-serde = { version = "=1.0.230", features = ["derive"] }
+hime5-facts.workspace = true
+rustc-hash.workspace = true
+serde = { workspace = true, features = ["derive"] }
 
 [lints]
 workspace = true

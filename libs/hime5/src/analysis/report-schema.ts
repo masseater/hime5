@@ -33,9 +33,6 @@ const SimilarShapeClusterSchema = Schema.Struct({
 
 /** @hime5 hime5.report-schema.non-owner-literal-site */
 const NonOwnerLiteralSiteSchema = Schema.Struct({
-  file: Schema.String,
-  line: Schema.Finite,
-  column: Schema.Finite,
   location: Schema.String,
   value: ConceptValueSchema,
   expectedType: Schema.String,
@@ -68,9 +65,6 @@ const SlotKindSchema = Schema.Enum({
 
 /** @hime5 hime5.report-schema.concept-usage-site */
 const ConceptUsageSiteSchema = Schema.Struct({
-  file: Schema.String,
-  line: Schema.Finite,
-  column: Schema.Finite,
   location: Schema.String,
   slotKind: SlotKindSchema,
   contextLabel: Schema.NullOr(Schema.String),

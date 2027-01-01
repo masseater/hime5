@@ -77,7 +77,7 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
         if !covering.is_empty() {
             let message = format!(
                 "The values {} are owned by {}. {}",
-                describe(values),
+                describe_values(values),
                 describe_owners(&covering),
                 advice_on(&covering)
             );
@@ -92,7 +92,7 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
         }
         let is_added =
             |value: &&OwnedValue| !extended.iter().any(|owner| owner.values.contains(value));
-        let added = values.iter().filter(is_added).map(OwnedValue::borrowed);
+        let added = values.iter().filter(is_added);
         let message = format!(
             "This set adds {} to {}. {}",
             describe_values(added),
@@ -140,14 +140,10 @@ fn blocking<'facts>(
     owners
         .into_iter()
         .filter(|owner| {
-            has_text(shared(owner).iter().map(OwnedValue::borrowed))
+            has_text(shared(owner))
                 || site.concept.is_none() && owner.concept.place.file == site.place.file
         })
         .collect()
-}
-
-pub fn describe(values: &[OwnedValue]) -> String {
-    describe_values(values.iter().map(OwnedValue::borrowed))
 }
 
 fn describe_owners(owners: &[&Owner]) -> String {

@@ -1,10 +1,10 @@
 use std::io;
-use std::path::Path;
+use std::thread;
 
 use hime5_facts::{SharedConstants, paths};
 use hime5_installed::package_names;
-use hime5_judgement::{RepositoryNames, read, report};
-use hime5_project::{Workspace, free_later};
+use hime5_judgement::RepositoryNames;
+use hime5_project::Workspace;
 
 use crate::git;
 
@@ -40,25 +40,21 @@ impl Repository {
 
     fn names(&self) -> RepositoryNames<'_> {
         let listed = || self.listed.iter().map(String::as_str);
-        RepositoryNames::new(
-            &self.root,
-            listed(),
-            package_names(Path::new(&self.root), listed()),
-        )
+        RepositoryNames::new(&self.root, listed(), package_names(&self.root, listed()))
     }
 }
 
-pub fn read_repository(root: String, shared_constants: String) -> io::Result<String> {
+pub fn read(root: String, shared_constants: String) -> io::Result<String> {
     let shared = SharedConstants::try_from(shared_constants)?;
     let repository = Repository::at(root)?;
     let (facts, faults) = repository.workspace.facts(&shared);
-    let found = read(&facts, &repository.names(), &repository.sources, &faults);
+    let found = hime5_judgement::read(&facts, &repository.names(), &repository.sources, &faults);
     let answer = serde_json::to_string(&found)?;
-    free_later((facts, repository));
+    thread::spawn(move || drop((facts, repository)));
     Ok(answer)
 }
 
-pub fn report_repository(root: String, json: bool) -> io::Result<String> {
+pub fn report(root: String, json: bool) -> io::Result<String> {
     let repository = Repository::at(root)?;
     let (judged, facts, faults) = repository.workspace.report_facts();
     if facts.is_empty() {
@@ -67,7 +63,7 @@ pub fn report_repository(root: String, json: bool) -> io::Result<String> {
             repository.root
         )));
     }
-    let found = report(
+    let found = hime5_judgement::report(
         paths::base_name(&repository.root),
         &repository.names(),
         &judged,
@@ -79,6 +75,6 @@ pub fn report_repository(root: String, json: bool) -> io::Result<String> {
     } else {
         found.to_string()
     };
-    free_later((judged, facts, repository));
+    thread::spawn(move || drop((judged, facts, repository)));
     Ok(answer)
 }
