@@ -124,6 +124,17 @@ impl Reader<'_> {
         }
     }
 
+    fn is_typed_by_a_declaration(&mut self, constant: P<Node>) -> bool {
+        let satisfied = constant
+            .initializer()
+            .map_or_else(Vec::new, syntax::collection_types_of);
+        constant
+            .type_node()
+            .into_iter()
+            .chain(satisfied)
+            .any(|written| self.names_a_declaration(written))
+    }
+
     pub fn constant_text_of(&mut self, declaration: P<Node>) -> Option<&'static str> {
         if declaration.kind() != Kind::VariableDeclaration {
             return None;
@@ -132,9 +143,7 @@ impl Reader<'_> {
         if !matches!(
             initializer.kind(),
             Kind::StringLiteral | Kind::NoSubstitutionTemplateLiteral
-        ) || syntax::types_written_on(declaration)
-            .into_iter()
-            .any(|written| self.names_a_declaration(written))
+        ) || self.is_typed_by_a_declaration(declaration)
         {
             return None;
         }

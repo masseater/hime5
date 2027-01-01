@@ -1,6 +1,6 @@
 use hime5_facts::unique;
 use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
-use tsrs_checker::Type;
+use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
 use super::{Reader, vocabulary_of};
@@ -421,11 +421,29 @@ impl Reader<'_> {
             .filter(|&awaited| awaited != returned)
     }
 
+    fn bound_of(&mut self, t: P<Type>) -> Option<P<Type>> {
+        if !t.flags().intersects(TypeFlags::TypeParameter) {
+            return None;
+        }
+        self.checker
+            .get_base_constraint_of_type_exported(t)
+            .filter(|&bound| vocabulary_of(bound).is_some())
+    }
+
+    fn bound_of_slot(&mut self, expression: P<Node>) -> Option<P<Type>> {
+        let annotation = self.argument_slot(expression).and_then(annotation_of)?;
+        let t = self.type_from(annotation);
+        let held = self.element_type_of(t).unwrap_or(t);
+        self.bound_of(held)
+    }
+
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
         if let Some(peer) = comparison_peer_of(expression) {
-            return Some(self.type_at(peer));
+            let t = self.type_at(peer);
+            return Some(self.bound_of(t).unwrap_or(t));
         }
-        self.awaited_return_type_of(expression)
+        self.bound_of_slot(expression)
+            .or_else(|| self.awaited_return_type_of(expression))
             .or_else(|| self.contextual_type(expression))
             .or_else(|| {
                 asserted_annotation_of(expression).map(|annotation| self.type_from(annotation))

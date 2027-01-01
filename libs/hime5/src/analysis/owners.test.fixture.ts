@@ -693,6 +693,25 @@ export const PromptSource = Schema.Literals(["user", "system"]).pipe(Schema.opti
     },
     expected: [],
   },
+  {
+    name: "literals for a parameter that an owner bounds",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+export type Status = (typeof STATUS)[keyof typeof STATUS];
+`,
+      "src/a.ts": `import type { Status } from "./status.ts";
+export const label = <S extends Status>(status: S): string => status;
+export const all = <S extends Status>(...status: readonly S[]): readonly S[] => status;
+export const named = <S extends string>(name: S): string => name;
+export const first = (): string => label("open-s");
+export const second = (): readonly Status[] => all("open-s");
+export const third = (): string => named("open-s");
+export const isOpen = <S extends Status>(status: S): boolean => status === "open-s";
+`,
+    },
+    expected: ["src/a.ts:5 owned-literal", "src/a.ts:6 owned-literal", "src/a.ts:8 owned-literal"],
+  },
 ];
 
 /** @hime5 hime5.test.owners.owner-message-cases */

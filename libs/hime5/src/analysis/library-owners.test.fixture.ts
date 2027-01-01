@@ -583,6 +583,15 @@ export interface View {
   readonly mode: Mode;
   readonly zoom: number;
 }
+/** @hime5 a.wide-view */
+export interface WideView extends View {
+  readonly width: number;
+}
+/** @hime5 a.mode-holder */
+export interface ModeHolder {
+  readonly mode: View["mode"];
+  readonly title: string;
+}
 export type Window = Pick<Page, "order" | "limit" | "offset">;
 /** @hime5 a.rows */
 export type Rows = readonly Window[];
@@ -590,6 +599,15 @@ export const Viewed = struct({
   mode: literals(["light-mode", "dark-mode", "auto-mode"]),
   zoom: count,
 }) satisfies Made<View>;
+export const Widened = struct({
+  mode: literals(["light-mode", "dark-mode", "auto-mode"]),
+  zoom: count,
+  width: count,
+}) satisfies Made<WideView>;
+export const Held = struct({
+  mode: literals(["light-mode", "dark-mode", "auto-mode"]),
+  title: text,
+}) satisfies Made<ModeHolder>;
 export const Listed = array(struct({ order: text, limit: count, offset: count })) satisfies Made<
   readonly Window[]
 >;
@@ -602,7 +620,10 @@ export const Untied = array(struct({ order: text, limit: count, offset: count })
 `,
     },
     expected: [
-      "src/a.ts:22 library-shape This shape copies Page from dep. Derive it from the library type, for example with Pick, instead of copying its properties.",
+      'src/a.ts:20 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:24, src/a.ts:29. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:24 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:20, src/a.ts:29. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:29 duplicate-value-set The values "auto-mode" | "dark-mode" | "light-mode" are also declared at src/a.ts:20, src/a.ts:24. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/a.ts:40 library-shape This shape copies Page from dep. Derive it from the library type, for example with Pick, instead of copying its properties.",
     ],
   },
   {

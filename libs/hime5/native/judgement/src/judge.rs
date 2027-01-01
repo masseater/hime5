@@ -37,10 +37,12 @@ pub fn judge<'facts>(
     let mut findings: Vec<Finding<'facts>> = scanned.chain(reported).map(Finding::from).collect();
     let mut settled = Settled::default();
     let sites = unique_sites(settle(&scan.owners, facts, &mut settled));
+    let mut copied = FxHashSet::default();
     for (site, finding) in duplicates::findings(&sites) {
+        copied.insert(&site.place);
         settled.add_site(site, finding);
     }
-    for (site, finding) in lists::findings(&sites, facts, names) {
+    for (site, finding) in lists::findings(&sites, facts, names, &copied) {
         settled.add_site_copy(site, finding);
     }
     settle_texts(facts, &mut settled);

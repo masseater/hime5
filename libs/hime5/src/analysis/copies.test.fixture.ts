@@ -701,4 +701,37 @@ export const DOOR_TEXTS = new Map<Status, string>([["open", "Open"]]);
       'src/a.ts:5 owned-literal "open" is a value of o.status (STATUS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
+  {
+    name: "one text written with a cast",
+    files: {
+      "src/a.ts": `/** @hime5 a.path */
+export type Path = string & { readonly Path: true };
+/** @hime5 a.users */
+export const USERS = "/api/users" as Path;
+`,
+      "src/b.ts": `import type { Path } from "./a.ts";
+export const MEMBERS = "/api/users" as Path;
+`,
+    },
+    expected: [
+      'src/b.ts:2 duplicate-text "/api/users" is already the value of a.users (USERS) at src/a.ts:4. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "a copied set that is also a part of a wider type",
+    files: {
+      "src/order.ts": `/** @hime5 shop.order-status */
+export type OrderStatus = "draft" | "paid" | "shipped";
+/** @hime5 shop.cart-status */
+export type CartStatus = "draft" | "paid";
+`,
+      "src/cart.ts": `import type { OrderStatus } from "./order.ts";
+export const isOpen = (status: "draft" | "paid"): boolean => status === "draft";
+export const isDone = (status: OrderStatus): boolean => status === "shipped";
+`,
+    },
+    expected: [
+      'src/cart.ts:2 duplicate-value-set The values "draft" | "paid" are the values of shop.cart-status at src/order.ts:4. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
 ];

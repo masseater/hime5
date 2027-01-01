@@ -99,7 +99,7 @@ It leaves the declarations above untagged, and the owners it creates turn restat
 
 ### HIGH: Tagging a copy by hand to silence it
 
-An id of its own says that the declaration is another concept, so the check lets it pass and `hime5 report` lists it under `Values that another declaration holds`. A copy of the same concept stays a copy that will drift. Derive it from the owner and give it no tag.
+An id of its own says that the declaration is another concept, so the check lets it pass and `hime5 report` lists it under `Equal value sets` when the two sets are equal, and under `Values that another declaration holds` otherwise. A copy of the same concept stays a copy that will drift. Derive it from the owner and give it no tag.
 
 ## Completion
 

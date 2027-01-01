@@ -47,7 +47,11 @@ fn composed_types_in(type_node: P<Node>) -> Vec<P<Node>> {
     let held = syntax::held_type(type_node);
     match held.kind() {
         Kind::TypeLiteral => member_types_of(held),
-        Kind::TypeReference | Kind::IntersectionType | Kind::UnionType | Kind::TupleType => {
+        Kind::TypeReference
+        | Kind::IntersectionType
+        | Kind::UnionType
+        | Kind::TupleType
+        | Kind::IndexedAccessType => {
             vec![held]
         }
         _ => Vec::new(),
@@ -59,7 +63,15 @@ fn composed_types_of(declaration: P<Node>) -> Vec<P<Node>> {
         Kind::TypeAliasDeclaration => declaration
             .type_node()
             .map_or_else(Vec::new, composed_types_in),
-        Kind::InterfaceDeclaration => member_types_of(declaration),
+        Kind::InterfaceDeclaration => {
+            let clauses = declaration.as_interface_declaration().heritage_clauses;
+            let inherited = clauses.map_or(&[][..], |clauses| clauses.nodes());
+            inherited
+                .iter()
+                .copied()
+                .chain(member_types_of(declaration))
+                .collect()
+        }
         _ => Vec::new(),
     }
 }
