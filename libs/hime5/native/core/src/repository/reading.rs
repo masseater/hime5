@@ -35,7 +35,7 @@ pub struct Reading<'facts> {
     pub concepts: Vec<ConceptEntry<'facts>>,
     pub owners: Vec<OwnerEntry<'facts>>,
     pub problems: Vec<Finding<'facts>>,
-    pub files: Vec<&'facts str>,
+    pub unread: Vec<&'facts str>,
 }
 
 impl<'facts> From<&'facts Concept> for ConceptEntry<'facts> {
@@ -91,10 +91,18 @@ fn findings<'facts>(
     findings
 }
 
-pub fn read<'facts>(facts: &'facts [ProjectFacts], names: &RepositoryNames<'_>) -> Reading<'facts> {
+pub fn read<'facts>(
+    facts: &'facts [ProjectFacts],
+    names: &RepositoryNames<'_>,
+    sources: &'facts [String],
+) -> Reading<'facts> {
     let scan = Scan::new(facts.iter().map(|project| &project.owner_scan));
     let problems = findings(facts, &scan, names);
-    let mut seen = FxHashSet::default();
+    let files: FxHashSet<&str> = facts
+        .iter()
+        .flat_map(|project| &project.files)
+        .map(|file| &**file)
+        .collect();
     Reading {
         concepts: scan
             .concepts
@@ -103,11 +111,10 @@ pub fn read<'facts>(facts: &'facts [ProjectFacts], names: &RepositoryNames<'_>) 
             .collect(),
         owners: scan.owners.iter().map(|owner| (*owner).into()).collect(),
         problems,
-        files: facts
+        unread: sources
             .iter()
-            .flat_map(|project| &project.files)
-            .map(|file| &**file)
-            .filter(|file| seen.insert(*file))
+            .map(String::as_str)
+            .filter(|file| !files.contains(file))
             .collect(),
     }
 }

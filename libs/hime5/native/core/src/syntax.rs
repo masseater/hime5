@@ -2,6 +2,8 @@ use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
+use crate::paths;
+
 pub const NODE_MODULES: &str = "/node_modules/";
 
 pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
@@ -57,13 +59,15 @@ pub fn is_declaration_path(path: &str) -> bool {
         .any(|suffix| path.ends_with(suffix))
 }
 
-pub fn is_test_path(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    name.contains(".test.")
-        && !is_declaration_path(name)
+pub fn is_source_path(path: &str) -> bool {
+    !is_declaration_path(path)
         && [".ts", ".tsx", ".mts", ".cts"]
             .iter()
-            .any(|suffix| name.ends_with(suffix))
+            .any(|suffix| path.ends_with(suffix))
+}
+
+pub fn is_test_path(path: &str) -> bool {
+    paths::base_name(path).contains(".test.") && is_source_path(path)
 }
 
 pub fn is_type_declaration(node: P<Node>) -> bool {

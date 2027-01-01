@@ -9,9 +9,7 @@ import {
 import { Array as Arr, Effect, Layer, Predicate, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { answerOf } from "#/native.ts";
-import { readRepository } from "#/reading.ts";
-import { reportRepository } from "#/report.ts";
+import { answerOf, readRepository, reportRepository } from "#/analysis/index.ts";
 
 import { ADOPT_CORRECT, ADOPT_FIXTURE } from "./adopt-concept-checks.test.fixture.ts";
 

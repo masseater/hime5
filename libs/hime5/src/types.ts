@@ -11,7 +11,7 @@ type RuleOptions = Effect.Success<
 export type ConceptValue = string | number;
 
 /** @hime5 hime5.types.concept */
-export interface ConceptEntry {
+interface ConceptEntry {
   readonly id: string;
   readonly name: string;
   readonly file: string;
@@ -22,34 +22,43 @@ export interface ConceptEntry {
 }
 
 /** @hime5 hime5.types.owner */
-export interface OwnerEntry extends ConceptEntry {
+interface OwnerEntry extends ConceptEntry {
   readonly values: readonly ConceptValue[];
   readonly distinctReason?: string;
 }
 
-/** @hime5 hime5.types.concept-list */
-export interface ConceptList {
-  readonly concepts: readonly ConceptEntry[];
-  readonly owners: readonly OwnerEntry[];
-}
-
-/** @hime5 hime5.types.problem */
-export interface Problem {
+/** @hime5 hime5.types.finding */
+interface Finding {
   readonly file: string;
   readonly line: number;
   readonly column: number;
-  readonly rule: string;
   readonly message: string;
   readonly fix?: { readonly start: number; readonly end: number; readonly text: string };
 }
 
+/** @hime5 hime5.types.problem */
+export interface Problem extends Finding {
+  readonly rule:
+    | "concept-tag"
+    | "duplicate-value-set"
+    | "hand-written-names"
+    | "library-shape"
+    | "library-value-set"
+    | "owned-literal"
+    | "owner-annotation"
+    | "owner-extension"
+    | "owner-value-set";
+}
+
 /** @hime5 hime5.types.concepts */
-export interface Concepts extends ConceptList {
+export interface Concepts {
   readonly root: string;
+  readonly concepts: readonly ConceptEntry[];
+  readonly owners: readonly OwnerEntry[];
   readonly problems: readonly Problem[];
 }
 
 /** @hime5 hime5.types.rule */
 export interface Rule extends RuleMeta {
-  readonly check: (concepts: Concepts, options: RuleOptions) => readonly Problem[];
+  readonly check: (concepts: Concepts, options: RuleOptions) => readonly Finding[];
 }

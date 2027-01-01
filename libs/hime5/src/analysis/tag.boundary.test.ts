@@ -19,8 +19,8 @@ import {
 } from "effect";
 import { expect } from "vite-plus/test";
 
-import { answerOf } from "#/native.ts";
-import { readRepository } from "#/reading.ts";
+import { answerOf } from "./native.ts";
+import { readRepository } from "./reading.ts";
 
 const stringifyUnknown = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -70,7 +70,7 @@ const fixtureRepository = Effect.fn(function* fixtureRepository(
     ...files,
   });
   yield* fixtures.symlink(
-    repositoryFiles.resolve(import.meta.dirname, "..", "node_modules", "effect"),
+    repositoryFiles.resolve(import.meta.dirname, "..", "..", "node_modules", "effect"),
     repositoryFiles.join(root, "node_modules", "effect"),
   );
   yield* fixtures.commitAll(root);

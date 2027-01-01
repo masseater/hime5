@@ -25,7 +25,6 @@ export default defineConfig({
       ...(await addonTasks({
         directory: import.meta.dirname,
         command: "build-addon",
-        crate: "hime5-analysis",
       })),
       test: addonTest(),
     },

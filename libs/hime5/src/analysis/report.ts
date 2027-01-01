@@ -1,11 +1,10 @@
-import type { installAll } from "@r_masseater/vpa";
 import { Effect, Schema } from "effect";
 
-import { answerOf } from "#/native.ts";
-import { InspectionReportJson } from "#/report-schema.ts";
-import type { InspectionReport } from "#/report-schema.ts";
+import type { ToolError } from "#/tool-error.ts";
 
-type ToolError = Effect.Error<typeof installAll>;
+import { answerOf } from "./native.ts";
+import { InspectionReportJson } from "./report-schema.ts";
+import type { InspectionReport } from "./report-schema.ts";
 
 /** @stability experimental */
 export const reportRepository = (root: string): Effect.Effect<InspectionReport, ToolError> =>

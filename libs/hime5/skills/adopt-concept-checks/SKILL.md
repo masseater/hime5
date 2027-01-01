@@ -35,7 +35,7 @@ export default defineConfig({
 
 It runs on Node.js 26.13.1 or later.
 
-Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored) and only those that a `tsconfig.json` includes. Outside a Git repository it fails with the error of `git ls-files`. It also fails when no `tsconfig.json` includes any of the TypeScript files, which is the case for a `tsconfig.json` that only has `references`: give each project a `tsconfig.json` with an `include` of its own.
+Run every command from the repository root, inside its Git repository. hime5 reads only the files that Git lists (tracked, or untracked and not ignored). Outside a Git repository it fails with the error of `git ls-files`. It also fails on each TypeScript file that no `tsconfig.json` reads, and names it: add it to an `include`, or to `ignores` when it is no code of the repository. A `tsconfig.json` that only has `references` reads nothing, so give each project a `tsconfig.json` with an `include` of its own.
 
 ## Core Patterns
 
