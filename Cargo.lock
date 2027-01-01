@@ -222,18 +222,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
-name = "hime5-analysis-core"
-version = "0.1.0"
-dependencies = [
- "hime5-facts",
- "hime5-installed",
- "hime5-judgement",
- "hime5-project",
- "rustc-hash",
- "serde_json",
-]
-
-[[package]]
 name = "hime5-core"
 version = "0.31.0"
 dependencies = [
@@ -245,11 +233,11 @@ dependencies = [
 name = "hime5-facts"
 version = "0.1.0"
 dependencies = [
+ "dragonbox_ecma",
  "rustc-hash",
  "serde",
  "serde_json",
- "tsrs_core",
- "tsrs_scanner",
+ "unicode-id-start",
 ]
 
 [[package]]
@@ -279,7 +267,7 @@ dependencies = [
 name = "hime5-node"
 version = "0.1.0"
 dependencies = [
- "hime5-analysis-core",
+ "hime5-repository",
  "mimalloc",
  "napi",
  "napi-build",
@@ -306,6 +294,18 @@ dependencies = [
  "tsrs_scanner",
  "tsrs_tsoptions",
  "tsrs_vfs",
+]
+
+[[package]]
+name = "hime5-repository"
+version = "0.1.0"
+dependencies = [
+ "hime5-facts",
+ "hime5-installed",
+ "hime5-judgement",
+ "hime5-project",
+ "rustc-hash",
+ "serde_json",
 ]
 
 [[package]]

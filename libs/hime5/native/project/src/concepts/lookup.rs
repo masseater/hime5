@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use hime5_facts::{MINIMUM_SET_SIZE, Value, has_text, is_subset};
+use hime5_facts::{Value, has_text, is_subset};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
@@ -158,7 +158,6 @@ impl Lookup {
                 && (!expected.is_nested || are_nested(&owner.values, &vocabulary.values))
         });
         if owners.is_empty()
-            && vocabulary.values.len() >= MINIMUM_SET_SIZE
             && has_text(vocabulary.values.iter().copied())
             && !project.reader.is_given_elsewhere(node, t)
         {

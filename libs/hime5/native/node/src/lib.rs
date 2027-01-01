@@ -10,10 +10,10 @@ fn answered(answer: std::io::Result<String>) -> Result<String> {
 
 #[napi(catch_unwind)]
 pub fn read(root: String, shared_constants: String) -> Result<String> {
-    answered(hime5_analysis_core::read_repository(root, shared_constants))
+    answered(hime5_repository::read(root, shared_constants))
 }
 
 #[napi(catch_unwind)]
 pub fn report(root: String, json: bool) -> Result<String> {
-    answered(hime5_analysis_core::report_repository(root, json))
+    answered(hime5_repository::report(root, json))
 }

@@ -1,17 +1,19 @@
+mod uses;
+
 use std::borrow::Cow;
 
-use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, Value, compare, owned};
+use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, Value, owned};
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
+use self::uses::uses_in;
 use crate::concepts::{Lookup, Project, ProjectFile, Scan, owner_spans_in};
 use crate::reader::is_value_position;
 use crate::syntax::{
     self, is_module_specifier, key_of, literal_value_at, module_declarations_in, source_file_of,
 };
-use crate::uses::uses_in;
 
 const FIELDS: &str = "fields";
 
@@ -52,7 +54,7 @@ impl Project<'_> {
                 format!("{}: {text}", syntax::display_name(property))
             })
             .collect();
-        found.sort_by(|left, right| compare(left, right));
+        found.sort_unstable();
         found
     }
 

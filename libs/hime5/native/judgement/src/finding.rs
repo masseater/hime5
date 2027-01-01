@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
-use hime5_facts::{CONCEPT_MARKER, Fix, Place, Problem, Rule, TagChange, TagProblem};
+use hime5_facts::{CONCEPT_MARKER, Fix, Place, Problem, Rule, TagFix, TagProblem};
 use serde::Serialize;
 
 use super::clusters::as_text;
@@ -74,9 +74,9 @@ impl<'facts> From<&'facts TagProblem> for Finding<'facts> {
             place: &problem.place,
             rule: Rule::ConceptTag,
             message: Cow::Borrowed(&problem.message),
-            fix: match &problem.change {
-                Some(TagChange::Remove(fix)) => Some(fix),
-                _ => None,
+            fix: match &problem.fix {
+                TagFix::Written(fix) => fix.as_ref(),
+                TagFix::Missing(_) => None,
             },
         }
     }
@@ -86,7 +86,7 @@ pub fn compare(left: &Finding<'_>, right: &Finding<'_>) -> Ordering {
     left.place
         .cmp(right.place)
         .then_with(|| left.rule.cmp(&right.rule))
-        .then_with(|| hime5_facts::compare(&left.message, &right.message))
+        .then_with(|| left.message.cmp(&right.message))
 }
 
 pub fn are_same(left: &Finding<'_>, right: &Finding<'_>) -> bool {

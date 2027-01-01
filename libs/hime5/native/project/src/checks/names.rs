@@ -60,7 +60,7 @@ impl<'project, 'load> OutsideNames<'project, 'load> {
             let texts = library
                 .entries()
                 .iter()
-                .flat_map(|entry| library.vocabularies_of(entry));
+                .flat_map(|entry| library.named_values_of(entry));
             texts
                 .flat_map(|vocabulary| vocabulary.values.iter())
                 .filter_map(|value| match value {

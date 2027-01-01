@@ -8,8 +8,6 @@ use super::clusters::{self, Member, as_text};
 
 #[derive(Debug, Serialize)]
 pub struct Site<'facts> {
-    #[serde(flatten)]
-    place: &'facts Place,
     #[serde(serialize_with = "as_text")]
     location: &'facts Place,
     #[serde(rename = "slotKind")]
@@ -50,7 +48,6 @@ impl MixedRoles<'_> {
 impl<'facts> From<&'facts Use> for Site<'facts> {
     fn from(found: &'facts Use) -> Self {
         Site {
-            place: &found.place,
             location: &found.place,
             slot: found.slot,
             label: found.label.as_deref(),
@@ -136,6 +133,6 @@ pub fn mixed_roles(facts: &[ReportFacts]) -> Vec<MixedRoles<'_>> {
             },
         )
         .collect();
-    found.sort_by(|left, right| clusters::compare(&left.member, &right.member));
+    found.sort_by(|left, right| clusters::by_id_and_place(&left.member, &right.member));
     found
 }

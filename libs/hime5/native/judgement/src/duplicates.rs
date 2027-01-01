@@ -1,11 +1,10 @@
-use hime5_facts::{ACROSS_PACKAGES, OwnedValue, Rule, Value, ValueSite};
+use hime5_facts::{ACROSS_PACKAGES, Rule, Value, ValueSite, describe_values};
 use rustc_hash::FxHashMap;
 
 use super::finding::Finding;
-use super::overlaps::describe;
 
 fn values_in_order(site: &ValueSite) -> Vec<Value<'_>> {
-    let mut values: Vec<Value<'_>> = site.values.iter().map(OwnedValue::borrowed).collect();
+    let mut values: Vec<Value<'_>> = site.values.iter().map(Value::from).collect();
     values.sort_unstable();
     values
 }
@@ -22,7 +21,7 @@ fn finding<'facts>(
     (!related.is_empty()).then(|| {
         let message = format!(
             "The values {} are also declared at {}. Register one owner with /** @hime5 <concept> */ and derive the others from it. {ACROSS_PACKAGES}",
-            describe(&site.values),
+            describe_values(&site.values),
             related.join(", ")
         );
         (

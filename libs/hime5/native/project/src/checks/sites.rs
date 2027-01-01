@@ -2,7 +2,7 @@ use hime5_facts::{Value, has_text, is_subset, same_values};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
-use super::ProjectFile;
+use crate::concepts::ProjectFile;
 use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{
     self, Key, Nodes, collecting, collection_types_of, enclosing_constant_of, is_module_const,

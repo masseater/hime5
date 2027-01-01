@@ -1,4 +1,4 @@
-use hime5_facts::{SharedConstants, TagChange, TagProblem};
+use hime5_facts::{NewTag, SharedConstants, TagFix, TagProblem};
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
@@ -8,26 +8,27 @@ use crate::concepts::{Project, ProjectFile};
 use crate::reader::{Blocker, TagFault};
 use crate::syntax::module_declarations_in;
 
-fn change_of(
+fn fix_of(
     project: &mut Project<'_>,
     declaration: P<Node>,
     file: P<SourceFile>,
     fault: TagFault,
-) -> Option<TagChange> {
+) -> TagFix {
     match fault {
         TagFault::Missing(None) => {
-            let concept = project.proposed_id_of(file, declaration.name()?.text())?;
-            let fix = edits::addition_of(declaration, file, &concept);
-            Some(TagChange::Add { concept, fix })
+            let name = declaration.name().map(|name| name.text());
+            let concept = name.and_then(|name| project.proposed_id_of(file, name));
+            TagFix::Missing(concept.map(|concept| NewTag {
+                fix: edits::addition_of(declaration, file, &concept),
+                concept,
+            }))
         }
+        TagFault::Missing(Some(_)) => TagFix::Missing(None),
         TagFault::Derived => {
             let annotations = project.reader.annotations_of(declaration);
-            edits::removal_of(declaration, file, &annotations).map(TagChange::Remove)
+            TagFix::Written(edits::removal_of(declaration, file, &annotations))
         }
-        TagFault::Missing(Some(_))
-        | TagFault::SplitBlocks
-        | TagFault::SeveralIds
-        | TagFault::Described => None,
+        TagFault::SplitBlocks | TagFault::SeveralIds | TagFault::Described => TagFix::Written(None),
     }
 }
 
@@ -53,9 +54,8 @@ pub fn tag_problems_in(
                 }
                 found => found,
             };
-            let is_missing = matches!(fault, TagFault::Missing(_));
             let text = project.reader.constant_text_of(declaration);
-            if is_missing
+            if matches!(fault, TagFault::Missing(_))
                 && !is_test
                 && text.is_some_and(|text| !constants_of(shared, text, &scope).is_empty())
             {
@@ -65,8 +65,7 @@ pub fn tag_problems_in(
             found.push(TagProblem {
                 place: project.place_of(declaration),
                 message: fault.message(name.text(), is_const),
-                is_missing,
-                change: change_of(project, declaration, file, fault),
+                fix: fix_of(project, declaration, file, fault),
             });
         }
     }

@@ -5,10 +5,10 @@ use hime5_facts::{
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
 
+use super::flows::{Flow, flows_in};
 use super::list_candidates;
-use crate::concepts::{
-    Flow, Holders, Lookup, Project, ProjectFile, Site, flows_in, tagged_type_holders_of,
-};
+use super::sites::Site;
+use crate::concepts::{Holders, Lookup, Project, ProjectFile, tagged_type_holders_of};
 use crate::library::{Entry, Libraries, Library};
 use crate::syntax::{self, spelled_values_in};
 
@@ -39,7 +39,7 @@ fn names_of(
     values: &[Value<'static>],
 ) -> impl Iterator<Item = String> {
     library
-        .vocabularies_of(entry)
+        .named_values_of(entry)
         .iter()
         .filter(|held| is_subset(values, &held.values))
         .map(|held| format!("{} from {}", held.type_name, entry.specifier))

@@ -1,4 +1,4 @@
-use hime5_facts::{paths, unique};
+use hime5_facts::unique;
 use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
@@ -224,10 +224,6 @@ fn name_text_of(declaration: P<Node>) -> Option<String> {
     tsrs_ast::get_name_of_declaration(declaration).map(tsrs_scanner::get_text_of_node)
 }
 
-pub fn package_around(node: P<Node>) -> &'static str {
-    paths::package_of(source_file_of(node).get().file_name())
-}
-
 pub fn describe_slot(slot: P<Node>) -> String {
     let owner = slot
         .parent()
@@ -235,7 +231,10 @@ pub fn describe_slot(slot: P<Node>) -> String {
         .and_then(name_text_of)
         .map_or_else(String::new, |name| format!(" of {name}"));
     let name = name_text_of(slot).unwrap_or_else(|| "value".to_owned());
-    format!("{name}{owner} from {}", package_around(slot))
+    format!(
+        "{name}{owner} from {}",
+        syntax::package_of(source_file_of(slot))
+    )
 }
 
 pub fn alias_declaration_of(alias: P<Symbol>) -> Option<P<Node>> {
@@ -459,7 +458,7 @@ impl Reader<'_> {
         Some(format!(
             "{} from {}",
             without_module_prefix(&name),
-            package_around(declaration)
+            syntax::package_of(source_file_of(declaration))
         ))
     }
 

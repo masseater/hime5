@@ -1,4 +1,4 @@
-use hime5_facts::{Problem, Rule, paths};
+use hime5_facts::{Problem, Rule};
 use rustc_hash::FxHashMap;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
@@ -118,9 +118,11 @@ impl Reader<'_> {
         let package = shape.package();
         locals.iter().all(|local| {
             self.property_of(t, &local.name).is_some_and(|library| {
-                library.declarations().iter().any(|&declaration| {
-                    paths::package_of(source_file_of(declaration).file_name()) == package
-                }) && self.has_type(library, local.t)
+                library
+                    .declarations()
+                    .iter()
+                    .any(|&declaration| syntax::package_of(source_file_of(declaration)) == package)
+                    && self.has_type(library, local.t)
             })
         })
     }

@@ -23,9 +23,9 @@ fn class_of(character: char) -> Class {
         Class::Upper
     } else if character.is_lowercase() {
         Class::Lower
-    } else if tsrs_scanner::is_identifier_start(character.into()) {
+    } else if unicode_id_start::is_id_start(character) {
         Class::Letter
-    } else if tsrs_scanner::is_identifier_part(character.into()) {
+    } else if unicode_id_start::is_id_continue(character) {
         Class::Mark
     } else {
         Class::Other

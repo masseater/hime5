@@ -6,6 +6,7 @@ mod literals;
 mod nodes;
 mod spaces;
 
+use hime5_facts::paths;
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
@@ -45,6 +46,10 @@ pub fn position_at(file: P<SourceFile>, offset: u32) -> (usize, usize) {
     let (line, character) =
         tsrs_scanner::get_ecma_line_and_utf16_character_of_position(file.get(), offset);
     (line + 1, usize::try_from(character).unwrap_or(0) + 1)
+}
+
+pub fn package_of(file: P<SourceFile>) -> &'static str {
+    paths::package_of(file.get().file_name())
 }
 
 pub fn position_of(node: P<Node>, file: P<SourceFile>) -> (usize, usize) {
@@ -151,12 +156,6 @@ pub fn imports_of(file: P<SourceFile>) -> FxHashSet<&'static str> {
     file.statements()
         .nodes()
         .iter()
-        .filter(|statement| {
-            matches!(
-                statement.kind(),
-                Kind::ImportDeclaration | Kind::ExportDeclaration
-            )
-        })
         .filter_map(|&statement| module_specifier_of(statement))
         .map(|specifier| specifier.text())
         .collect()

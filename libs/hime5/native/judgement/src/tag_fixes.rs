@@ -1,22 +1,15 @@
-use hime5_facts::{Fix, Place, ProjectFacts, Rule, TagChange};
+use hime5_facts::{NewTag, Place, ProjectFacts, Rule, TagFix};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::finding::Finding;
 
-struct NewTag<'facts> {
-    concept: &'facts str,
-    fix: &'facts Fix,
-}
-
-fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, NewTag<'_>> {
+fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, &NewTag> {
     facts
         .iter()
         .flat_map(|project| &project.tags)
-        .filter_map(|problem| match &problem.change {
-            Some(TagChange::Add { concept, fix }) => {
-                Some((&problem.place, NewTag { concept, fix }))
-            }
-            _ => None,
+        .filter_map(|problem| match &problem.fix {
+            TagFix::Missing(tag) => Some((&problem.place, tag.as_ref()?)),
+            TagFix::Written(_) => None,
         })
         .collect()
 }

@@ -106,17 +106,22 @@ pub struct FileFacts {
 }
 
 #[derive(Clone, Debug)]
-pub enum TagChange {
-    Add { concept: String, fix: Fix },
-    Remove(Fix),
+pub struct NewTag {
+    pub concept: String,
+    pub fix: Fix,
+}
+
+#[derive(Clone, Debug)]
+pub enum TagFix {
+    Missing(Option<NewTag>),
+    Written(Option<Fix>),
 }
 
 #[derive(Clone, Debug)]
 pub struct TagProblem {
     pub place: Place,
     pub message: String,
-    pub is_missing: bool,
-    pub change: Option<TagChange>,
+    pub fix: TagFix,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -45,7 +45,7 @@ impl Scan {
 impl Project<'_> {
     fn upstream_concept_at(&mut self, node: P<Node>, key: Key, concept: &str) -> Concept {
         Concept {
-            package: Some(paths::package_of(key.file.file_name()).into()),
+            package: Some(syntax::package_of(key.file).into()),
             upstream: true,
             ..self.concept_at(node, key, concept)
         }
