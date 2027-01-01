@@ -514,7 +514,7 @@ export const OTHER = ["cyan", "pink"] as const;
 `,
     },
     expected: [
-      'src/use.ts:2 owner-value-set The values "green" | "red" are owned by app.colors (COLORS) at src/colors.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/use.ts:2 owner-value-set The values "green" | "red" are owned by app.colors (COLORS) at src/colors.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       `src/use.ts:3 owned-literal "red" is a value of app.colors (COLORS) at src/colors.ts:2. Write it through the owner's binding instead of as a literal.`,
       'src/use.ts:4 owner-extension This set adds "blue" to app.colors (COLORS) at src/colors.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
       "src/use.ts:6 owner-annotation The concept app.colors is already defined at src/colors.ts:2.",

@@ -1,4 +1,7 @@
-use hime5_facts::{ACROSS_PACKAGES, Naming, Rule, Value, ValueSite, describe_values};
+use hime5_facts::paths::is_test_path;
+use hime5_facts::{
+    ACROSS_PACKAGES, Naming, Place, Rule, Value, ValueSite, describe_values, has_text, is_subset,
+};
 use rustc_hash::FxHashMap;
 
 use super::finding::Finding;
@@ -54,6 +57,24 @@ pub fn findings<'facts>(sites: &[&'facts ValueSite]) -> Vec<(&'facts ValueSite, 
         .flat_map(|group| {
             let copies = group.iter().filter(|site| !site.naming.is_concept());
             copies.filter_map(|site| finding(site, group))
+        })
+        .collect()
+}
+
+fn is_part(site: &ValueSite, whole: &ValueSite) -> bool {
+    whole.values.len() > site.values.len()
+        && !is_test_path(&whole.place.file)
+        && is_subset(&site.values, &whole.values)
+}
+
+pub fn wholes<'facts>(sites: &[&'facts ValueSite]) -> FxHashMap<&'facts Place, &'facts Place> {
+    sites
+        .iter()
+        .filter(|site| has_text(&site.values))
+        .filter_map(|site| {
+            let declared = site.declared.as_ref()?;
+            let whole = sites.iter().find(|whole| is_part(site, whole))?;
+            Some((&declared.place, &whole.place))
         })
         .collect()
 }

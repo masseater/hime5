@@ -90,9 +90,9 @@ export const KEPT = ["alpha-check", "beta-check"] as const;
 `,
     },
     expected: [
-      'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:1 owner-value-set The values "archived" | "draft" | "published" are owned by a.tagged-copy (TAGGED_COPY) at src/a.ts:3, order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/kept-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
-      'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:2, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/list.ts:1 owner-value-set The values "alpha-check" | "beta-check" are owned by list.kept-checks (KEPT) at src/kept-list.ts:2, list.checks (CHECKS) at src/tagged-list.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/tagged-list.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/rules/alpha-check.ts, src/rules/beta-check.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
     ],
   },
@@ -137,11 +137,11 @@ export const MIXED: readonly string[] = ["draft", String(1)];
 `,
     },
     expected: [
-      'src/b.test.ts:1 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:2 owner-value-set The values "write-file" | "edit-file" are owned by a.tools (TOOLS) at src/a.ts:2. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:3 owner-value-set The values "low-level" | "top-level" are owned by a.levels (LEVELS) at src/a.ts:4. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:4 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.test.ts:1 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:2 owner-value-set The values "write-file" | "edit-file" are owned by a.tools (TOOLS) at src/a.ts:2. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:3 owner-value-set The values "low-level" | "top-level" are owned by a.levels (LEVELS) at src/a.ts:4. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:4 owner-value-set The values "draft" | "published" are owned by order.status (ORDER_STATUSES) at src/status.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:5 owner-extension This set adds "deleted" to order.status (ORDER_STATUSES) at src/status.ts:2. Add the values to the owner, or write the wider set as a constant that spreads the owner and has an @hime5 tag of its own, and derive every type from that constant. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       "src/b.ts:6 concept-tag BUILT holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
       "src/b.ts:7 concept-tag MIXED holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
     ],
@@ -169,11 +169,11 @@ export type Plain = "open" | "closed";
 `,
     },
     expected: [
-      "src/a.ts:1 owner-extension This set holds the values of shop.cap (CAPS) at src/owners.ts:2, shop.hat (HATS) at src/owners.ts:4 together. Build this set from those owners instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.",
-      'src/a.ts:2 duplicate-value-set The values "dark" | "light" are the values of css.media at src/owners.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      "src/a.ts:5 duplicate-value-set The values 1 | 2 | 3 are the values of grid.columns at src/owners.ts:8. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.",
-      'src/a.ts:6 duplicate-value-set The values "closed" | "open" are also declared at src/b.ts:1. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/b.ts:1 duplicate-value-set The values "closed" | "open" are also declared at src/a.ts:6. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      "src/a.ts:1 owner-extension This set holds the values of shop.cap (CAPS) at src/owners.ts:2, shop.hat (HATS) at src/owners.ts:4 together. Build this set from those owners instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.",
+      'src/a.ts:2 duplicate-value-set The values "dark" | "light" are the values of css.media at src/owners.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/a.ts:5 duplicate-value-set The values 1 | 2 | 3 are the values of grid.columns at src/owners.ts:8. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.",
+      'src/a.ts:6 duplicate-value-set The values "closed" | "open" are also declared at src/b.ts:1. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:1 duplicate-value-set The values "closed" | "open" are also declared at src/a.ts:6. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -201,7 +201,7 @@ export const same = API === "https://api.example.com/v4";
     },
     expected: [
       "src/b.test.ts:3 concept-tag same holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
-      'src/b.ts:7 duplicate-text "https://api.example.com/v4" is already the value of a.api (API) at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/b.ts:7 duplicate-text "https://api.example.com/v4" is already the value of a.api (API) at src/a.ts:2. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {
@@ -262,8 +262,84 @@ export const MODES = ["fast-mode", "slow-mode"] as const;
 `,
     },
     expected: [
-      'src/a.ts:2 owner-value-set The values "Cargo.toml" | "pom.xml" are owned by sorter.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and derive this set from it. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
-      'src/a.ts:3 owner-value-set The values "fast-mode" | "slow-mode" are owned by sorter.modes (MODES) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it with an @hime5 id of its own.',
+      'src/a.ts:2 owner-value-set The values "Cargo.toml" | "pom.xml" are owned by sorter.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and derive this set from it. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/a.ts:3 owner-value-set The values "fast-mode" | "slow-mode" are owned by sorter.modes (MODES) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "a copy inside a collection, beside one that has an id of its own",
+    files: {
+      "src/owner.ts": `/** @hime5 o.ways */
+export const WAYS = ["up", "down"] as const;
+`,
+      "src/copies.ts": `export const FROZEN = Object.freeze(["up", "down"] as const);
+export const HELD = new Set(["up", "down"] as const);
+export const TYPED: readonly ("up" | "down")[] = ["up", "down"];
+export const CAST = ["up", "down"] as readonly ("up" | "down")[];
+export type Listed = readonly ("up" | "down")[];
+export type Wrapped = ("up" | "down");
+export type Gathered = ReadonlySet<"up" | "down">;
+`,
+      "src/others.ts": `/** @hime5 p.frozen */
+export const FROZEN = Object.freeze(["up", "down"] as const);
+/** @hime5 p.typed */
+export const TYPED: readonly ("up" | "down")[] = ["up", "down"];
+/** @hime5 p.listed */
+export type Listed = readonly ("up" | "down")[];
+/** @hime5 p.wrapped */
+export type Wrapped = ("up" | "down");
+/** @hime5 p.gathered */
+export type Gathered = ReadonlySet<"up" | "down">;
+`,
+      "src/left.ts": `export const HANDS = new Set(["left", "right"] as const);
+`,
+      "src/right.ts": `export const SIDES = Object.freeze(["left", "right"] as const);
+`,
+    },
+    expected: [
+      'src/copies.ts:1 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:2 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:3 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:4 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:5 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:6 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/copies.ts:7 owner-value-set The values "down" | "up" are owned by p.frozen (FROZEN) at src/others.ts:2, p.typed (TYPED) at src/others.ts:4, o.ways (WAYS) at src/owner.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/left.ts:1 duplicate-value-set The values "left" | "right" are also declared at src/right.ts:1. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/right.ts:1 duplicate-value-set The values "left" | "right" are also declared at src/left.ts:1. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+    ],
+  },
+  {
+    name: "a set without a tag that is a part of a wider one",
+    files: {
+      "src/cart.ts": `export type CartStatus = "waiting" | "paid";
+`,
+      "src/order.ts": `export const ORDER = { waiting: "waiting", paid: "paid", shipped: "shipped" } as const;
+`,
+    },
+    expected: [
+      "src/cart.ts:1 concept-tag CartStatus is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it. Its values are a part of the set at src/order.ts:1, so derive it from that set, or choose the id by hand when it is another concept.",
+      "src/order.ts:1 concept-tag ORDER holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+    ],
+  },
+  {
+    name: "names written by hand in a list that a wider owner holds",
+    files: {
+      "src/alpha.ts": `/** @hime5 x.alpha */
+export const ALPHA = "alpha-check";
+`,
+      "src/beta.ts": `/** @hime5 x.beta */
+export const BETA = "beta-check";
+`,
+      "src/checks.ts": `/** @hime5 x.checks */
+export const CHECKS = ["alpha-check", "beta-check"] as const;
+`,
+      "src/words.ts": `/** @hime5 x.words */
+export const WORDS = ["alpha-check", "beta-check", "gamma-check"] as const;
+`,
+    },
+    expected: [
+      'src/checks.ts:2 hand-written-names The names "alpha-check" | "beta-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
+      'src/words.ts:2 hand-written-names The names "alpha-check" | "beta-check" | "gamma-check" are listed by hand, but "alpha-check" | "beta-check" are each written in another module (src/alpha.ts, src/beta.ts). Type those values with this list, or build this list from them, so that adding one does not mean editing two places.',
     ],
   },
 ];

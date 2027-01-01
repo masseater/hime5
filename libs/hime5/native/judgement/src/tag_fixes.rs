@@ -14,7 +14,11 @@ fn new_tags(facts: &[ProjectFacts]) -> FxHashMap<&Place, &NewTag> {
         .collect()
 }
 
-pub fn attach<'facts>(facts: &'facts [ProjectFacts], findings: &mut [Finding<'facts>]) {
+pub fn attach<'facts>(
+    facts: &'facts [ProjectFacts],
+    wholes: &FxHashMap<&Place, &Place>,
+    findings: &mut [Finding<'facts>],
+) {
     let tags = new_tags(facts);
     if tags.is_empty() {
         return;
@@ -28,7 +32,12 @@ pub fn attach<'facts>(facts: &'facts [ProjectFacts], findings: &mut [Finding<'fa
             continue;
         }
         if let Some(NewTag { concept, fix }) = tags.get(finding.place) {
-            if taken.insert(concept) {
+            if let Some(whole) = wholes.get(finding.place) {
+                let message = finding.message.to_mut();
+                message.push_str(" Its values are a part of the set at ");
+                message.push_str(&whole.line_text());
+                message.push_str(", so derive it from that set, or choose the id by hand when it is another concept.");
+            } else if taken.insert(concept) {
                 finding.fix = Some(fix);
             } else {
                 let message = finding.message.to_mut();

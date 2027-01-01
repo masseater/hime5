@@ -11,7 +11,9 @@ use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
-pub use self::collections::{collected, collecting, collection_types_of};
+pub use self::collections::{
+    collected, collecting, collection_types_of, held_type, holding_type, written_types_of,
+};
 pub use self::declarations::{
     Key, enclosing_constant_of, has_split_blocks, host_of, is_declaration_const, is_module_const,
     is_module_type, key_of, module_declarations_in,

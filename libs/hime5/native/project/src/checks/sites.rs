@@ -5,8 +5,8 @@ use tsrs_core::P;
 use crate::concepts::ProjectFile;
 use crate::reader::{Reader, Values, literal_union_of};
 use crate::syntax::{
-    self, Key, Nodes, collecting, collection_types_of, enclosing_constant_of, is_module_const,
-    is_module_type, key_of, source_file_of, spelled_values_in, wrapping,
+    self, Key, Nodes, collecting, enclosing_constant_of, holding_type, is_module_const,
+    is_module_type, key_of, source_file_of, spelled_values_in, wrapping, written_types_of,
 };
 
 pub struct Site {
@@ -106,21 +106,27 @@ fn chained(node: P<Node>) -> P<Node> {
     call.map_or(outer, chained)
 }
 
+pub fn types_written_on(constant: P<Node>) -> Vec<P<Node>> {
+    let asserted = constant
+        .initializer()
+        .map_or_else(Vec::new, written_types_of);
+    constant.type_node().into_iter().chain(asserted).collect()
+}
+
 fn typed_constant_of(node: P<Node>) -> Option<P<Node>> {
     let constant = enclosing_constant_of(node)?;
-    let types = constant
-        .initializer()
-        .map_or_else(Vec::new, collection_types_of);
-    constant
-        .type_node()
+    types_written_on(constant)
         .into_iter()
-        .chain(types)
         .any(|typed| typed.pos() <= node.pos() && node.end() <= typed.end())
         .then_some(constant)
 }
 
-fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
-    let outer = chained(collecting(node));
+pub fn enclosing_declaration_of(node: P<Node>) -> Option<P<Node>> {
+    let outer = if node.kind() == Kind::UnionType {
+        holding_type(node)
+    } else {
+        chained(collecting(node))
+    };
     outer.parent().filter(|&parent| {
         (is_module_const(parent) && parent.initializer() == Some(outer))
             || (parent.kind() == Kind::TypeAliasDeclaration
@@ -196,9 +202,11 @@ impl Reader<'_> {
                 literal_union_of(t).filter(|values| has_text(values.iter().copied()))
             }
             Kind::ArrayLiteralExpression => {
+                let is_given = enclosing_declaration_of(node)
+                    .is_none_or(|constant| !types_written_on(constant).is_empty());
                 let mut elements = node.elements().iter();
                 if names_every_element(node)
-                    || elements.any(|&element| self.has_finite_context(element))
+                    || is_given && elements.any(|&element| self.has_finite_context(element))
                 {
                     return None;
                 }
@@ -206,7 +214,7 @@ impl Reader<'_> {
                 let values = self
                     .finite_values_of(t)
                     .or_else(|| self.constant_list_values_of(node));
-                values.filter(|_| !self.has_finite_context(node))
+                values.filter(|_| !(is_given && self.has_finite_context(node)))
             }
             Kind::ObjectLiteralExpression => {
                 if !is_const_initializer(node)
