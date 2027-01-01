@@ -5,6 +5,8 @@ use rustc_hash::FxHashSet;
 use serde::{Serialize, Serializer};
 use tsrs_core::jsnum::Number;
 
+use crate::strings::is_name;
+
 const LARGEST_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 #[derive(Clone, Copy, Debug)]
@@ -57,6 +59,16 @@ impl Hash for Value<'_> {
         match self {
             Value::Text(text) => text.hash(state),
             Value::Number(number) => bits(*number).hash(state),
+        }
+    }
+}
+
+impl Value<'_> {
+    #[must_use]
+    pub fn may_coincide(self) -> bool {
+        match self {
+            Self::Text(text) => !is_name(text),
+            Self::Number(_) => true,
         }
     }
 }

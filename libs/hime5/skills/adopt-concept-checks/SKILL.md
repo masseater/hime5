@@ -93,7 +93,7 @@ Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> descr
 vp exec hime5 report
 ```
 
-It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, and check the reason of every `Distinct value sets` entry. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
+It always exits 0. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, check the reason of every `Distinct value sets` entry, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
 
 ### Gate CI on the check only
 

@@ -233,6 +233,7 @@ mod tests {
                 upstream: false,
             },
             values: Vec::new(),
+            single: None,
             properties: Vec::new(),
         }
     }

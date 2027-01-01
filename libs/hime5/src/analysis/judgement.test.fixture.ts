@@ -280,8 +280,8 @@ export const WIDE = [...COLORS, "blue"] as const;
   {
     name: "a set that only looks like part of a large owner",
     files: {
-      "src/a.ts": `/** @hime5 a.ten */
-export const TEN = ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10"] as const;
+      "src/a.ts": `/** @hime5 a.all */
+export const ALL = ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "n10"] as const;
 `,
       "src/b.ts": `export const NINE = ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8", "n9", "zz"] as const;
 `,
@@ -319,6 +319,30 @@ export const named = { a: A, b: B } as const;
 /** @hime5 hime5.test.judgement.message-cases */
 export const MESSAGE_CASES: readonly JudgementCase[] = [
   {
+    name: "names and ids that say only a number, an order or a kind of data",
+    files: {
+      "src/a.ts": `/** @hime5 a.limit.one */
+export const ONE = 1;
+/** @hime5 a.first-page */
+export const FIRST_ITEM = 1;
+/** @hime5 a.rows.value */
+export const ROW_HEIGHT = 20;
+/** @hime5 a.single-shard-limit */
+export const SINGLE_SHARD_LIMIT = 1;
+/** @hime5 a.result */
+export interface Result { readonly total: number }
+/** @hime5 a.$ */
+export const $ = 3;
+`,
+    },
+    expected: [
+      "src/a.ts:2 concept-name The name ONE and the last part of the concept id a.limit.one say only a number, an order or a kind of data. Name the declaration and its concept after what it means, and give each meaning that it is used with a declaration of its own.",
+      "src/a.ts:4 concept-name The name FIRST_ITEM says only a number, an order or a kind of data. Name the declaration and its concept after what it means, and give each meaning that it is used with a declaration of its own.",
+      "src/a.ts:6 concept-name The last part of the concept id a.rows.value says only a number, an order or a kind of data. Name the declaration and its concept after what it means, and give each meaning that it is used with a declaration of its own.",
+      "src/a.ts:10 concept-name The name Result and the last part of the concept id a.result say only a number, an order or a kind of data. Name the declaration and its concept after what it means, and give each meaning that it is used with a declaration of its own.",
+    ],
+  },
+  {
     name: "numbers in the form that JavaScript prints",
     files: {
       "src/a.ts": `/** @hime5 a.sizes */
@@ -353,25 +377,25 @@ export const MAIL = ["draft", "sent"] as const;
     files: {
       "src/c.ts": `/** @hime5 c.raw */
 export type Raw = "r1" | "r2";
-/** @hime5 c.num */
-export type Num = 31 | 32;
-/** @hime5 c.num */
-export type Num3 = 41 | 42;
+/** @hime5 c.ids */
+export type Ids = 31 | 32;
+/** @hime5 c.ids */
+export type Ids3 = 41 | 42;
 `,
       "src/d.ts": `/** @hime5 d.raw */
 export type Raw = "r1" | "r2";
-/** @hime5 d.num */
-export type Num = 31 | 32;
-/** @hime5 c.num */
-export type Num3 = 41 | 42;
+/** @hime5 d.ids */
+export type Ids = 31 | 32;
+/** @hime5 c.ids */
+export type Ids3 = 41 | 42;
 `,
     },
     expected: [
       'src/c.ts:2 duplicate-value-set The values "r1" | "r2" are also declared at src/d.ts:2. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      "src/c.ts:6 owner-annotation The concept c.num is already defined at src/c.ts:4.",
+      "src/c.ts:6 owner-annotation The concept c.ids is already defined at src/c.ts:4.",
       "src/c.ts:6 duplicate-value-set The values 41 | 42 are also declared at src/d.ts:6. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.",
       'src/d.ts:2 duplicate-value-set The values "r1" | "r2" are also declared at src/c.ts:2. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.',
-      "src/d.ts:6 owner-annotation The concept c.num is already defined at src/c.ts:4.",
+      "src/d.ts:6 owner-annotation The concept c.ids is already defined at src/c.ts:4.",
       "src/d.ts:6 duplicate-value-set The values 41 | 42 are also declared at src/c.ts:6. Register one owner with /** @hime5 <concept> */ and derive the others from it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.",
     ],
   },
@@ -389,11 +413,11 @@ export const M = ["t1", "t2"] as const;
  */
 export const MODE = ["t1", "t2"] as const;
 /**
- * @hime5 a.two
+ * @hime5 a.mix
  * @hime5-distinct One
  * @hime5-distinct Two
  */
-export const TWO = ["draft", "x1"] as const;
+export const MIX = ["draft", "x1"] as const;
 /** @hime5-distinct No id */
 export const NONE = ["draft", "x2"] as const;
 /**
@@ -832,7 +856,7 @@ export const PART = [SIZES[1], SIZES[2]] as const;
       "packages/a/tsconfig.json":
         '{"compilerOptions":{"strict":true,"module":"nodenext","moduleResolution":"nodenext","target":"esnext","noEmit":true,"skipLibCheck":true},"include":["src","../../shared"]}',
       "shared/one.ts": `export type One = "x1" | "x2";
-/** @hime5 s.list */
+/** @hime5 s.keys */
 export const L = ["y1", "y2"] as const;
 `,
       "packages/a/src/a.ts": `export const a = "x1";
@@ -895,10 +919,10 @@ export interface Mode { readonly one: string; readonly two: string }
     files: {
       "src/status.ts": ORDER_STATUS,
       "src/a.ts": `/**
- * @hime5 a.one
+ * @hime5 a.odd
  * @hime5 a.two
  */
-export const ONE = ["o1", "o2"] as const;
+export const ODD = ["o1", "o2"] as const;
 `,
     },
     expected: ["src/a.ts:5 concept-tag"],
@@ -1112,7 +1136,9 @@ Owner literals in non-owner positions (2):
 - src/loose.ts:1:30 "draft" (expected string) -> order.status (src/status.ts:2:14)
 - src/loose.ts:2:36 2 (expected 1 | 2 | 3 | 4) -> h.ones (src/shapes.ts:12:14), h.twos (src/shapes.ts:14:14)
 
-Distinct value sets (0):`,
+Distinct value sets (0):
+
+Concepts used in more than one role (0):`,
   },
   {
     name: "shapes that share three quarters of their properties",
@@ -1134,7 +1160,9 @@ Equal value sets (0):
 
 Owner literals in non-owner positions (0):
 
-Distinct value sets (0):`,
+Distinct value sets (0):
+
+Concepts used in more than one role (0):`,
   },
   {
     name: "shapes that only a third shape joins",
@@ -1156,7 +1184,9 @@ Equal value sets (0):
 
 Owner literals in non-owner positions (0):
 
-Distinct value sets (0):`,
+Distinct value sets (0):
+
+Concepts used in more than one role (0):`,
   },
   {
     name: "the owners of one literal in the order of their ids",
@@ -1179,7 +1209,9 @@ Equal value sets (0):
 Owner literals in non-owner positions (1):
 - src/a.ts:5:30 "same" (expected string) -> a.second (src/a.ts:4:14), z.first (src/a.ts:2:14)
 
-Distinct value sets (0):`,
+Distinct value sets (0):
+
+Concepts used in more than one role (0):`,
   },
   {
     name: "distinct sets with the owners that they overlap",
@@ -1205,6 +1237,60 @@ Owner literals in non-owner positions (0):
 
 Distinct value sets (2):
 - mail.kind (src/b.ts:10:1) ["archived" | "draft"] overlaps [subset:order.status (src/status.ts:2:14)] — A kind
-- mail.status (src/b.ts:5:14) ["draft" | "published"] overlaps [subset:order.status (src/status.ts:2:14)] — A mail`,
+- mail.status (src/b.ts:5:14) ["draft" | "published"] overlaps [subset:order.status (src/status.ts:2:14)] — A mail
+
+Concepts used in more than one role (0):`,
+  },
+  {
+    name: "constants whose value means something else from use to use",
+    files: {
+      "src/a.ts": `/** @hime5 a.step */
+export const STEP = 1;
+/** @hime5 a.page-size */
+export const PAGE_SIZE = 20;
+/** @hime5 a.quiet */
+export const QUIET = 0;
+/** @hime5 a.retry-delay */
+export const RETRY_DELAY = 5;
+/** @hime5 a.mode */
+export const MODE = "mode";
+`,
+      "src/b.ts": `import * as held from "./a.ts";
+import { MODE, PAGE_SIZE, QUIET, RETRY_DELAY as delay, STEP } from "./a.ts";
+
+const scaled = (volume: number, pages: number): number => volume * pages;
+
+const waited = (delayMs: number, retryCount: number): number => delayMs + retryCount;
+
+export const second = (rows: readonly number[]): number | undefined => rows[STEP];
+
+export function last(rows: readonly number[]): number {
+  return rows.length - (held.STEP as number);
+}
+
+export const isFull = (rows: readonly number[]): boolean => rows.length >= PAGE_SIZE;
+
+export const page = { size: PAGE_SIZE, label: MODE, kind: MODE };
+
+export const silence = scaled(QUIET, QUIET);
+
+export const pause = waited(delay, delay);
+`,
+      "src/b.test.ts": `import { PAGE_SIZE } from "./a.ts";
+
+export const doubled = PAGE_SIZE * 2;
+`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (0):
+
+Distinct value sets (0):
+
+Concepts used in more than one role (2):
+- a.quiet (src/a.ts:6:14) 0: call-argument volume (src/b.ts:18:31), call-argument pages (src/b.ts:18:38)
+- a.step (src/a.ts:2:14) 1: element-access (src/b.ts:8:77), binary-offset (src/b.ts:11:30)`,
   },
 ];

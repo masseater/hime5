@@ -58,7 +58,7 @@ vp exec hime5 report
 vp exec hime5 report --json
 ```
 
-`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, and `@hime5-distinct` allowances without failing. `--json` prints the same lists as JSON.
+`tag` inserts the missing `@hime5` tags with ids generated from the package, the module and the name, and skips every declaration whose id is already defined and every file that was saved while it ran. `report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, `@hime5-distinct` allowances, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. `--json` prints the same lists as JSON.
 
 ## Write a rule
 

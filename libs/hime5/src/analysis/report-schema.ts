@@ -79,6 +79,42 @@ const DistinctValueSetSchema = Schema.Struct({
   overlaps: Schema.Array(DistinctOverlapSchema),
 });
 
+/** @hime5 hime5.report-schema.slot-kind */
+const SlotKindSchema = Schema.Enum({
+  elementAccess: "element-access",
+  binaryOffset: "binary-offset",
+  multiplicative: "multiplicative",
+  comparison: "comparison",
+  fallback: "fallback",
+  callArgument: "call-argument",
+  propertyValue: "property-value",
+  initializer: "initializer",
+  other: "other",
+} as const);
+
+/** @hime5 hime5.report-schema.concept-usage-site */
+const ConceptUsageSiteSchema = Schema.Struct({
+  file: Schema.String,
+  line: Schema.Finite,
+  column: Schema.Finite,
+  location: Schema.String,
+  slotKind: SlotKindSchema,
+  contextLabel: Schema.NullOr(Schema.String),
+  enclosingSymbol: Schema.NullOr(Schema.String),
+  expression: Schema.String,
+});
+
+/** @hime5 hime5.report-schema.mixed-role-concept */
+const MixedRoleConceptSchema = Schema.Struct({
+  conceptId: Schema.String,
+  name: Schema.String,
+  package: Schema.NullOr(Schema.String),
+  location: Schema.String,
+  value: ConceptValueSchema,
+  slotKinds: Schema.Array(SlotKindSchema),
+  sites: Schema.Array(ConceptUsageSiteSchema),
+});
+
 /** @hime5 hime5.report-schema.inspection-report */
 const InspectionReportSchema = Schema.Struct({
   repository: Schema.String,
@@ -86,6 +122,7 @@ const InspectionReportSchema = Schema.Struct({
   equalValues: Schema.Array(EqualValuesClusterSchema),
   nonOwnerLiterals: Schema.Array(NonOwnerLiteralSiteSchema),
   distinctValueSets: Schema.Array(DistinctValueSetSchema),
+  mixedRoleConcepts: Schema.Array(MixedRoleConceptSchema),
 });
 
 export type InspectionReport = typeof InspectionReportSchema.Type;

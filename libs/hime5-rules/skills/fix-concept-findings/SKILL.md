@@ -1,6 +1,6 @@
 ---
 name: fix-concept-findings
-description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
+description: Use when the hime5 concept check (run as `vp run hime5` or through msch) fails on a TypeScript repository and its findings must be fixed - `concepts/concept-tag`, `concepts/concept-name`, `concepts/owner-annotation`, `concepts/owner-value-set`, `concepts/owner-extension`, `concepts/duplicate-value-set`, `concepts/owned-literal`, `concepts/hand-written-names`, `concepts/library-value-set` or `concepts/library-shape` - or when deciding whether a constant or type needs a `@hime5` concept tag, which id to give it, whether to derive a list or union from an existing one, and whether `@hime5-distinct` is justified. Also use when a value list, string union or object type repeats one that already exists and must be tied back to it. For a repository that has no concept tags yet, start with <skill:@r_masseater/hime5#adopt-concept-checks>.
 ---
 
 # fix-concept-findings
@@ -19,7 +19,7 @@ vp run hime5
 - It reads only the files that `git ls-files --cached --others --exclude-standard` lists, in the project of each `tsconfig.json`. Outside a Git repository it fails with the error of `git ls-files`. A file that `.gitignore` excludes is not checked, so a clean result proves nothing about it. A TypeScript file that no `tsconfig.json` reads fails the run, which names it: add it to an `include`, or to `ignores` when it is no code of the repository.
 - Files that `.gitattributes` marks `linguist-generated` are skipped.
 
-After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, and every `@hime5-distinct` allowance with its reason.
+After the check passes, run `vp exec hime5 report`. It always exits 0 and lists what the check lets through: similar shapes, equal value sets under different concept ids, owner values written as plain literals where the expected type is not the owner's but takes all of its values and the package can import the owner, every `@hime5-distinct` allowance with its reason, and the constants used in more than one role.
 
 ## Core Patterns
 
@@ -104,6 +104,24 @@ export type LiveStatus = Exclude<OrderStatus, "deleted">;
 
 A union of two owners, or a new tagged object that spreads the owner (`{ ...ORDER_STATUS, deleted: "deleted" }`), is still reported: the spread makes the original owner a subset of the new one.
 
+### Name a constant after its meaning
+
+`concept-name` means that every word of a name, or of the last part of a concept id, is a number, an order or a kind of data, such as `ONE`, `HALF`, `FIRST_ITEM` or `list.items.value`. Ask at each use what the value means there, and declare one constant for each answer:
+
+```ts
+/** @hime5 shop.batch.smallest-size */
+const SMALLEST_BATCH = 1;
+
+/** @hime5 shop.batch.head-offset */
+const AFTER_HEAD = 1;
+```
+
+Two constants may hold the same number, because equal numbers of different concepts fail nothing. Adding a word that repeats the file or the package, such as `BATCH_ONE`, passes the check and still says nothing. Where a function names the operation, such as `Arr.head` for `rows[0]` or `Arr.isReadonlyArrayEmpty` for `rows.length === 0`, call it and delete the constant.
+
+`Concepts used in more than one role` in `vp exec hime5 report` finds the same mistake under a better name: one constant serves as an index, an offset, a factor and a limit, or goes to parameters and properties with unrelated names. Each entry shows the uses; `--json` adds the expression and the enclosing function of every use under `mixedRoleConcepts`. Split the constant when a change to one use would not change the others. Keep it when every use is about the same idea, such as `rows.length > PAGE_SIZE` beside `offset + PAGE_SIZE`.
+
+When the packages under `Equal value sets` each declare the same constant for the same idea, move it into a package that all of them depend on, and import it.
+
 ### Resolve owner-annotation findings
 
 - `The concept <id> is already defined at <file>:<line>.`: if both declarations mean the same thing, keep one, export it, and derive or import at the other place. If they mean different things, rename one id so that each names its own meaning.
@@ -168,7 +186,7 @@ Two `@hime5` lines in one block are a `concept-tag` finding, because a declarati
 ## Completion
 
 1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `vp exec hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose.
+2. `vp exec hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or is a numeric coincidence of unrelated concepts, and every entry left under `Distinct value sets` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.

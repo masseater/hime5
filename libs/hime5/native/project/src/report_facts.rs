@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, Value, compare, is_name, owned};
+use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, Value, compare, owned};
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
@@ -11,6 +11,7 @@ use crate::reader::is_value_position;
 use crate::syntax::{
     self, is_module_specifier, key_of, literal_value_at, module_declarations_in, source_file_of,
 };
+use crate::uses::uses_in;
 
 const FIELDS: &str = "fields";
 
@@ -101,6 +102,10 @@ impl Project<'_> {
         let name = node.name()?;
         let key = key_of(node)?;
         let t = self.reader.type_at(name);
+        let single = self
+            .reader
+            .literal_at(name)
+            .filter(|_| node.kind() == Kind::VariableDeclaration);
         let (values, properties) = match node.kind() {
             Kind::InterfaceDeclaration => (None, self.type_properties_of(node, t)),
             Kind::TypeAliasDeclaration => (
@@ -115,6 +120,7 @@ impl Project<'_> {
         Some(ConceptDetail {
             concept: self.concept_at(node, key, id),
             values: values.map_or_else(Vec::new, |values| owned(&values)),
+            single: single.map(Into::into),
             properties,
         })
     }
@@ -134,11 +140,7 @@ impl Project<'_> {
         }
         let t = expected.unwrap_or_else(|| self.reader.widened_type_at(node));
         let accepted = self.reader.accepted_by(t);
-        let may_coincide = match value {
-            Value::Text(text) => !is_name(text),
-            Value::Number(_) => true,
-        };
-        if may_coincide && accepted.takes_any(value) {
+        if value.may_coincide() && accepted.takes_any(value) {
             return None;
         }
         let expected_type = self.reader.type_text(t, None);
@@ -184,9 +186,11 @@ pub fn report_facts_of(
         }
     }
     let literals = project.loose_literals(files, &scan);
+    let uses = uses_in(project, files);
     ReportFacts {
         owner_scan: scan.facts,
         concepts,
         literals,
+        uses,
     }
 }

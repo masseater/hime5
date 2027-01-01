@@ -12,6 +12,7 @@ rustc-hash = "=2.1.5"
 serde = { version = "=1.0.230", features = ["derive", "rc"] }
 serde_json = "=1.0.157"
 tsrs_core = "=7.1.0"
+tsrs_scanner = "=7.1.0"
 
 [lints]
 workspace = true

@@ -7,7 +7,7 @@ type RuleOptions = Effect.Success<
   ReturnType<ReturnType<typeof defineLinter>["resolve"]>
 >[number]["options"];
 
-/** @hime5 hime5.types.value */
+/** @hime5 hime5.types.concept-value */
 export type ConceptValue = string | number;
 
 /** @hime5 hime5.types.concept */
@@ -39,6 +39,7 @@ interface Finding {
 /** @hime5 hime5.types.problem */
 export interface Problem extends Finding {
   readonly rule:
+    | "concept-name"
     | "concept-tag"
     | "duplicate-value-set"
     | "hand-written-names"
