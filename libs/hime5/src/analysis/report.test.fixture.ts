@@ -78,6 +78,31 @@ Values that another declaration holds (0):
 Concepts used in more than one role (0):`,
   },
   {
+    name: "a literal behind a const assertion only once, and a file that it cannot read",
+    files: {
+      "src/status.ts": ORDER_STATUS,
+      "src/use.ts": `import type { OrderStatus } from "./status.ts";
+declare const status: OrderStatus;
+export const isDraft = (): boolean => status === ("draft" as const);
+export const loose: string = "draft" as const;
+`,
+      "src/broken.ts": `export const x = [;`,
+    },
+    expected: `Similar shapes (0):
+
+Equal value sets (0):
+
+Owner literals in non-owner positions (1):
+- src/use.ts:4:30 "draft" (expected string) -> order.status (src/status.ts:2:14)
+
+Values that another declaration holds (0):
+
+Concepts used in more than one role (0):
+
+Files that cannot be read (1):
+- src/broken.ts:1 does not parse: Expression or comma expected.`,
+  },
+  {
     name: "shapes that share three quarters of their properties",
     files: {
       "src/a.ts": `/** @hime5 a.left */

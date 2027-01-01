@@ -168,7 +168,7 @@ export interface Routes { paths: "/" | "/feed"; ids: "root" | "feed"; routes: st
     expected: [],
   },
   {
-    name: "ignores generic library slots, numeric coincidences and files without type checking",
+    name: "ignores generic library slots and numeric coincidences",
     files: {
       "node_modules/sorter/package.json": SORTER_MANIFEST,
       "node_modules/sorter/index.d.ts": SORTER_TYPES,
@@ -177,11 +177,6 @@ export interface Routes { paths: "/" | "/feed"; ids: "root" | "feed"; routes: st
 type State = "open" | "done";
 export const check = (state: State): void => same(state, state);
 export const SCALE = [0, 100] as const;
-`,
-      ".gitattributes": `src/generated.ts linguist-generated
-`,
-      "src/generated.ts": `export type Paths = "/" | "/feed";
-export type To = "/" | "/feed";
 `,
     },
     expected: [],

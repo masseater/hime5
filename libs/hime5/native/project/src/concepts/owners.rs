@@ -75,7 +75,7 @@ impl Project<'_> {
         scan.facts.concepts.push(placed);
     }
 
-    fn scan_annotated(&mut self, node: P<Node>, concept: &str, scan: &mut Scan) {
+    fn scan_tagged(&mut self, node: P<Node>, concept: &str, scan: &mut Scan) {
         let is_type = is_module_type(node);
         if !is_type && !is_module_const(node) {
             let message = if syntax::is_generic(node) {
@@ -87,7 +87,7 @@ impl Project<'_> {
             scan.facts.problems.push(problem);
             return;
         }
-        if self.reader.is_derived_target(node) {
+        if self.reader.is_derived_target(node) || !is_type && !self.reader.holds_value(node) {
             return;
         }
         if concept.is_empty() {
@@ -103,10 +103,10 @@ impl Project<'_> {
         }
     }
 
-    fn scan_local(&mut self, annotatable: &[P<Node>], scan: &mut Scan) {
-        for &node in annotatable {
-            for annotation in self.reader.annotations_of(node).iter() {
-                self.scan_annotated(node, &annotation.concept, scan);
+    fn scan_local(&mut self, taggable: &[P<Node>], scan: &mut Scan) {
+        for &node in taggable {
+            for tag in self.reader.tags_of(node).iter() {
+                self.scan_tagged(node, &tag.concept, scan);
             }
         }
     }
@@ -116,7 +116,7 @@ impl Project<'_> {
         name.contains(NODE_MODULES)
             && paths::is_declaration_path(name)
             && file.is_declaration_file()
-            && self.reader.origin_of(file).external
+            && self.reader.is_external(file.as_node())
             && self.reader.is_marked(file)
     }
 
@@ -140,17 +140,17 @@ impl Project<'_> {
     }
 
     fn scan_upstream_node(&mut self, node: P<Node>, scan: &mut Scan) {
-        for annotation in self.reader.annotations_of(node).iter() {
-            if annotation.concept.is_empty() {
+        for tag in self.reader.tags_of(node).iter() {
+            if tag.concept.is_empty() {
                 continue;
             }
             if is_declaration_const(node) {
-                self.scan_upstream_const(node, &annotation.concept, scan);
+                self.scan_upstream_const(node, &tag.concept, scan);
             } else if is_module_type(node)
                 && !self.reader.is_derived_type(node)
                 && let Some(key) = key_of(node)
             {
-                let placed = self.upstream_concept_at(node, key, &annotation.concept);
+                let placed = self.upstream_concept_at(node, key, &tag.concept);
                 scan.facts.concepts.push(placed);
             }
         }
@@ -177,7 +177,7 @@ impl Project<'_> {
         if file.is_declaration_file() {
             self.scan_upstream(file, &mut scan);
         } else if self.reader.is_marked(file) {
-            self.scan_local(&nodes_in(file).annotatable, &mut scan);
+            self.scan_local(&nodes_in(file).taggable, &mut scan);
         }
         scan.owners
     }
@@ -191,7 +191,7 @@ pub fn scan_owners(project: &mut Project<'_>, files: &[ProjectFile]) -> Scan {
         }
         for file in files {
             if project.reader.is_marked(file.source) {
-                project.scan_local(&file.nodes.annotatable, &mut scan);
+                project.scan_local(&file.nodes.taggable, &mut scan);
             }
         }
     }

@@ -16,7 +16,8 @@ const DESCRIPTIONS = {
   "concept-tag":
     "Every module-scope constant that holds a value and every type that no value derives names its concept with one @hime5 tag",
   "duplicate-text": "An untagged constant does not repeat the text of another constant",
-  "duplicate-value-set": "Two untagged places do not write the same finite value set",
+  "duplicate-value-set":
+    "An untagged place does not write the same finite value set as another place",
   "hand-written-names":
     "A list of names is derived from the declarations that already hold them, not written by hand",
   "library-shape": "An object shape that a dependency already defines is taken from the dependency",

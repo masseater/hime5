@@ -1,16 +1,8 @@
-use hime5_facts::{
-    ACROSS_PACKAGES, Place, ProjectFacts, Rule, TextConstant, Value, describe_values,
-};
+use hime5_facts::{ACROSS_PACKAGES, ProjectFacts, Rule, TextConstant, Value, describe_values};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::finding::{Finding, Restated};
-
-#[derive(Debug, Default)]
-pub struct RepeatedTexts<'facts> {
-    pub findings: Vec<Finding<'facts>>,
-    pub restated: Vec<Restated<'facts>>,
-    pub copies: FxHashSet<&'facts Place>,
-}
+use super::finding::Finding;
+use super::settled::Settled;
 
 fn constants_by_text(facts: &[ProjectFacts]) -> FxHashMap<&str, Vec<&TextConstant>> {
     let mut seen = FxHashSet::default();
@@ -51,21 +43,17 @@ fn finding<'facts>(copy: &'facts TextConstant, first: &TextConstant) -> Finding<
     Finding::new(&copy.place, Rule::DuplicateText, message)
 }
 
-pub fn repeated_texts(facts: &[ProjectFacts]) -> RepeatedTexts<'_> {
-    let mut found = RepeatedTexts::default();
+pub fn settle_texts<'facts>(facts: &'facts [ProjectFacts], settled: &mut Settled<'facts>) {
     for group in constants_by_text(facts).into_values() {
         let Some((first, copies)) = group.split_first() else {
             continue;
         };
         for &copy in copies {
-            let finding = finding(copy, first);
-            if let Some(concept) = &copy.concept {
-                found.restated.push(Restated::new(concept, finding));
-            } else {
-                found.copies.insert(&copy.place);
-                found.findings.push(finding.or_another_concept());
-            }
+            settled.add(
+                copy.concept.as_deref(),
+                Some(&copy.place),
+                finding(copy, first),
+            );
         }
     }
-    found
 }

@@ -49,12 +49,13 @@ Run every command from the repository root, inside its Git repository. hime5 rea
 vp run hime5 --fix
 ```
 
-It inserts `/** @hime5 <id> */` above each declaration that the `concept-tag` rule reports, with the id `<package-short-name>.<module-kebab>.<symbol-kebab>`; for `ORDER_STATUS` in `src/order-status.ts` of `@acme/shop` that is `shop.order-status.order-status`. It also removes the tag of a declaration that is derived from an owner. It never renames an id, numbers ids, merges duplicates or rewrites code to use an owner.
+It inserts `/** @hime5 <id> */` above each declaration that the `concept-tag` rule reports, with the id `<package-short-name>.<module-kebab>.<symbol-kebab>`; for `ORDER_STATUS` in `src/order-status.ts` of `@acme/shop` that is `shop.order-status.order-status`. It also removes the tag of a declaration that is derived from an owner and of a constant that holds a function or a class. It never renames an id, numbers ids, merges duplicates or rewrites code to use an owner.
 
 What it leaves stays a finding, and the message says what to do:
 
 - `Its statement declares more than one constant`: split `export const MIN_ITEMS = 1, MAX_ITEMS = 50;` into one statement per constant and tag each.
 - `Its JSDoc is split across multiple blocks`: merge the blocks into one, with `@hime5 <id>` on a line of its own.
+- `Its JSDoc leaves a code fence or an inline tag open`: close it, then write `@hime5 <id>` on a line of its own in the same block.
 - `The id ... is already defined`: the id exists in the repository, in a dependency's `.d.ts`, or was given to an earlier declaration in the same run. If the declaration means the same as the existing one, derive it from that one; otherwise choose another id.
 - A finding of another rule, such as `duplicate-value-set`, `hand-written-names` or `duplicate-text`, without a `concept-tag` finding beside it: the declaration is a copy. Derive it from the original instead of tagging it. When two untagged sets are equal, tag one as the owner first.
 

@@ -2,18 +2,14 @@ mod uses;
 
 use std::borrow::Cow;
 
-use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, Value, owned};
-use rustc_hash::FxHashSet;
+use hime5_facts::{ConceptDetail, LooseLiteral, ReportFacts, owned, unique};
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
 use self::uses::uses_in;
-use crate::concepts::{Lookup, Project, ProjectFile, Scan, owner_spans_in};
-use crate::reader::is_value_position;
-use crate::syntax::{
-    self, is_module_specifier, key_of, literal_value_at, module_declarations_in, source_file_of,
-};
+use crate::concepts::{LiteralUse, Lookup, Project, ProjectFile, Scan, owner_spans_in};
+use crate::syntax::{self, is_module_specifier, key_of, module_declarations_in, source_file_of};
 
 const FIELDS: &str = "fields";
 
@@ -39,9 +35,7 @@ fn spelled_fields_in(node: P<Node>) -> Vec<Cow<'static, str>> {
             found.extend(names.map(tsrs_scanner::get_text_of_node));
         }
     });
-    let mut seen = FxHashSet::default();
-    found.retain(|name| seen.insert(name.clone()));
-    found.into_iter().map(Cow::Owned).collect()
+    unique(found).into_iter().map(Cow::Owned).collect()
 }
 
 impl Project<'_> {
@@ -93,11 +87,7 @@ impl Project<'_> {
     }
 
     fn detail_of(&mut self, node: P<Node>) -> Option<ConceptDetail> {
-        let annotations = self.reader.annotations_of(node);
-        let id = annotations
-            .iter()
-            .map(|found| &*found.concept)
-            .find(|id| !id.is_empty())?;
+        let id = self.reader.concept_id_of(node)?;
         if self.reader.is_derived_target(node) {
             return None;
         }
@@ -120,24 +110,20 @@ impl Project<'_> {
             ),
         };
         Some(ConceptDetail {
-            concept: self.concept_at(node, key, id),
+            concept: self.concept_at(node, key, &id),
             values: values.map_or_else(Vec::new, |values| owned(&values)),
             single: single.map(Into::into),
             properties,
         })
     }
 
-    fn loose_literal_at(
-        &mut self,
-        lookup: &mut Lookup,
-        node: P<Node>,
-        value: Value<'static>,
-    ) -> Option<LooseLiteral> {
-        let expected = self.reader.expected_type_of(node);
-        if !lookup
-            .expected_owners_of(self, node, expected, value)
-            .is_empty()
-        {
+    fn loose_literal_at(&mut self, lookup: &mut Lookup, node: P<Node>) -> Option<LooseLiteral> {
+        let LiteralUse {
+            value,
+            expected,
+            owners,
+        } = lookup.literal_use_at(self, node)?;
+        if !owners.is_empty() {
             return None;
         }
         let t = expected.unwrap_or_else(|| self.reader.widened_type_at(node));
@@ -161,12 +147,8 @@ impl Project<'_> {
         for file in files.iter().filter(|file| !file.is_test) {
             let owners = owner_spans_in(file, &lookup);
             for &node in &file.nodes.literals {
-                if let Some(value) = literal_value_at(node)
-                    && is_value_position(node)
-                    && !is_module_specifier(node)
-                    && !owners.contain(node, file.source)
-                {
-                    found.extend(self.loose_literal_at(&mut lookup, node, value));
+                if !is_module_specifier(node) && !owners.contain(node, file.source) {
+                    found.extend(self.loose_literal_at(&mut lookup, node));
                 }
             }
         }

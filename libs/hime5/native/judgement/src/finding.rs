@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 use hime5_facts::{CONCEPT_MARKER, Fix, Place, Problem, Rule, TagFix, TagProblem};
 use serde::Serialize;
 
-use super::clusters::as_text;
+use super::member::as_text;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Finding<'facts> {

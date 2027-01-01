@@ -10,28 +10,13 @@ pub struct Scan<'facts> {
     packages: FxHashSet<&'facts str>,
 }
 
-pub trait Keyed {
-    fn concept(&self) -> &Concept;
-}
-
-impl Keyed for Concept {
-    fn concept(&self) -> &Concept {
-        self
-    }
-}
-
-impl Keyed for Owner {
-    fn concept(&self) -> &Concept {
-        &self.concept
-    }
-}
-
-fn unique<'facts, Item: Keyed + 'facts>(
+fn unique<'facts, Item>(
     items: impl Iterator<Item = &'facts Item>,
+    concept_of: impl Fn(&'facts Item) -> &'facts Concept,
 ) -> Vec<&'facts Item> {
     let mut seen = FxHashSet::default();
     items
-        .filter(|item| seen.insert(&*item.concept().key))
+        .filter(|&item| seen.insert(&*concept_of(item).key))
         .collect()
 }
 
@@ -40,13 +25,15 @@ impl<'facts> Scan<'facts> {
         let projects: Vec<_> = projects.collect();
         let scans = || projects.iter().copied();
         let found = || scans().flat_map(|scan| &scan.concepts);
-        let mut concepts = unique(found());
+        let mut concepts = unique(found(), |concept| concept);
         concepts.sort_by_key(|concept| !concept.upstream);
         let packages: FxHashSet<&str> = scans()
             .flat_map(|scan| &scan.packages)
             .map(String::as_str)
             .collect();
-        let mut owners = unique(scans().flat_map(|scan| &scan.owners));
+        let mut owners = unique(scans().flat_map(|scan| &scan.owners), |owner| {
+            &owner.concept
+        });
         owners.retain(|Owner { concept, .. }| !is_published_copy(concept, &packages));
         Scan {
             concepts,

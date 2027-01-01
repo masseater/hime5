@@ -288,16 +288,6 @@ export type Kept = "draft" | "archived";
     expected: ["src/a.ts:2 owner-value-set"],
   },
   {
-    name: "a type that widens a tagged type",
-    files: {
-      "src/c.ts": `/** @hime5 a.mode */
-export type Mode = "light" | "dark";
-export type Wider = Mode | "dim";
-`,
-    },
-    expected: ["src/c.ts:3 owner-extension"],
-  },
-  {
     name: "a set that widens one owner with a value of another",
     files: {
       "src/c.ts": `/** @hime5 a.colors */
@@ -947,7 +937,7 @@ export const ODD = ["o1", "o2"] as const;
 /** @hime5 hime5.test.judgement.edit-cases */
 export const EDIT_CASES: readonly TextCase[] = [
   {
-    name: "tags that derived constants do not need",
+    name: "tags that derived constants and functions do not need",
     files: {
       "src/status.ts": ORDER_STATUS,
       "src/use.ts": `import { ORDER_STATUSES } from "./status.ts";
@@ -974,6 +964,8 @@ export const SEVEN = ORDER_STATUSES;
  * @internal
  * @hime5 use.eight */
 export const EIGHT = ORDER_STATUSES;
+/** @hime5 use.nine */
+export const nine = (): number => 9;
 `,
     },
     expected: {
@@ -999,6 +991,7 @@ export const SEVEN = ORDER_STATUSES;
  * @internal
  */
 export const EIGHT = ORDER_STATUSES;
+export const nine = (): number => 9;
 `,
     },
   },

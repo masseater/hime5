@@ -1,4 +1,4 @@
-use hime5_facts::{Value, has_text, is_subset, same_values};
+use hime5_facts::{Naming, Value, has_text, is_subset, same_values};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
@@ -17,8 +17,7 @@ pub struct Site {
     pub values: Values,
     pub sources: Vec<P<Symbol>>,
     pub declared: Option<(Key, P<Node>)>,
-    pub concept: Option<String>,
-    pub is_concept: bool,
+    pub naming: Naming,
 }
 
 fn is_named_value(element: P<Node>) -> bool {
@@ -250,6 +249,18 @@ impl Reader<'_> {
             .then_some(constant)
     }
 
+    fn naming_of(&mut self, declaration: P<Node>) -> Naming {
+        let Some(id) = self.concept_id_of(declaration) else {
+            return Naming::Untagged;
+        };
+        let id = id.as_str().into();
+        if self.raw_values_of(declaration).is_some() {
+            Naming::Concept(id)
+        } else {
+            Naming::Tagged(id)
+        }
+    }
+
     fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
         let enclosing = enclosing_declaration_of(node).or_else(|| self.typed_by(node, &values));
         let file = source_file_of(node);
@@ -261,10 +272,7 @@ impl Reader<'_> {
             values,
             sources: self.site_sources_of(node),
             declared: enclosing.and_then(|found| Some((key_of(found)?, found))),
-            concept: enclosing.and_then(|found| self.concept_id_of(found)),
-            is_concept: enclosing.is_some_and(|found| {
-                self.concept_id_of(found).is_some() && self.raw_values_of(found).is_some()
-            }),
+            naming: enclosing.map_or(Naming::Untagged, |found| self.naming_of(found)),
         }
     }
 

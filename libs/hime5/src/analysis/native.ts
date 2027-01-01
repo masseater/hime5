@@ -3,7 +3,6 @@ import { exposes, loadAddon } from "@r_masseater/vpa-lintframe/addon";
 import { Effect } from "effect";
 
 import type { ToolError } from "#/tool-error.ts";
-import { toolName } from "#/tool-name.ts";
 
 /** @hime5 hime5.native.native */
 interface Native {
@@ -13,7 +12,7 @@ interface Native {
 
 const addon: Effect.Effect<Native, ToolError> = loadAddon({
   packageName: "@r_masseater/hime5",
-  binary: toolName(),
+  binary: "hime5",
   from: import.meta.url,
   isAddon: exposes<Native>(["read", "report"]),
 });

@@ -4,12 +4,14 @@ mod duplicates;
 mod finding;
 mod judge;
 mod lists;
+mod member;
 mod names;
 mod overlaps;
 mod reading;
 mod reporting;
 mod roles;
 mod scan;
+mod settled;
 mod tag_fixes;
 mod texts;
 

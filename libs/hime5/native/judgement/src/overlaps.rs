@@ -1,33 +1,11 @@
 use hime5_facts::{
-    ACROSS_PACKAGES, Fallback, OwnedValue, Owner, Place, ProjectFacts, Rule, SiteOutcome, Value,
+    ACROSS_PACKAGES, Fallback, Naming, OwnedValue, Owner, ProjectFacts, Rule, SiteOutcome, Value,
     ValueSite, WIDER_SET, describe_concepts, describe_values, has_text, is_subset, same_values,
 };
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
-use super::finding::{Finding, Restated};
-
-#[derive(Debug, Default)]
-pub struct Settled<'facts> {
-    pub findings: Vec<Finding<'facts>>,
-    pub restated: Vec<Restated<'facts>>,
-    pub unmatched: Vec<&'facts ValueSite>,
-    pub copies: FxHashSet<&'facts Place>,
-}
-
-impl<'facts> Settled<'facts> {
-    pub fn add(&mut self, site: &'facts ValueSite, finding: Finding<'facts>) {
-        match &site.concept {
-            Some(concept) if site.is_concept => self.restated.push(Restated::new(concept, finding)),
-            _ => self.add_copy(site, finding.or_another_concept()),
-        }
-    }
-
-    pub fn add_copy(&mut self, site: &'facts ValueSite, finding: Finding<'facts>) {
-        self.copies
-            .extend(site.declared.as_ref().map(|declared| &declared.place));
-        self.findings.push(finding);
-    }
-}
+use super::finding::Finding;
+use super::settled::Settled;
 
 struct Owners<'scan, 'facts> {
     all: &'scan [&'facts Owner],
@@ -72,7 +50,7 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
             .partition(|owner| is_subset(values, &owner.values));
         let covering = covering
             .into_iter()
-            .filter(|owner| !(site.is_concept && same_values(values, &owner.values)));
+            .filter(|owner| !(site.naming.is_concept() && same_values(values, &owner.values)));
         let covering = blocking(site, covering, |_| values);
         if !covering.is_empty() {
             let message = format!(
@@ -92,13 +70,20 @@ impl<'scan, 'facts> Owners<'scan, 'facts> {
         }
         let is_added =
             |value: &&OwnedValue| !extended.iter().any(|owner| owner.values.contains(value));
-        let added = values.iter().filter(is_added);
-        let message = format!(
-            "This set adds {} to {}. {}",
-            describe_values(added),
-            describe_owners(&extended),
-            extension_advice_on(&extended)
-        );
+        let added: Vec<&OwnedValue> = values.iter().filter(is_added).collect();
+        let owned_by = describe_owners(&extended);
+        let message = if added.is_empty() {
+            format!(
+                "This set holds the values of {owned_by} together. {}",
+                union_advice_on(&extended)
+            )
+        } else {
+            format!(
+                "This set adds {} to {owned_by}. {}",
+                describe_values(added),
+                extension_advice_on(&extended)
+            )
+        };
         Some(Finding::new(&site.place, Rule::OwnerExtension, message))
     }
 }
@@ -126,6 +111,13 @@ fn extension_advice_on(owners: &[&Owner]) -> String {
     format!("{WIDER_SET} {ACROSS_PACKAGES}")
 }
 
+fn union_advice_on(owners: &[&Owner]) -> String {
+    if are_hidden(owners) {
+        return "The package does not export them. Let the package export the owners and build this set from them.".to_owned();
+    }
+    format!("Build this set from those owners instead of restating it. {ACROSS_PACKAGES}")
+}
+
 fn may_own(site: &ValueSite, owner: &Owner) -> bool {
     !site.declared.as_ref().is_some_and(|declared| {
         declared.key == owner.concept.key || owner.derived_from.contains(&declared.key)
@@ -141,7 +133,8 @@ fn blocking<'facts>(
         .into_iter()
         .filter(|owner| {
             has_text(shared(owner))
-                || site.concept.is_none() && owner.concept.place.file == site.place.file
+                || matches!(site.naming, Naming::Untagged)
+                    && owner.concept.place.file == site.place.file
         })
         .collect()
 }
@@ -150,23 +143,25 @@ fn describe_owners(owners: &[&Owner]) -> String {
     describe_concepts(owners.iter().map(|owner| &owner.concept))
 }
 
-pub fn settle<'facts>(owners: &[&'facts Owner], facts: &'facts [ProjectFacts]) -> Settled<'facts> {
+pub fn settle<'facts>(
+    owners: &[&'facts Owner],
+    facts: &'facts [ProjectFacts],
+    settled: &mut Settled<'facts>,
+) -> Vec<&'facts ValueSite> {
     let owners = Owners::new(owners);
-    let mut settled = Settled::default();
+    let mut unmatched = Vec::new();
     for outcome in facts.iter().flat_map(|project| &project.sites) {
         let site = &outcome.site;
         if let Some(finding) = owners.overlap(outcome) {
-            settled.add(site, finding);
+            settled.add_site(site, finding);
             continue;
         }
         match &outcome.fallback {
             Fallback::Nothing => {}
-            Fallback::Problem(problem) if problem.rule == Rule::LibraryValueSet => {
-                settled.add(site, problem.into());
-            }
-            Fallback::Problem(problem) => settled.add_copy(site, problem.into()),
-            Fallback::Unmatched => settled.unmatched.push(site),
+            Fallback::Dependency(problem) => settled.add_site(site, problem.into()),
+            Fallback::Source(problem) => settled.add_site_copy(site, problem.into()),
+            Fallback::Unmatched => unmatched.push(site),
         }
     }
-    settled
+    unmatched
 }

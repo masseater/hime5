@@ -153,7 +153,7 @@ impl<'de> Deserialize<'de> for Manifest {
 }
 
 impl Manifest {
-    pub fn declared(&self) -> Vec<&str> {
+    pub fn declared_outside_workspace(&self) -> Vec<&str> {
         let mut found: Vec<(&str, &str)> = Vec::new();
         for (name, range) in self
             .dependencies
@@ -174,7 +174,7 @@ impl Manifest {
             .collect()
     }
 
-    pub fn names(&self) -> impl Iterator<Item = &str> {
+    pub fn declared_names(&self) -> impl Iterator<Item = &str> {
         self.runtime()
             .chain(self.development.iter().map(|(name, _)| name.as_str()))
     }

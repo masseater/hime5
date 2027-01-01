@@ -1,4 +1,4 @@
-use hime5_facts::{SlotKind, Use};
+use hime5_facts::{Role, Use};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
@@ -21,10 +21,10 @@ fn shortened(text: &str) -> String {
     }
 }
 
-const fn arithmetic_slot(operator: Kind) -> Option<SlotKind> {
+const fn arithmetic_role(operator: Kind) -> Option<Role> {
     match operator {
         Kind::PlusToken | Kind::MinusToken | Kind::PlusEqualsToken | Kind::MinusEqualsToken => {
-            Some(SlotKind::BinaryOffset)
+            Some(Role::BinaryOffset)
         }
         Kind::AsteriskToken
         | Kind::SlashToken
@@ -32,7 +32,7 @@ const fn arithmetic_slot(operator: Kind) -> Option<SlotKind> {
         | Kind::AsteriskAsteriskToken
         | Kind::AsteriskEqualsToken
         | Kind::SlashEqualsToken
-        | Kind::PercentEqualsToken => Some(SlotKind::Multiplicative),
+        | Kind::PercentEqualsToken => Some(Role::Multiplicative),
         Kind::EqualsEqualsEqualsToken
         | Kind::ExclamationEqualsEqualsToken
         | Kind::EqualsEqualsToken
@@ -40,11 +40,11 @@ const fn arithmetic_slot(operator: Kind) -> Option<SlotKind> {
         | Kind::LessThanToken
         | Kind::LessThanEqualsToken
         | Kind::GreaterThanToken
-        | Kind::GreaterThanEqualsToken => Some(SlotKind::Comparison),
+        | Kind::GreaterThanEqualsToken => Some(Role::Comparison),
         Kind::QuestionQuestionToken
         | Kind::BarBarToken
         | Kind::QuestionQuestionEqualsToken
-        | Kind::BarBarEqualsToken => Some(SlotKind::Fallback),
+        | Kind::BarBarEqualsToken => Some(Role::Fallback),
         _ => None,
     }
 }
@@ -91,19 +91,19 @@ fn enclosing_symbol_of(node: P<Node>) -> Option<String> {
 }
 
 impl Reader<'_> {
-    fn slot_around(&mut self, expression: P<Node>) -> (SlotKind, Option<String>) {
+    fn role_around(&mut self, expression: P<Node>) -> (Role, Option<String>) {
         let Some(parent) = expression.parent() else {
-            return (SlotKind::Other, None);
+            return (Role::Other, None);
         };
         match parent.kind() {
             Kind::ElementAccessExpression if parent.expression() != Some(expression) => {
-                (SlotKind::ElementAccess, None)
+                (Role::ElementAccess, None)
             }
             Kind::BinaryExpression => {
                 let operator = parent.as_binary_expression().operator_token.kind();
-                (arithmetic_slot(operator).unwrap_or(SlotKind::Other), None)
+                (arithmetic_role(operator).unwrap_or(Role::Other), None)
             }
-            Kind::CaseClause => (SlotKind::Comparison, None),
+            Kind::CaseClause => (Role::Comparison, None),
             Kind::CallExpression | Kind::NewExpression
                 if parent.expression() != Some(expression) =>
             {
@@ -111,16 +111,16 @@ impl Reader<'_> {
                     .slot_of(expression)
                     .filter(|&slot| !self.is_outside(slot))
                     .and_then(|slot| slot.name());
-                (SlotKind::CallArgument, parameter.map(text_of))
+                (Role::CallArgument, parameter.map(text_of))
             }
             Kind::PropertyAssignment | Kind::ShorthandPropertyAssignment => {
-                (SlotKind::PropertyValue, parent.name().map(text_of))
+                (Role::PropertyValue, parent.name().map(text_of))
             }
             Kind::VariableDeclaration
             | Kind::Parameter
             | Kind::PropertyDeclaration
-            | Kind::BindingElement => (SlotKind::Initializer, parent.name().map(text_of)),
-            _ => (SlotKind::Other, None),
+            | Kind::BindingElement => (Role::Initializer, parent.name().map(text_of)),
+            _ => (Role::Other, None),
         }
     }
 }
@@ -137,11 +137,11 @@ impl Project<'_> {
             .literal_at(declaration.name()?)
             .filter(|value| value.may_coincide())?;
         let expression = wrapping(referring_expression_of(identifier));
-        let (slot, label) = self.reader.slot_around(expression);
+        let (role, label) = self.reader.role_around(expression);
         Some(Use {
             concept: concept.as_str().into(),
             place: self.place_of(identifier),
-            slot,
+            role,
             label,
             enclosing: enclosing_symbol_of(identifier),
             expression: shortened(&text_of(expression.parent().unwrap_or(expression))),

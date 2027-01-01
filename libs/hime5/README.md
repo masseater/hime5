@@ -46,7 +46,7 @@ vp run hime5
 vp run hime5 --fix
 ```
 
-`--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with an id generated from the package, the module and the name, and removes the tag of a declaration that is derived from an owner. It tags no copy of another declaration, no declaration whose generated id is already defined, and none that shares its statement or splits its JSDoc into several blocks: those need a decision, and the finding says which.
+`--fix` writes the corrections that have only one right answer: it adds a missing `@hime5` tag with an id generated from the package, the module and the name, and removes the tag of a declaration that is derived from an owner and of a constant that holds a function or a class. It tags no copy of another declaration, no declaration whose generated id is already defined, and none that shares its statement, splits its JSDoc into several blocks or leaves a code fence or an inline tag open in it: those need a decision, and the finding says which.
 
 The run fails without a rule turned on, and when one of the `.ts`, `.tsx`, `.mts` and `.cts` files to check is not read, because no `tsconfig.json` includes it, its `tsconfig.json` cannot be read or the file does not parse. The message names the file and the fault. Add such a file to an `include` or leave it out with `ignores`. A `tsconfig.json` that only has `references` reads none. Declaration files and files that Git marks `linguist-generated` may stay unread. The linter checks the whole repository in one run, so `overrides` cannot be written. It reads as many projects at a time as there are cores, in one process, and stores nothing between runs.
 
@@ -68,7 +68,7 @@ vp run hime5 report
 vp run hime5 report --json
 ```
 
-`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only outside a Git repository and where no `tsconfig.json` under the directory reads a TypeScript file. `--json` prints the same lists as JSON.
+`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only outside a Git repository and where no `tsconfig.json` under the directory reads a TypeScript file. A file or a `tsconfig.json` that cannot be read is left out of the lists and named under `Files that cannot be read`, which is `faults` in the JSON. `--json` prints the same lists as JSON.
 
 ## Write a rule
 

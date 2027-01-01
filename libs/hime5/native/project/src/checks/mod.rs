@@ -1,4 +1,3 @@
-mod changes;
 mod edits;
 mod flows;
 mod literals;
@@ -8,6 +7,7 @@ mod renames;
 mod shapes;
 mod shared;
 mod sites;
+mod tags;
 mod texts;
 
 use hime5_facts::{ProjectFacts, SharedConstants, Text};
@@ -54,7 +54,7 @@ pub fn facts_of(
             constants.extend(texts::constants_in(project, file.source, shared));
         }
         problems.extend(renames::problems_in(project, file));
-        tags.extend(changes::tag_problems_in(project, file, shared));
+        tags.extend(tags::tag_problems_in(project, file, shared));
     }
     ProjectFacts {
         files: read,

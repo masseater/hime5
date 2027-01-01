@@ -6,7 +6,7 @@ use tsrs_core::P;
 
 use super::sites::Site;
 use crate::concepts::ProjectFile;
-use crate::reader::{Reader, alias_declaration_of};
+use crate::reader::{Reader, alias_declaration_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 pub struct Flow {
@@ -55,7 +55,7 @@ impl<'sites> SiteFinder<'sites> {
 
     fn flow_of(&mut self, reader: &mut Reader<'_>, expression: P<Node>) -> Option<Flow> {
         let contextual = reader.contextual_type(expression)?;
-        let vocabulary = reader.vocabulary_of(contextual)?;
+        let vocabulary = vocabulary_of(contextual)?;
         let site = self.site_behind(reader, expression)?;
         if !is_subset(&self.sites[site].values, &vocabulary.values) {
             return None;

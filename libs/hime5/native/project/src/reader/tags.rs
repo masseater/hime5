@@ -6,86 +6,7 @@ use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
 use super::{Reader, Values};
-use crate::syntax::{
-    self, Annotation, has_split_blocks, is_module_const, is_module_type, source_file_of,
-};
-
-#[derive(Clone, Copy, Debug)]
-pub enum Blocker {
-    SharedStatement,
-    SplitBlocks,
-    OpenText,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum TagFault {
-    Missing(Option<Blocker>),
-    Derived,
-    SplitBlocks,
-    SeveralIds,
-    Described,
-}
-
-fn shares_its_statement(declaration: P<Node>) -> bool {
-    declaration.kind() == Kind::VariableDeclaration
-        && declaration.parent().is_some_and(|list| {
-            list.as_variable_declaration_list()
-                .declarations
-                .nodes()
-                .len()
-                > 1
-        })
-}
-
-fn blocker_of(declaration: P<Node>) -> Option<Blocker> {
-    if shares_its_statement(declaration) {
-        Some(Blocker::SharedStatement)
-    } else {
-        has_split_blocks(declaration, source_file_of(declaration)).then_some(Blocker::SplitBlocks)
-    }
-}
-
-impl TagFault {
-    pub fn message(self, name: &str, is_const: bool) -> String {
-        match self {
-            Self::Missing(blocker) => {
-                let missing = if is_const {
-                    "holds a value, so it names a concept."
-                } else {
-                    "is a type that no value derives, so it names a concept of its own."
-                };
-                let advice = match blocker {
-                    None => "Write /** @hime5 <concept-id> */ on the line above it.",
-                    Some(Blocker::SharedStatement) => {
-                        "Its statement declares more than one constant, so one JSDoc block cannot name each of them. Declare it in a statement of its own, and write /** @hime5 <concept-id> */ on the line above it."
-                    }
-                    Some(Blocker::SplitBlocks) => {
-                        "Its JSDoc is split across multiple blocks. Put everything in a single JSDoc block, with @hime5 <concept-id> on a line of its own."
-                    }
-                    Some(Blocker::OpenText) => {
-                        "Its JSDoc leaves a code fence or an inline tag open, so a tag below it is read as text. Close it, and write @hime5 <concept-id> on a line of its own in the same block."
-                    }
-                };
-                format!("{name} {missing} {advice}")
-            }
-            Self::Derived => {
-                let kind = if is_const { "constant" } else { "type" };
-                format!(
-                    "{name} is derived from an existing concept or library type, so it does not define a new concept. Remove the @hime5 tag from the {kind}."
-                )
-            }
-            Self::SplitBlocks => format!(
-                "The JSDoc tags of {name} are split across multiple blocks. Put all tags in a single JSDoc block, one tag per line."
-            ),
-            Self::SeveralIds => format!(
-                "{name} has more than one @hime5 tag, so it names more than one concept. Keep one id."
-            ),
-            Self::Described => format!(
-                "The concept tag of {name} has a description. Write /** @hime5 <concept-id> */ with nothing after the id, and let the id name what the value means."
-            ),
-        }
-    }
-}
+use crate::syntax::{self, Tag, is_module_const, is_module_type, source_file_of};
 
 impl Reader<'_> {
     pub fn is_marked(&mut self, file: P<SourceFile>) -> bool {
@@ -95,17 +16,17 @@ impl Reader<'_> {
             .or_insert_with(|| syntax::is_marked(file))
     }
 
-    pub fn annotations_of(&mut self, node: P<Node>) -> Rc<[Annotation]> {
-        if let Some(found) = self.annotations.get(&node) {
+    pub fn tags_of(&mut self, node: P<Node>) -> Rc<[Tag]> {
+        if let Some(found) = self.tags.get(&node) {
             return Rc::clone(found);
         }
         let file = source_file_of(node);
-        let found: Rc<[Annotation]> = if self.is_marked(file) {
-            syntax::annotations_of(node, file).into()
+        let found: Rc<[Tag]> = if self.is_marked(file) {
+            syntax::tags_of(node, file).into()
         } else {
             Rc::default()
         };
-        self.annotations.insert(node, Rc::clone(&found));
+        self.tags.insert(node, Rc::clone(&found));
         found
     }
 
@@ -151,10 +72,10 @@ impl Reader<'_> {
     }
 
     pub fn concept_id_of(&mut self, declaration: P<Node>) -> Option<String> {
-        self.annotations_of(declaration)
-            .first()
-            .filter(|first| !first.concept.is_empty() && !first.described)
-            .map(|first| first.concept.clone())
+        self.tags_of(declaration)
+            .iter()
+            .find(|tag| !tag.concept.is_empty())
+            .map(|tag| tag.concept.clone())
     }
 
     pub fn owner_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
@@ -215,37 +136,5 @@ impl Reader<'_> {
             return None;
         }
         Some(initializer.text()).filter(|text| text.chars().any(char::is_alphanumeric))
-    }
-
-    fn format_fault_of(&mut self, declaration: P<Node>) -> Option<TagFault> {
-        if has_split_blocks(declaration, source_file_of(declaration)) {
-            return Some(TagFault::SplitBlocks);
-        }
-        let annotations = self.annotations_of(declaration);
-        if annotations.len() > 1 {
-            return Some(TagFault::SeveralIds);
-        }
-        annotations
-            .iter()
-            .any(|tag| tag.described)
-            .then_some(TagFault::Described)
-    }
-
-    pub fn tag_fault_of(&mut self, declaration: P<Node>) -> Option<TagFault> {
-        let is_const = declaration.kind() == Kind::VariableDeclaration;
-        if (is_const && !self.holds_value(declaration)) || self.renamed_by(declaration).is_some() {
-            return None;
-        }
-        let is_untagged = self.annotations_of(declaration).is_empty();
-        if self.is_eligible(declaration) {
-            if is_untagged {
-                return Some(TagFault::Missing(blocker_of(declaration)));
-            }
-            return self.format_fault_of(declaration);
-        }
-        if is_const && self.is_contracted(declaration) {
-            return self.format_fault_of(declaration);
-        }
-        (!is_untagged).then_some(TagFault::Derived)
     }
 }

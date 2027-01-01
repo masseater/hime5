@@ -58,6 +58,14 @@ impl Reader<'_> {
         literal_union_of(self.checker.get_type_at_position_exported(signature, 0))
     }
 
+    fn listed_values_of(&mut self, t: P<Type>) -> Option<Values> {
+        if literal_union_of(t).is_some() {
+            return None;
+        }
+        self.finite_values_of(t)
+            .or_else(|| self.set_element_values_of(t))
+    }
+
     pub fn container_values_of(&mut self, t: P<Type>) -> Option<Values> {
         self.finite_values_of(t)
             .or_else(|| self.set_element_values_of(t))
@@ -108,7 +116,7 @@ impl Reader<'_> {
             })
     }
 
-    pub fn source_values_of(&mut self, symbol: P<Symbol>) -> Option<Values> {
+    fn source_values_of(&mut self, symbol: P<Symbol>) -> Option<Values> {
         if let Some(found) = self.sources.get(&symbol) {
             return found.clone();
         }
@@ -133,7 +141,8 @@ impl Reader<'_> {
 
     pub fn spelled_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
         let t = self.type_at(declaration.name()?);
-        self.finite_or_object_values_of(t)
+        self.finite_values_of(t)
+            .or_else(|| self.object_values_of(t))
     }
 
     fn collected_values_of(&mut self, collected: P<Node>) -> Option<Values> {
@@ -248,7 +257,7 @@ impl Reader<'_> {
     }
 
     fn computes_derived_value(&mut self, declaration: P<Node>) -> bool {
-        if source_file_of(declaration).is_declaration_file() || self.is_contracted(declaration) {
+        if source_file_of(declaration).is_declaration_file() {
             return false;
         }
         let Some(initializer) = declaration.initializer().map(unwrapped) else {
@@ -258,11 +267,15 @@ impl Reader<'_> {
             return false;
         };
         let t = self.type_at(name);
-        let values = self.container_values_of(t).or_else(|| {
-            let collected = collected(initializer);
-            self.collected_values_of(collected)
-                .or_else(|| self.named_values_of(collected))
-        });
+        let values = if self.is_contracted(declaration) {
+            self.listed_values_of(t)
+        } else {
+            self.container_values_of(t).or_else(|| {
+                let collected = collected(initializer);
+                self.collected_values_of(collected)
+                    .or_else(|| self.named_values_of(collected))
+            })
+        };
         values.is_some_and(|values| {
             self.derives_initializer_values(declaration, initializer, &values)
         })

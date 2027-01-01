@@ -12,7 +12,7 @@ use tsrs_compiler::{Context, Program};
 use tsrs_core::P;
 
 use crate::engine::{Loaded, ProgramOwner};
-use crate::reader::{Reader, Values};
+use crate::reader::{Reader, Values, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const NAMESPACE_DEPTH: usize = 8;
@@ -298,7 +298,7 @@ impl Library {
                 for export in &entry.exports {
                     for (form, declaration) in export.forms() {
                         let vocabulary = type_of(reader, export.symbol, form, declaration)
-                            .and_then(|t| reader.vocabulary_of(t));
+                            .and_then(vocabulary_of);
                         if let Some(vocabulary) = vocabulary {
                             let type_name = export.type_name(form);
                             found.push(NamedValues {
@@ -321,14 +321,14 @@ impl Library {
             .map(|export| export.name.as_ref())
     }
 
-    pub fn tag_names(&self) -> impl Iterator<Item = &str> {
+    pub fn self_named_types(&self) -> impl Iterator<Item = &str> {
         self.entries
             .iter()
             .flat_map(|entry| &entry.exports)
             .filter(|export| {
                 let declarations = export.symbol.declarations();
                 syntax::declares_a_type(declarations)
-                    && syntax::carries_tag(declarations, &export.name)
+                    && syntax::spells_its_name(declarations, &export.name)
             })
             .map(|export| export.name.as_ref())
     }

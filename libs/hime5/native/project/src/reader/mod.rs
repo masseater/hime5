@@ -19,8 +19,7 @@ use tsrs_compiler::Program;
 use tsrs_core::P;
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
-pub use self::tags::{Blocker, TagFault};
-use crate::syntax::{self, Annotation};
+use crate::syntax::{self, Tag};
 
 pub type Values = Rc<[Value<'static>]>;
 pub type Symbols = Rc<[P<Symbol>]>;
@@ -32,10 +31,11 @@ pub struct Vocabulary {
     pub admits_unnamed: bool,
 }
 
-#[derive(Clone, Copy)]
-pub struct Origin {
-    pub default_library: bool,
-    pub external: bool,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    Own,
+    DefaultLibrary,
+    External,
 }
 
 pub struct Reader<'checker> {
@@ -50,7 +50,7 @@ pub struct Reader<'checker> {
     derived_types: FxHashMap<P<Node>, bool>,
     values_held: FxHashMap<P<Node>, bool>,
     marked: FxHashMap<P<SourceFile>, bool>,
-    annotations: FxHashMap<P<Node>, Rc<[Annotation]>>,
+    tags: FxHashMap<P<Node>, Rc<[Tag]>>,
 }
 
 fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
@@ -85,12 +85,38 @@ fn set_of(values: Vec<Value<'static>>) -> Option<Values> {
     (count >= MINIMUM_SET_SIZE && values.len() == count).then(|| values.into())
 }
 
+fn is_present(member: P<Type>) -> bool {
+    !member.flags().intersects(TypeFlags::Nullable)
+}
+
 pub fn literal_union_of(t: P<Type>) -> Option<Values> {
     if !t.is_union() {
         return None;
     }
-    let is_present = |member: &P<Type>| !member.flags().intersects(TypeFlags::Nullable);
-    literal_values_of(t.types().iter().copied().filter(is_present))
+    literal_values_of(
+        t.types()
+            .iter()
+            .copied()
+            .filter(|&member| is_present(member)),
+    )
+}
+
+pub fn vocabulary_of(t: P<Type>) -> Option<Vocabulary> {
+    if !t.is_union() {
+        return None;
+    }
+    let mut members = 0;
+    let mut values = Vec::new();
+    for &member in t.types() {
+        if is_present(member) {
+            members += 1;
+            values.extend(literal_value_of(member));
+        }
+    }
+    (values.len() >= MINIMUM_SET_SIZE).then(|| Vocabulary {
+        admits_unnamed: values.len() != members,
+        values: values.into(),
+    })
 }
 
 impl<'checker> Reader<'checker> {
@@ -107,35 +133,36 @@ impl<'checker> Reader<'checker> {
             derived_types: FxHashMap::default(),
             values_held: FxHashMap::default(),
             marked: FxHashMap::default(),
-            annotations: FxHashMap::default(),
+            tags: FxHashMap::default(),
         }
     }
 
-    pub fn origin_of(&mut self, file: P<SourceFile>) -> Origin {
+    fn origin_of(&mut self, declaration: P<Node>) -> Origin {
+        let file = syntax::source_file_of(declaration);
         let program = self.program;
         *self.origins.entry(file).or_insert_with(|| {
-            let default_library = program.is_source_file_default_library(file.path());
-            Origin {
-                default_library,
-                external: !default_library
-                    && (file.file_name().contains(NODE_MODULES)
-                        || program.is_source_file_from_external_library(file)),
+            if program.is_source_file_default_library(file.path()) {
+                Origin::DefaultLibrary
+            } else if file.file_name().contains(NODE_MODULES)
+                || program.is_source_file_from_external_library(file)
+            {
+                Origin::External
+            } else {
+                Origin::Own
             }
         })
     }
 
     pub fn is_external(&mut self, declaration: P<Node>) -> bool {
-        self.origin_of(syntax::source_file_of(declaration)).external
+        self.origin_of(declaration) == Origin::External
     }
 
     pub fn is_default_library(&mut self, declaration: P<Node>) -> bool {
-        self.origin_of(syntax::source_file_of(declaration))
-            .default_library
+        self.origin_of(declaration) == Origin::DefaultLibrary
     }
 
     pub fn is_outside(&mut self, declaration: P<Node>) -> bool {
-        let origin = self.origin_of(syntax::source_file_of(declaration));
-        origin.default_library || origin.external
+        self.origin_of(declaration) != Origin::Own
     }
 
     pub fn resolved(&mut self, symbol: P<Symbol>) -> P<Symbol> {
@@ -279,31 +306,6 @@ impl<'checker> Reader<'checker> {
         literal_values_of(types.into_iter())
     }
 
-    pub fn finite_or_object_values_of(&mut self, t: P<Type>) -> Option<Values> {
-        self.finite_values_of(t)
-            .or_else(|| self.object_values_of(t))
-    }
-
-    pub fn vocabulary_of(&self, t: P<Type>) -> Option<Vocabulary> {
-        if !t.is_union() {
-            return None;
-        }
-        let undefined = self.checker.get_undefined_type();
-        let null = self.checker.get_null_type();
-        let mut members = 0;
-        let mut values = Vec::new();
-        for &member in t.types() {
-            if member != undefined && member != null {
-                members += 1;
-                values.extend(literal_value_of(member));
-            }
-        }
-        (values.len() >= MINIMUM_SET_SIZE).then(|| Vocabulary {
-            admits_unnamed: values.len() != members,
-            values: values.into(),
-        })
-    }
-
     pub fn accepted_by(&mut self, t: P<Type>) -> Accepted {
         let t = if t.flags().intersects(TypeFlags::Instantiable) {
             let constraint = self.checker.get_base_constraint_of_type_exported(t);
@@ -326,8 +328,9 @@ impl<'checker> Reader<'checker> {
     }
 
     pub fn has_finite_context(&mut self, node: P<Node>) -> bool {
+        let own = self.type_at(node);
         self.contextual_type(node)
-            .is_some_and(|t| self.finite_values_of(t).is_some())
+            .is_some_and(|t| t != own && self.finite_values_of(t).is_some())
     }
 
     pub fn has_own_shape(&mut self, t: P<Type>) -> bool {
@@ -347,7 +350,7 @@ impl<'checker> Reader<'checker> {
             .is_some_and(|symbol| {
                 let declarations = symbol.declarations();
                 syntax::declares_a_type(declarations)
-                    && !syntax::carries_tag(declarations, name)
+                    && !syntax::spells_its_name(declarations, name)
                     && declarations
                         .iter()
                         .all(|&declaration| self.is_outside(declaration))

@@ -1,4 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>masseater/msch//libs/msch/renovate"]
+  "extends": ["github>masseater/msch//libs/msch/renovate"],
+  "packageRules": [
+    {
+      "description": "tsrs_core requires these exact versions, so they change only together with tsrs.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["dragonbox_ecma", "unicode-id-start"],
+      "enabled": false
+    }
+  ]
 }
