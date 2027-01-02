@@ -148,8 +148,7 @@ impl Reader<'_> {
 
     fn held_by_callee(&mut self, call: P<Node>, function: P<Node>) -> Option<Bindings> {
         let callee = syntax::callee_of(call).filter(|_| is_held_by_callee(function.kind()))?;
-        let called = self.written_at(callee);
-        called
+        self.written_at(callee)
             .iter()
             .flat_map(|called| self.unfolded(called))
             .find(|called| called.node == function)
