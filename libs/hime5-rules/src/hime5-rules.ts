@@ -31,9 +31,10 @@ const DESCRIPTIONS = {
   "shared-literal": "A text that a shared package names is imported from it, not spelled again",
 } satisfies Readonly<Record<RuleName, string>>;
 
-const reporting = (description: string, name: string): Rule =>
+const reporting = (description: string, name: RuleName): Rule =>
   defineRule({
     meta: { description },
+    reports: name,
     check: ({ problems }) =>
       pipe(
         problems,

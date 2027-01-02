@@ -702,19 +702,25 @@ export const DOOR_TEXTS = new Map<Status, string>([["open", "Open"]]);
     ],
   },
   {
-    name: "one text written with a cast",
+    name: "one text written with a declared type that does not name it",
     files: {
       "src/a.ts": `/** @hime5 a.path */
-export type Path = string & { readonly Path: true };
+export type Path = \`/\${string}\`;
 /** @hime5 a.users */
 export const USERS = "/api/users" as Path;
+export const LOGIN: Path = "/login";
+export const LOGOUT = "/logout" satisfies Path;
 `,
       "src/b.ts": `import type { Path } from "./a.ts";
 export const MEMBERS = "/api/users" as Path;
+export const SIGN_IN: Path = "/login";
+export const SIGN_OUT = "/logout" satisfies Path;
 `,
     },
     expected: [
       'src/b.ts:2 duplicate-text "/api/users" is already the value of a.users (USERS) at src/a.ts:4. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:3 duplicate-text "/login" is already the value of LOGIN at src/a.ts:5. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      'src/b.ts:4 duplicate-text "/logout" is already the value of LOGOUT at src/a.ts:6. Import that constant instead of declaring the text again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
   {

@@ -236,6 +236,73 @@ export const called = (): void => { named("asc"); };
     },
     expected: [],
   },
+  {
+    name: "no value of a tagged type, a dependency or a key, whatever the place adds to its type",
+    files: {
+      "package.json": '{"name":"fixture","dependencies":{"dep":"1.0.0"}}',
+      "node_modules/dep/package.json": '{"name":"dep","version":"1.0.0","types":"index.d.ts"}',
+      "node_modules/dep/index.d.ts": `export type Wide = "light" | "dark" | "stuck";
+export type Dispatch<A> = (value: A) => void;
+export type SetStateAction<S> = S | ((previous: S) => S);
+export declare function useState<S>(initial: S | (() => S)): [S, Dispatch<SetStateAction<S>>];
+export interface Queue<A> { readonly held: A }
+export declare function offer<A>(queue: Queue<A>, message: NoInfer<A>): void;
+export declare function pick<T, K extends keyof T>(given: T, key: K): T[K];
+`,
+      "src/theme.ts": `/** @hime5 site.schemes */
+export const SCHEMES = ["light", "dark", "no-preference"] as const;
+`,
+      "src/css.ts": `import * as dep from "dep";
+import { pick, useState, type Wide } from "dep";
+import type { SCHEMES } from "./theme.ts";
+/** @hime5 css.media-scheme */
+export type CssMediaScheme = "light" | "dark" | "no-preference";
+/** @hime5 css.query */
+export interface Query { readonly scheme?: CssMediaScheme }
+export const required = (scheme: CssMediaScheme): boolean => scheme === "dark";
+export const optional = (scheme?: CssMediaScheme): boolean => scheme === "dark";
+export const nullable = (scheme: CssMediaScheme | null): boolean => scheme === "dark";
+export const field = (query: Query): boolean => query.scheme === "dark";
+export const query: Query = { scheme: "dark" };
+export const chosen = (scheme: Exclude<CssMediaScheme, "no-preference">): boolean => scheme === "dark";
+export const calls = (): void => { required("light"); optional("light"); };
+export const mapped = (by: ReadonlyMap<string, CssMediaScheme>): boolean => by.get("x") === "dark";
+export const fallback = (by: ReadonlyMap<string, CssMediaScheme>): CssMediaScheme => by.get("x") ?? "dark";
+export const last = (list: readonly CssMediaScheme[]): boolean => list.at(-1) === "dark";
+export const state = (): void => { const [now, setNow] = useState<CssMediaScheme | null>(null); if (now === "dark") { setNow("light"); } };
+export const split = ({ scheme = "dark" }: Query): boolean => scheme === "light";
+export class Box { last?: CssMediaScheme; is(): boolean { return this.last === "dark"; } }
+export const wide = (scheme: Exclude<Wide, "stuck">): boolean => scheme === "dark";
+export const wideCalls = (): boolean => wide("dark");
+export const partial = (query: Partial<Query>): boolean => query.scheme === "dark";
+export const indexed = (scheme: Query["scheme"]): boolean => scheme === "dark";
+export const element = (query: Query): boolean => query["scheme"] === "dark";
+/** @hime5 css.window */
+export const WINDOW = { light: 1, dark: 2 } as const;
+export type Key = keyof typeof WINDOW;
+export const k1 = (at: keyof typeof WINDOW): boolean => at === "dark";
+export const k2 = (at?: Key): boolean => at === "dark";
+export const k3 = <K extends keyof typeof WINDOW>(at: K): number => WINDOW[at];
+export const k4 = (): number => k3("dark") + pick(WINDOW, "dark");
+export const k5 = (at: keyof Partial<{ light: number; dark: number }>): boolean => at === "dark";
+export const loose = (scheme: "light" | "dark"): boolean => scheme === "dark";
+type Mine = "light" | "dark";
+export const mine = (scheme?: Mine): boolean => scheme === "dark";
+export type Step = Readonly<{ name: "step"; scheme: (typeof SCHEMES)[number] }> | Readonly<{ name: "end" }>;
+export const sent = (log: dep.Queue<Step>): void => { dep.offer(log, { name: "step", scheme: "dark" }); };
+export const box = (by: Map<Element, Mine>): boolean => by.get(document.body) === "dark";
+`,
+    },
+    expected: [
+      "src/css.ts:34 owner-value-set",
+      "src/css.ts:34 owned-literal",
+      "src/css.ts:35 owner-value-set",
+      "src/css.ts:36 owned-literal",
+      "src/css.ts:37 concept-tag",
+      "src/css.ts:38 owned-literal",
+      "src/css.ts:39 owned-literal",
+    ],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

@@ -6,7 +6,7 @@ import type { ToolError } from "#/tool-error.ts";
 
 /** @hime5 hime5.native.native */
 interface Native {
-  readonly read: (root: string, sharedConstants: string) => string;
+  readonly read: (root: string, sharedConstants: string, reported: readonly string[]) => string;
   readonly report: (root: string, json: boolean) => string;
 }
 

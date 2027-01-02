@@ -1,9 +1,12 @@
-use hime5_facts::{FileFacts, Problem, Rule, Text, describe_concepts, is_name, unique};
+use hime5_facts::{
+    CopyProblem, FileFacts, Rule, Text, describe_concepts, is_name, is_subset, unique,
+};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
+use super::copy_of;
 use super::sites::{Site, enclosing_declaration_of};
-use crate::concepts::{Holder, Lookup, Project, ProjectFile, owner_spans_in};
+use crate::concepts::{Holder, Holders, Lookup, Project, ProjectFile, owner_spans_in};
 use crate::reader::Reader;
 use crate::syntax::{self, Spans, is_module_specifier, source_file_of, types_written_on};
 
@@ -150,7 +153,30 @@ fn is_listed_in_its_own_set(reader: &mut Reader<'_>, literal: P<Node>) -> bool {
         .any(|&written| reader.names_a_declaration(written))
 }
 
-fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<Problem> {
+fn list_written_by(
+    project: &mut Project<'_>,
+    literal: P<Node>,
+    owners: &Holders,
+) -> Option<P<Node>> {
+    let holder = holder_of(literal).filter(|holder| {
+        matches!(
+            holder.kind(),
+            Kind::ArrayLiteralExpression | Kind::ObjectLiteralExpression
+        )
+    })?;
+    let constant = enclosing_declaration_of(holder)?;
+    let t = project.reader.type_at(constant.name()?);
+    let values = project
+        .reader
+        .container_values_of(t)
+        .or_else(|| project.reader.record_values_of(t))?;
+    owners
+        .iter()
+        .any(|owner| is_subset(&values, &owner.values))
+        .then_some(constant)
+}
+
+fn copy_at(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> Option<CopyProblem> {
     if is_listed_in_its_own_set(&mut project.reader, node) {
         return None;
     }
@@ -161,18 +187,20 @@ fn problem_of(project: &mut Project<'_>, lookup: &mut Lookup, node: P<Node>) -> 
         tsrs_scanner::get_text_of_node(node),
         describe_concepts(owners.iter().map(|owner| &owner.concept))
     );
-    Some(project.problem_at(node, Rule::OwnedLiteral, message))
+    let problem = project.problem_at(node, Rule::OwnedLiteral, message);
+    let constant = list_written_by(project, node, &owners);
+    Some(copy_of(project, problem, constant))
 }
 
-pub fn owned_literal_problems(
+pub fn owned_literal_copies(
     project: &mut Project<'_>,
     lookup: &mut Lookup,
     files: &[ProjectFile],
-) -> Vec<Problem> {
+) -> Vec<CopyProblem> {
     files
         .iter()
         .filter(|file| !file.is_test)
         .flat_map(|file| &file.nodes.literals)
-        .filter_map(|&node| problem_of(project, lookup, node))
+        .filter_map(|&node| copy_at(project, lookup, node))
         .collect()
 }

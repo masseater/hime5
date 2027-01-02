@@ -1,7 +1,7 @@
 use std::thread;
 use std::{io, iter};
 
-use hime5_facts::{SharedConstants, paths};
+use hime5_facts::{Rule, SharedConstants, paths};
 use hime5_installed::package_names;
 use hime5_judgement::RepositoryNames;
 use hime5_project::Workspace;
@@ -44,11 +44,21 @@ impl Repository {
     }
 }
 
-pub fn read(root: String, shared_constants: String) -> io::Result<String> {
+pub fn read(root: String, shared_constants: String, reported: Vec<String>) -> io::Result<String> {
+    let reported = reported
+        .into_iter()
+        .map(|rule| serde_json::from_value(rule.into()))
+        .collect::<Result<Vec<Rule>, _>>()?;
     let shared = SharedConstants::try_from(shared_constants)?;
     let repository = Repository::at(root)?;
     let (facts, faults) = repository.workspace.facts(&shared);
-    let found = hime5_judgement::read(&facts, &repository.names(), &repository.sources, &faults);
+    let found = hime5_judgement::read(
+        &reported,
+        &facts,
+        &repository.names(),
+        &repository.sources,
+        &faults,
+    );
     let answer = serde_json::to_string(&found)?;
     thread::spawn(move || drop((facts, repository)));
     Ok(answer)

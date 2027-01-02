@@ -749,6 +749,66 @@ export const TAGGED_CHOSEN = isOpen ? STATUS.open : STATUS.closed;
     },
     expected: ["src/a.ts:3 concept-tag", "src/a.ts:4 concept-tag"],
   },
+  {
+    name: "asks for no tag on a list of owned literals written with a cast",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+export type Status = (typeof STATUS)[keyof typeof STATUS];
+`,
+      "src/a.ts": `import type { Status } from "./status.ts";
+export const LISTED = ["open-s", "closed-s"] as Status[];
+export const GATHERED = new Set(["open-s"] as Status[]);
+export const KEYED = { a: "open-s", b: "void-s" } as Record<string, Status>;
+export const DEFAULTS = { title: "x-y", status: "open-s" } as { title: string; status: Status };
+`,
+    },
+    expected: [
+      "src/a.ts:2 owned-literal",
+      "src/a.ts:2 owned-literal",
+      "src/a.ts:3 owned-literal",
+      "src/a.ts:4 owned-literal",
+      "src/a.ts:4 owned-literal",
+      "src/a.ts:5 concept-tag",
+      "src/a.ts:5 owned-literal",
+    ],
+  },
+  {
+    name: "lists built from one value of an owner",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+`,
+      "src/a.ts": `import { STATUS } from "./status.ts";
+export const FINISHED = [STATUS.closed] as const;
+export const FINISHED_SET = new Set([STATUS.closed]);
+/** @hime5 a.tagged */
+export const TAGGED = [STATUS.closed] as const;
+`,
+    },
+    expected: ["src/a.ts:5 concept-tag"],
+  },
+  {
+    name: "literals for a nullable parameter that an owner bounds",
+    files: {
+      "src/status.ts": `/** @hime5 o.status */
+export const STATUS = { open: "open-s", closed: "closed-s", void: "void-s" } as const;
+export type Status = (typeof STATUS)[keyof typeof STATUS];
+`,
+      "src/a.ts": `import type { Status } from "./status.ts";
+export const isOpen = <S extends Status>(status?: S): boolean => status === "open-s";
+export const isShut = <S extends Status>(status: S | null): boolean => status === "closed-s";
+export const isShutNow = (): boolean => isShut("closed-s");
+export const isOpenNow = (): boolean => isOpen("open-s");
+`,
+    },
+    expected: [
+      "src/a.ts:2 owned-literal",
+      "src/a.ts:3 owned-literal",
+      "src/a.ts:4 owned-literal",
+      "src/a.ts:5 owned-literal",
+    ],
+  },
 ];
 
 /** @hime5 hime5.test.owners.owner-message-cases */

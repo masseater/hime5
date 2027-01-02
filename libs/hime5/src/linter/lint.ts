@@ -48,9 +48,14 @@ const inFiles =
 export const lint = ({ root, groups, asked, settings }: LintCall): ReturnType<Lint> =>
   Effect.gen(function* lintConcepts() {
     const rules = pipe(groups, Arr.flatMap(Struct.get("rules")));
-    const concepts = yield* readRepository(root, settings.sharedConstants);
+    const written = pipe(rules, Arr.filter(isScript));
+    const reported = pipe(
+      written,
+      Arr.flatMap(({ rule }) => Arr.fromNullishOr(rule.reports)),
+    );
+    const concepts = yield* readRepository(root, settings.sharedConstants, reported);
     yield* refuseUnread(concepts, asked);
-    const scripts = pipe(rules, Arr.filter(isScript), Arr.flatMap(scriptFindings(concepts)));
+    const scripts = pipe(written, Arr.flatMap(scriptFindings(concepts)));
     const read = Struct.pick(concepts, ["concepts", "owners"]);
     const checkRules = checkNative({ root, files: [], read });
     const natives = yield* checkRules(pipe(rules, Arr.filter(isNative)));

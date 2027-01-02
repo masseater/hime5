@@ -25,10 +25,11 @@ const SharedConstantsJson = Schema.fromJsonString(SharedConstants);
 export const readRepository = (
   root: string,
   sharedConstants: typeof SharedConstants.Type = {},
+  reported: readonly string[] = [],
 ): Effect.Effect<Reading, ToolError> =>
   Effect.gen(function* read() {
     const constants = yield* Schema.encodeEffect(SharedConstantsJson)(sharedConstants);
-    const text = yield* answerOf((native) => native.read(root, constants));
+    const text = yield* answerOf((native) => native.read(root, constants, reported));
     const answer = yield* Schema.decodeEffect(AnswerJson)(text);
     return { root, ...answer };
   });
