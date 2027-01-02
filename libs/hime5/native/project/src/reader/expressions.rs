@@ -25,9 +25,12 @@ fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
 }
 
 fn receiver_of(call: P<Node>) -> Option<P<Node>> {
-    call.expression()
-        .filter(|callee| callee.kind() == Kind::PropertyAccessExpression)?
-        .expression()
+    let callee = call.expression()?;
+    match callee.kind() {
+        Kind::PropertyAccessExpression => callee.expression(),
+        Kind::SuperKeyword => Some(callee),
+        _ => None,
+    }
 }
 
 fn stated_key_of(access: P<Node>) -> Option<Cow<'static, str>> {
@@ -194,12 +197,20 @@ impl Reader<'_> {
         if let Some(annotation) = annotation_of(declaration) {
             return vec![Written::new(annotation)];
         }
-        if let Some(found) = self.written.get(&declaration) {
+        self.written_once(declaration, Self::written_by_value)
+    }
+
+    fn written_once(
+        &mut self,
+        node: P<Node>,
+        read: fn(&mut Self, P<Node>) -> Vec<Written>,
+    ) -> Vec<Written> {
+        if let Some(found) = self.written.get(&node) {
             return found.clone();
         }
-        self.written.insert(declaration, Vec::new());
-        let found = self.written_by_value(declaration);
-        self.written.insert(declaration, found.clone());
+        self.written.insert(node, Vec::new());
+        let found = read(self, node);
+        self.written.insert(node, found.clone());
         found
     }
 
@@ -315,7 +326,16 @@ impl Reader<'_> {
             Kind::NewExpression if !expression.type_arguments().is_empty() => {
                 vec![Written::new(expression)]
             }
-            Kind::CallExpression => self.written_by_call(expression),
+            Kind::CallExpression => self.written_once(expression, Self::written_by_call),
+            Kind::ThisKeyword => syntax::enclosing_class_of(expression)
+                .map(Written::new)
+                .into_iter()
+                .collect(),
+            Kind::SuperKeyword => syntax::enclosing_class_of(expression)
+                .and_then(tsrs_ast::get_class_extends_heritage_element)
+                .map(Written::new)
+                .into_iter()
+                .collect(),
             Kind::Identifier => self
                 .symbol_at(expression)
                 .and_then(|symbol| symbol.value_declaration())

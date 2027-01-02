@@ -49,7 +49,9 @@ impl Written {
             return vec![self.beside(self.node.as_array_type_node().element_type)];
         }
         let arguments = match self.node.kind() {
-            Kind::TypeReference | Kind::NewExpression => self.node.type_arguments(),
+            Kind::TypeReference | Kind::NewExpression | Kind::ExpressionWithTypeArguments => {
+                self.node.type_arguments()
+            }
             _ => &[],
         };
         arguments
@@ -163,7 +165,10 @@ impl Reader<'_> {
     pub fn referenced(&mut self, type_node: P<Node>) -> Option<P<Symbol>> {
         match type_node.kind() {
             Kind::TypeReference => self.symbol_at(type_node.as_type_reference_node().type_name),
-            Kind::NewExpression => self.symbol_at(type_node.expression()?),
+            Kind::NewExpression | Kind::ExpressionWithTypeArguments => {
+                self.symbol_at(type_node.expression()?)
+            }
+            Kind::ClassDeclaration => self.symbol_at(type_node.name()?),
             _ => None,
         }
     }
@@ -195,10 +200,8 @@ impl Reader<'_> {
         if let Some((_, given)) = bound {
             return self.resolved_type(given);
         }
-        match written.node.type_arguments() {
-            &[passed] if PASSING_TYPES.contains(&symbol.name()) => {
-                self.resolved_type(&written.beside(passed))
-            }
+        match &written.arguments()[..] {
+            [passed] if PASSING_TYPES.contains(&symbol.name()) => self.resolved_type(passed),
             _ => written.clone(),
         }
     }
@@ -258,9 +261,57 @@ impl Reader<'_> {
         found
     }
 
+    fn bases_of(&mut self, written: &Written) -> Vec<Written> {
+        let declarations = self
+            .referenced(written.node)
+            .map_or(&[][..], |symbol| symbol.declarations());
+        let mut bases = Vec::new();
+        for declaration in declarations {
+            if !matches!(
+                declaration.kind(),
+                Kind::ClassDeclaration | Kind::InterfaceDeclaration
+            ) {
+                continue;
+            }
+            let bindings = self.bound(declaration.type_parameters(), written);
+            for &node in tsrs_ast::get_extends_heritage_clause_elements(*declaration) {
+                let bindings = Rc::clone(&bindings);
+                bases.extend(self.unfolded(&Written { node, bindings }));
+            }
+        }
+        bases
+    }
+
+    pub fn inherited_as(&mut self, written: &Written, wanted: P<Symbol>) -> Option<Written> {
+        let mut passed = Vec::new();
+        let mut reached = self.bases_of(written);
+        while let Some(base) = reached.pop() {
+            let Some(symbol) = self.referenced(base.node) else {
+                continue;
+            };
+            if symbol == wanted {
+                return Some(base);
+            }
+            if !passed.contains(&symbol) {
+                passed.push(symbol);
+                reached.extend(self.bases_of(&base));
+            }
+        }
+        None
+    }
+
+    fn bound_in(&mut self, owner: P<Node>, written: &Written) -> Option<Bindings> {
+        let holder = self.referenced(written.node)?;
+        if holder.declarations().contains(&owner) {
+            return Some(self.bound(owner.type_parameters(), written));
+        }
+        let declaring = owner.name().and_then(|name| self.symbol_at(name))?;
+        let base = self.inherited_as(written, declaring)?;
+        Some(self.bound(owner.type_parameters(), &base))
+    }
+
     fn members_named(&mut self, written: &Written, name: &str) -> Vec<Written> {
         let t = self.type_from(written.node);
-        let holder = self.referenced(written.node);
         let declarations = self
             .property_of(t, name)
             .map_or(&[][..], |property| property.declarations());
@@ -275,14 +326,14 @@ impl Reader<'_> {
                     _ => annotation_of(declaration)?,
                 };
                 let owner = declaration.parent()?;
-                let is_own = holder.is_some_and(|holder| holder.declarations().contains(&owner));
-                Some(if is_own {
-                    Written {
-                        node,
-                        bindings: self.bound(owner.type_parameters(), written),
-                    }
-                } else {
-                    written.beside(node)
+                let is_named = matches!(
+                    owner.kind(),
+                    Kind::ClassDeclaration | Kind::InterfaceDeclaration
+                );
+                let bindings = is_named.then(|| self.bound_in(owner, written)).flatten();
+                Some(Written {
+                    node,
+                    bindings: bindings.unwrap_or_else(|| Rc::clone(&written.bindings)),
                 })
             })
             .collect()
@@ -388,9 +439,14 @@ impl Reader<'_> {
                 .skip(*index)
                 .take(1)
                 .collect(),
-            (Kind::TypeReference | Kind::TypeLiteral, Step::Property(name, _)) => {
-                self.members_named(written, name)
-            }
+            (
+                Kind::TypeReference
+                | Kind::TypeLiteral
+                | Kind::NewExpression
+                | Kind::ExpressionWithTypeArguments
+                | Kind::ClassDeclaration,
+                Step::Property(name, _),
+            ) => self.members_named(written, name),
             (_, Step::Returned) => self.returned_by(written),
             _ => Vec::new(),
         }

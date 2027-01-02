@@ -187,6 +187,21 @@ pub fn stated_name_of(name: P<Node>) -> Option<std::borrow::Cow<'static, str>> {
     tsrs_ast::try_get_text_of_property_name(name).map(Into::into)
 }
 
+pub fn enclosing_class_of(node: P<Node>) -> Option<P<Node>> {
+    let mut enclosing = node.parent();
+    while let Some(found) = enclosing {
+        match found.kind() {
+            Kind::ClassDeclaration => return Some(found),
+            Kind::ClassExpression
+            | Kind::FunctionDeclaration
+            | Kind::FunctionExpression
+            | Kind::ObjectLiteralExpression => return None,
+            _ => enclosing = found.parent(),
+        }
+    }
+    None
+}
+
 pub fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
     variable
         .parent()?

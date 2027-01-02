@@ -10,8 +10,8 @@ import { expect } from "vite-plus/test";
 
 import type { Problem } from "#/types.ts";
 
-import { COPY_CASES, TAG_MESSAGE_CASES } from "./copies.test.fixture.ts";
-import { ADVICE_CASES, GIVEN_CASES } from "./givers.test.fixture.ts";
+import { ADVICE_CASES, COPY_CASES, TAG_MESSAGE_CASES } from "./copies.test.fixture.ts";
+import { GIVEN_CASES } from "./givers.test.fixture.ts";
 import { DEFAULT_FILES } from "./judgement.test.fixture.ts";
 import type { JudgementCase } from "./judgement.test.fixture.ts";
 import { readRepository } from "./reading.ts";

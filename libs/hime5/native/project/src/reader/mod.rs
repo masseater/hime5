@@ -274,7 +274,12 @@ impl<'checker> Reader<'checker> {
     }
 
     pub fn type_from(&mut self, type_node: P<Node>) -> P<Type> {
-        self.checker.get_type_from_type_node_exported(type_node)
+        match type_node.kind() {
+            Kind::ClassDeclaration | Kind::ClassExpression | Kind::NewExpression => {
+                self.type_at(type_node)
+            }
+            _ => self.checker.get_type_from_type_node_exported(type_node),
+        }
     }
 
     pub fn properties_of(&mut self, t: P<Type>) -> &'static [P<Symbol>] {
