@@ -8,7 +8,7 @@ The official rules for the concept linter [`@r_masseater/hime5`](https://www.npm
 - `concept-name`: the name of a declaration and the last part of its concept id say what it means, not only a number (`ONE`), an order (`FIRST`) or a kind of data (`VALUES`).
 - `owner-annotation`: a concept id is defined once, on a declaration that can hold a concept.
 - `owner-value-set` and `owner-extension`: a finite value set that repeats or extends the set of an owner is built from it, unless it has a concept id of its own.
-- `owned-literal`: a literal that an owner holds is written through the owner, wherever the expected type holds only values of that owner.
+- `owned-literal`: a literal that an owner holds is written through the owner, wherever the expected type is derived from that owner.
 - `shared-literal`: a text that [`@r_masseater/glossary`](https://www.npmjs.com/package/@r_masseater/glossary) names, such as `package.json`, is imported from it.
 - `duplicate-text`: two constants outside tests do not hold the same text, unless each has a concept id of its own.
 - `renamed-type`: a type does not only give another type a second name.
