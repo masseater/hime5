@@ -29,7 +29,7 @@ pub fn literal_value_at(node: P<Node>) -> Option<Value<'static>> {
                 parent.kind() == Kind::PrefixUnaryExpression
                     && is_sign(parent.as_prefix_unary_expression().operator)
             });
-            (!signed).then(|| Value::Number(number_in(node)))
+            Value::finite(number_in(node)).filter(|_| !signed)
         }
         Kind::PrefixUnaryExpression => {
             let prefix = node.as_prefix_unary_expression();
@@ -37,8 +37,8 @@ pub fn literal_value_at(node: P<Node>) -> Option<Value<'static>> {
                 return None;
             }
             match prefix.operator {
-                Kind::MinusToken => Some(Value::Number(-number_in(prefix.operand))),
-                Kind::PlusToken => Some(Value::Number(number_in(prefix.operand))),
+                Kind::MinusToken => Value::finite(-number_in(prefix.operand)),
+                Kind::PlusToken => Value::finite(number_in(prefix.operand)),
                 _ => None,
             }
         }

@@ -17,7 +17,6 @@ export default defineConfig({
         cache: lockedCache(),
       },
       build: { command: "vp pack", cache: lockedCache() },
-      verify: { command: [], dependsOn: ["build"] },
     },
   },
 });

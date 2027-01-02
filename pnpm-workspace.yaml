@@ -15,12 +15,12 @@ catalog:
   "@effect/platform-node-shared": 4.2.3
   "@effect/vitest": 4.2.3
   "@npmcli/package-json": 8.0.1
-  "@r_masseater/msch": 0.221.1
+  "@r_masseater/msch": 0.224.0
   "@r_masseater/glossary": 0.3.1
   "@r_masseater/node-repo": 0.21.4
   "@r_masseater/quinvaro": 0.5.6
   "@r_masseater/vpa": 0.11.3
-  "@r_masseater/vpa-lintframe": 0.17.1
+  "@r_masseater/vpa-lintframe": 0.18.0
   "@types/node": 26.6.12
   pathe: 2.0.3
   publint: 0.3.25
@@ -31,14 +31,16 @@ catalogs:
   stack:
     "@effect/tsgo": 0.81.1
     effect: 4.2.3
-    fallow: 4.1.0
-    fallow-type-aware: 4.1.0
+    fallow: 4.2.0
+    fallow-type-aware: 4.2.0
     tsrs: 7.1.0
     typescript: 7.1.2
     vite-plus: 1.12.0
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=9.2.0 <15.0.14: ^15.0.14 # exit: unused
+patchedDependencies:
+  "effect@^4.2.2": patches/effect.patch # exit: npm:effect@>=4.3.0
 permissions:
   "@r_masseater/glossary":
     skills: true

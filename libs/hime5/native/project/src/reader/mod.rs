@@ -62,7 +62,7 @@ pub fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
     }
     match t.as_literal_type().value() {
         Some(LiteralValue::String(text)) => Some(Value::Text(text)),
-        Some(LiteralValue::Number(number)) => Some(Value::Number(number.0)),
+        Some(LiteralValue::Number(number)) => Value::finite(number.0),
         _ => None,
     }
 }
