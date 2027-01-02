@@ -124,6 +124,30 @@ pub fn held_type(type_node: P<Node>) -> P<Node> {
     held_type_of(type_node).map_or(type_node, held_type)
 }
 
+fn is_absent(type_node: P<Node>) -> bool {
+    match type_node.kind() {
+        Kind::UndefinedKeyword => true,
+        Kind::LiteralType => type_node.as_literal_type_node().literal.kind() == Kind::NullKeyword,
+        _ => false,
+    }
+}
+
+pub fn present_type(type_node: P<Node>) -> P<Node> {
+    if type_node.kind() != Kind::UnionType {
+        return type_node;
+    }
+    let members = type_node
+        .as_union_type_node()
+        .union_or_intersection_type_node_base
+        .types
+        .nodes();
+    let mut present = members.iter().copied().filter(|&member| !is_absent(member));
+    match (present.next(), present.next()) {
+        (Some(only), None) => only,
+        _ => type_node,
+    }
+}
+
 pub fn holding_type(type_node: P<Node>) -> P<Node> {
     type_node
         .parent()

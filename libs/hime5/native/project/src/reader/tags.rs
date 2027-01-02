@@ -125,16 +125,10 @@ impl Reader<'_> {
     }
 
     fn is_checked_by_a_declaration(&mut self, constant: P<Node>, text: &str) -> bool {
-        let satisfied = constant
-            .initializer()
-            .map_or_else(Vec::new, syntax::collection_types_of);
         syntax::types_written_on(constant)
             .into_iter()
             .any(|written| {
-                let is_cast =
-                    constant.type_node() != Some(written) && !satisfied.contains(&written);
-                self.names_a_declaration(written)
-                    && (!is_cast || names_text(self.type_from(written), text))
+                self.names_a_declaration(written) && names_text(self.type_from(written), text)
             })
     }
 

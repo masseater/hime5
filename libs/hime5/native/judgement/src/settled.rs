@@ -1,16 +1,26 @@
-use hime5_facts::{Naming, Place, ValueSite};
+use hime5_facts::{Naming, Place, Rule, ValueSite};
 use rustc_hash::FxHashSet;
 
 use super::finding::{Finding, Restated};
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Settled<'facts> {
+    reported: &'facts [Rule],
     pub findings: Vec<Finding<'facts>>,
     pub restated: Vec<Restated<'facts>>,
     copies: FxHashSet<&'facts Place>,
 }
 
 impl<'facts> Settled<'facts> {
+    pub fn new(reported: &'facts [Rule]) -> Self {
+        Self {
+            reported,
+            findings: Vec::new(),
+            restated: Vec::new(),
+            copies: FxHashSet::default(),
+        }
+    }
+
     pub fn add(
         &mut self,
         own_id: Option<&'facts str>,
@@ -25,7 +35,9 @@ impl<'facts> Settled<'facts> {
     }
 
     pub fn add_copy(&mut self, declaration: Option<&'facts Place>, finding: Finding<'facts>) {
-        self.copies.extend(declaration);
+        if self.reported.is_empty() || self.reported.contains(&finding.rule) {
+            self.copies.extend(declaration);
+        }
         self.findings.push(finding);
     }
 

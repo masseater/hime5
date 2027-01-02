@@ -1,3 +1,4 @@
+use hime5_facts::{Value, is_subset};
 use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
@@ -43,6 +44,13 @@ struct Template {
     from_arguments: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Source {
+    Outside,
+    Repository,
+    Holder,
+}
+
 struct Givers<'run, 'checker> {
     reader: &'run mut Reader<'checker>,
     passed: Vec<P<Node>>,
@@ -74,19 +82,131 @@ impl Givers<'_, '_> {
         (template.from_receiver || template.from_arguments).then_some(template)
     }
 
-    fn annotates_outside(&mut self, annotation: P<Node>, values: P<Type>) -> bool {
-        let spelled = spelled_values_in(annotation);
-        let is_spelled = literal_union_of(values)
-            .is_some_and(|values| values.iter().any(|value| spelled.contains(value)));
-        let named = self.reader.referenced_symbols(annotation);
-        !is_spelled
-            && !named.is_empty()
-            && named
+    fn holds_keys(&mut self, annotation: P<Node>, values: &[Value<'static>]) -> bool {
+        match annotation.kind() {
+            Kind::ParenthesizedType => annotation
+                .type_node()
+                .is_some_and(|inner| self.holds_keys(inner, values)),
+            Kind::UnionType => annotation
+                .as_union_type_node()
+                .union_or_intersection_type_node_base
+                .types
+                .nodes()
                 .iter()
-                .flat_map(|symbol| symbol.declarations())
-                .all(|&declaration| {
-                    !syntax::is_generic(declaration) && self.reader.is_outside(declaration)
-                })
+                .any(|&member| self.holds_keys(member, values)),
+            Kind::TypeReference => annotation
+                .type_arguments()
+                .iter()
+                .any(|&argument| self.holds_keys(argument, values)),
+            Kind::TypeOperator
+                if annotation.as_type_operator_node().operator == Kind::KeyOfKeyword =>
+            {
+                literal_union_of(self.reader.type_from(annotation))
+                    .is_some_and(|keys| is_subset(values, &keys))
+            }
+            _ => false,
+        }
+    }
+
+    fn holds_values(&mut self, alias: P<Node>, values: &[Value<'static>]) -> bool {
+        let Some(name) = alias.name() else {
+            return false;
+        };
+        let t = self.reader.type_at(name);
+        self.reader
+            .finite_values_of(t)
+            .is_some_and(|held| is_subset(values, &held))
+    }
+
+    fn named_source_of(
+        &mut self,
+        declaration: P<Node>,
+        values: &[Value<'static>],
+    ) -> Option<Source> {
+        if matches!(
+            declaration.kind(),
+            Kind::SourceFile | Kind::ModuleDeclaration
+        ) {
+            return None;
+        }
+        let is_outside = self.reader.is_outside(declaration);
+        let is_alias = declaration.kind() == Kind::TypeAliasDeclaration;
+        let is_named = is_outside || self.reader.concept_id_of(declaration).is_some();
+        if is_alias && is_named && self.holds_values(declaration, values) {
+            return Some(Source::Holder);
+        }
+        if is_outside {
+            return (!syntax::is_generic(declaration)).then_some(Source::Outside);
+        }
+        if is_alias && !is_named {
+            return self.source_of(declaration.type_node()?, values);
+        }
+        Some(Source::Repository)
+    }
+
+    fn indexed_property_of(&mut self, annotation: P<Node>) -> Option<P<Node>> {
+        if annotation.kind() != Kind::IndexedAccessType {
+            return None;
+        }
+        let access = annotation.as_indexed_access_type_node();
+        if access.index_type.kind() != Kind::LiteralType {
+            return None;
+        }
+        let named = access.index_type.as_literal_type_node().literal;
+        let Value::Text(name) = syntax::literal_value_at(named)? else {
+            return None;
+        };
+        let held = self.reader.type_from(access.object_type);
+        self.reader.property_declaration_of(held, name)
+    }
+
+    fn element_gives(&mut self, access: P<Node>, values: P<Type>) -> bool {
+        let Some(object) = access.expression() else {
+            return false;
+        };
+        let named = access.as_element_access_expression().argument_expression;
+        let held = self.reader.type_at(object);
+        let property = match syntax::literal_value_at(named) {
+            Some(Value::Text(name)) => self.reader.property_declaration_of(held, name),
+            _ => None,
+        };
+        if let Some(property) = property {
+            return self.declaration_gives(property, values);
+        }
+        self.expression_gives(object, values)
+    }
+
+    fn source_of(&mut self, annotation: P<Node>, values: &[Value<'static>]) -> Option<Source> {
+        if self.passed.contains(&annotation) {
+            return None;
+        }
+        self.passed.push(annotation);
+        if self.holds_keys(annotation, values) {
+            return Some(Source::Holder);
+        }
+        if let Some(indexed) = self.indexed_property_of(annotation) {
+            return if self.reader.is_outside(indexed) {
+                Some(Source::Outside)
+            } else {
+                self.source_of(annotation_of(indexed)?, values)
+            };
+        }
+        let spelled = spelled_values_in(annotation);
+        if values.iter().any(|value| spelled.contains(value)) {
+            return Some(Source::Repository);
+        }
+        let named = self.reader.referenced_symbols(annotation);
+        named
+            .iter()
+            .flat_map(|symbol| symbol.declarations())
+            .filter_map(|&declaration| self.named_source_of(declaration, values))
+            .max()
+    }
+
+    fn annotates_outside(&mut self, annotation: P<Node>, values: P<Type>) -> bool {
+        literal_union_of(values)
+            .and_then(|values| self.source_of(annotation, &values))
+            .is_some_and(|source| source != Source::Repository)
     }
 
     fn call_gives(
@@ -96,7 +216,16 @@ impl Givers<'_, '_> {
         template: Template,
         values: P<Type>,
     ) -> bool {
-        let receiver = receiver_of(call).filter(|_| template.from_receiver);
+        let is_written = call
+            .type_arguments()
+            .iter()
+            .any(|&written| self.annotates_outside(written, values));
+        if is_written {
+            return true;
+        }
+        let receiver = receiver_of(call)
+            .or_else(|| call.expression())
+            .filter(|_| template.from_receiver);
         let arguments = if template.from_arguments {
             call.arguments()
         } else {
@@ -154,6 +283,10 @@ impl Givers<'_, '_> {
                 .initializer()
                 .or_else(|| looped_list_of(named))
                 .is_some_and(|source| self.expression_gives(source, values)),
+            Kind::BindingElement => named
+                .parent()
+                .and_then(|pattern| pattern.parent())
+                .is_some_and(|held| self.named_gives(held, values)),
             _ => false,
         }
     }
@@ -176,11 +309,10 @@ impl Givers<'_, '_> {
         self.passed.push(expression);
         match expression.kind() {
             Kind::TypeOfExpression => true,
-            Kind::AwaitExpression | Kind::ElementAccessExpression | Kind::NonNullExpression => {
-                expression
-                    .expression()
-                    .is_some_and(|source| self.expression_gives(source, values))
-            }
+            Kind::ElementAccessExpression => self.element_gives(expression, values),
+            Kind::AwaitExpression | Kind::NonNullExpression => expression
+                .expression()
+                .is_some_and(|source| self.expression_gives(source, values)),
             Kind::CallExpression | Kind::NewExpression => self
                 .reader
                 .signature_declaration(expression)

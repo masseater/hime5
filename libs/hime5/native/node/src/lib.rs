@@ -9,8 +9,8 @@ fn answered(answer: std::io::Result<String>) -> Result<String> {
 }
 
 #[napi(catch_unwind)]
-pub fn read(root: String, shared_constants: String) -> Result<String> {
-    answered(hime5_repository::read(root, shared_constants))
+pub fn read(root: String, shared_constants: String, reported: Vec<String>) -> Result<String> {
+    answered(hime5_repository::read(root, shared_constants, reported))
 }
 
 #[napi(catch_unwind)]

@@ -56,9 +56,9 @@ pub fn facts_of(
     let mut lookup = Lookup::new(&scan.owners);
     let outcomes = outcomes::outcomes(project, &mut lookup, libraries, files, &sites);
     let literals = literals::free_literals(project, &lookup, files, &sites);
-    let mut problems = literals::owned_literal_problems(project, &mut lookup, files);
+    let mut copies = literals::owned_literal_copies(project, &mut lookup, files);
     let mut names = OutsideNames::new(libraries);
-    let mut copies = Vec::new();
+    let mut problems = Vec::new();
     let mut tags = Vec::new();
     let mut constants = Vec::new();
     for file in files {

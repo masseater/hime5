@@ -1,4 +1,4 @@
-use hime5_facts::{Concept, OwnedValue, Owner, Place, ProjectFacts};
+use hime5_facts::{Concept, OwnedValue, Owner, Place, ProjectFacts, Rule};
 use rustc_hash::FxHashSet;
 use serde::Serialize;
 
@@ -57,13 +57,14 @@ impl<'facts> From<&'facts Owner> for OwnerEntry<'facts> {
 
 #[must_use]
 pub fn read<'facts>(
+    reported: &'facts [Rule],
     facts: &'facts [ProjectFacts],
     names: &RepositoryNames<'_>,
     sources: &'facts [String],
     faults: &'facts [String],
 ) -> Reading<'facts> {
     let scan = Scan::new(facts.iter().map(|project| &project.owner_scan));
-    let problems = judge(facts, &scan, names).findings;
+    let problems = judge(reported, facts, &scan, names).findings;
     let files: FxHashSet<&str> = facts
         .iter()
         .flat_map(|project| &project.files)

@@ -3,7 +3,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
-use super::{Reader, Symbols, vocabulary_of};
+use super::{Reader, Symbols, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
@@ -303,7 +303,7 @@ impl Reader<'_> {
         self.property_declaration_of(held, &name)
     }
 
-    fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
+    pub fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
         self.property_of(t, name)?.declarations().first().copied()
     }
 
@@ -422,6 +422,7 @@ impl Reader<'_> {
     }
 
     fn bound_of(&mut self, t: P<Type>) -> Option<P<Type>> {
+        let t = present_member_of(t);
         if !t.flags().intersects(TypeFlags::TypeParameter) {
             return None;
         }
@@ -431,7 +432,7 @@ impl Reader<'_> {
     }
 
     fn bound_named_by(&mut self, annotation: P<Node>) -> Option<P<Node>> {
-        let held = syntax::held_type(annotation);
+        let held = syntax::held_type(syntax::present_type(annotation));
         if held.kind() != Kind::TypeReference {
             return None;
         }

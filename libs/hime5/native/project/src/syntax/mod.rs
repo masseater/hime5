@@ -12,7 +12,7 @@ use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_core::P;
 
 pub use self::collections::{
-    collected, collecting, collection_types_of, held_type, holding_type, is_set_type,
+    collected, collecting, collection_types_of, held_type, holding_type, is_set_type, present_type,
     types_written_on,
 };
 pub use self::declarations::{

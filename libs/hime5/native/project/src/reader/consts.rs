@@ -32,16 +32,29 @@ impl Reader<'_> {
         Some(())
     }
 
+    fn element_values_of(&mut self, list: P<Node>) -> Option<Vec<Value<'static>>> {
+        let mut found = Vec::new();
+        for &element in list.elements() {
+            self.spelled_element_values_of(element, &mut found)?;
+        }
+        Some(found)
+    }
+
     pub fn list_values_of(&mut self, list: P<Node>) -> Option<Values> {
         let t = self.type_at(list);
         if let Some(values) = self.finite_values_of(t) {
             return Some(values);
         }
-        let mut found = Vec::new();
-        for &element in list.elements() {
-            self.spelled_element_values_of(element, &mut found)?;
+        self.element_values_of(list).and_then(set_of)
+    }
+
+    fn only_element_of(&mut self, collected: P<Node>) -> Option<Values> {
+        if collected.kind() != Kind::ArrayLiteralExpression {
+            return None;
         }
-        set_of(found)
+        self.element_values_of(collected)
+            .filter(|values| !values.is_empty())
+            .map(Into::into)
     }
 
     pub fn set_element_values_of(&mut self, t: P<Type>) -> Option<Values> {
@@ -275,6 +288,7 @@ impl Reader<'_> {
                 let collected = collected(initializer);
                 self.collected_values_of(collected)
                     .or_else(|| self.named_values_of(collected))
+                    .or_else(|| self.only_element_of(collected))
             })
         };
         values.is_some_and(|values| {

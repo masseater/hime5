@@ -63,5 +63,6 @@ export interface Concepts {
 
 /** @hime5 hime5.types.rule */
 export interface Rule extends RuleMeta {
+  readonly reports?: Problem["rule"];
   readonly check: (concepts: Concepts, options: RuleOptions) => readonly Finding[];
 }

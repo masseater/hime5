@@ -90,6 +90,21 @@ fn is_present(member: P<Type>) -> bool {
     !member.flags().intersects(TypeFlags::Nullable)
 }
 
+fn present_member_of(t: P<Type>) -> P<Type> {
+    if !t.is_union() {
+        return t;
+    }
+    let mut present = t
+        .types()
+        .iter()
+        .copied()
+        .filter(|&member| is_present(member));
+    match (present.next(), present.next()) {
+        (Some(only), None) => only,
+        _ => t,
+    }
+}
+
 pub fn literal_union_of(t: P<Type>) -> Option<Values> {
     if !t.is_union() {
         return None;

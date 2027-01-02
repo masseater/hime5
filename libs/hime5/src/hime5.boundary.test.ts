@@ -11,6 +11,8 @@ import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
 
 type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
 
+type Rule = Parameters<typeof defineRule>[0];
+
 type Findings = Effect.Success<ReturnType<typeof lintFiles>>;
 
 type ToolServices = Effect.Services<
@@ -62,6 +64,17 @@ const local = definePlugin({
     }),
   },
 });
+
+const reportsOnly = (name: NonNullable<Rule["reports"]>): ReturnType<typeof defineRule> =>
+  defineRule({
+    meta: { description: `Reports every ${name} problem` },
+    reports: name,
+    check: ({ problems }) =>
+      pipe(
+        problems,
+        Arr.filter(({ rule }) => rule === name),
+      ),
+  });
 
 const linted = (
   input: Parameters<typeof lintFiles<Hime5Settings>>[1],
@@ -119,6 +132,38 @@ const turnsOneRuleOff = Effect.gen(function* turnsOneRuleOff() {
     },
   });
   assert.deepStrictEqual(pairsOf(findings), ["local/owner-count src/status.ts:2"]);
+});
+
+const inCopy = (findings: Findings): Findings =>
+  pipe(
+    findings,
+    Arr.filter(({ file }) => file === "src/copy.ts"),
+  );
+
+/** @hime5 hime5.test.boundary.asks-for-tags-of-unreported-copies */
+const asksForTagsOfUnreportedCopies = Effect.gen(function* asksForTagsOfUnreportedCopies() {
+  const copied = {
+    ...FILES,
+    "src/copy.ts": 'export const COPIED = ["draft", "paid"] as const;\n',
+  };
+  const plugins = {
+    local: definePlugin({
+      rules: {
+        tags: reportsOnly("concept-tag"),
+        copies: reportsOnly("owner-value-set"),
+      },
+    }),
+  };
+  const both = yield* linted({
+    files: copied,
+    settings: { plugins, rules: { "local/tags": "error", "local/copies": "error" } },
+  });
+  const tags = yield* linted({
+    files: copied,
+    settings: { plugins, rules: { "local/tags": "error", "local/copies": "off" } },
+  });
+  assert.deepStrictEqual(pairsOf(inCopy(both)), ["local/copies src/copy.ts:1"]);
+  assert.deepStrictEqual(pairsOf(inCopy(tags)), ["local/tags src/copy.ts:1"]);
 });
 
 /** @hime5 hime5.test.boundary.ignores-and-arguments */
@@ -229,6 +274,11 @@ layer(nodeServicesLayer)("hime5", (it) => {
   it.effect(
     "runs a rule written in Rust with options and leaves a rule turned off",
     () => turnsOneRuleOff,
+  );
+
+  it.effect(
+    "asks for the tag of a copy when the rule of the copy is off",
+    () => asksForTagsOfUnreportedCopies,
   );
 
   it.effect(

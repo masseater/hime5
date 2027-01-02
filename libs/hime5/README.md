@@ -72,7 +72,7 @@ vp run hime5 report --json
 
 ## Write a rule
 
-A rule receives the concepts and owners that the linter found, and the problems it found, each named by rule.
+A rule receives the concepts and owners that the linter found, and the problems it found, each named by rule. A rule that returns the problems of one name says so with `reports`, such as `reports: "library-shape"`. A copy whose rule is not on is no reason to leave out the missing tag of its declaration.
 
 ```ts
 import { definePlugin, defineRule } from "@r_masseater/hime5";

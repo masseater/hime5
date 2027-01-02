@@ -115,7 +115,7 @@ pub fn report<'facts>(
         similar_shapes: similar_shapes(&definitions),
         equal_values: equal_values(&definitions),
         owned_literals: owned_literals(&scan, facts),
-        restated_values: judge(judged, &scan, names).restated,
+        restated_values: judge(&[], judged, &scan, names).restated,
         mixed_roles: mixed_roles(facts),
         faults,
     }

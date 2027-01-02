@@ -1,5 +1,5 @@
 use hime5_facts::paths::is_test_path;
-use hime5_facts::{ProjectFacts, TagFix, Text, ValueSite};
+use hime5_facts::{ProjectFacts, Rule, TagFix, Text, ValueSite};
 use rustc_hash::FxHashSet;
 
 use super::finding::{self, Finding, Restated};
@@ -26,6 +26,7 @@ fn unique_sites(sites: Vec<&ValueSite>) -> Vec<&ValueSite> {
 }
 
 pub fn judge<'facts>(
+    reported: &'facts [Rule],
     facts: &'facts [ProjectFacts],
     scan: &Scan<'facts>,
     names: &RepositoryNames<'_>,
@@ -33,9 +34,9 @@ pub fn judge<'facts>(
     let scanned = facts
         .iter()
         .flat_map(|project| &project.owner_scan.problems);
-    let reported = facts.iter().flat_map(|project| &project.problems);
-    let mut findings: Vec<Finding<'facts>> = scanned.chain(reported).map(Finding::from).collect();
-    let mut settled = Settled::default();
+    let found = facts.iter().flat_map(|project| &project.problems);
+    let mut findings: Vec<Finding<'facts>> = scanned.chain(found).map(Finding::from).collect();
+    let mut settled = Settled::new(reported);
     let sites = unique_sites(settle(&scan.owners, facts, &mut settled));
     let mut copied = FxHashSet::default();
     for (site, finding) in duplicates::findings(&sites) {
