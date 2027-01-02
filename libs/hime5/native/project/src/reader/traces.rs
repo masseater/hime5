@@ -4,12 +4,12 @@ use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::Reader;
+use super::parts::{Step, Written};
 use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
 use super::values::{literal_union_of, literal_value_of, literals_of};
-use super::written::{Step, Written};
 use crate::syntax;
 
 type Place = [Value<'static>];
@@ -37,6 +37,24 @@ fn sources_of(call: P<Node>) -> Vec<P<Node>> {
     callee.into_iter().chain(arguments).collect()
 }
 
+fn add_sources_within(source: P<Node>, given: Option<P<Node>>, found: &mut Vec<P<Node>>) {
+    if syntax::is_object(source) {
+        for (_, held) in syntax::values_given_in(source) {
+            add_sources_within(held, given, found);
+        }
+    } else if given.is_none_or(|given| !syntax::is_within(given, source)) {
+        found.push(source);
+    }
+}
+
+fn sources_besides(call: P<Node>, given: Option<P<Node>>) -> Vec<P<Node>> {
+    let mut found = Vec::new();
+    for source in sources_of(call) {
+        add_sources_within(source, given, &mut found);
+    }
+    found
+}
+
 fn is_function_type(type_node: P<Node>) -> bool {
     matches!(type_node.kind(), Kind::FunctionType | Kind::ConstructorType)
 }
@@ -49,10 +67,10 @@ fn is_predicate(parameter: P<Node>) -> bool {
         .is_some_and(|returned| returned.kind() == Kind::TypePredicate)
 }
 
-fn call_given(mut held: P<Node>) -> Option<(P<Node>, P<Node>)> {
+fn call_given(mut held: P<Node>) -> Option<P<Node>> {
     loop {
         if let Some(call) = calling(held) {
-            return Some((call, held));
+            return Some(call);
         }
         held = without_choices(container_of(held)?);
     }
@@ -235,7 +253,15 @@ impl Reader<'_> {
         trace.found += 1;
         match type_node.kind() {
             Kind::TypeQuery => {
-                self.trace_entity(type_node.as_type_query_node().expr_name, values, trace);
+                let named = type_node.as_type_query_node().expr_name;
+                let parts = if named.kind() == Kind::QualifiedName {
+                    self.queried(named)
+                } else {
+                    Vec::new()
+                };
+                if !self.trace_written(&parts, values, trace) {
+                    self.trace_entity(named, values, trace);
+                }
             }
             Kind::TypeOperator => {
                 let operand = type_node.as_type_operator_node().type_;
@@ -443,10 +469,8 @@ impl Reader<'_> {
         for &written in call.type_arguments() {
             self.trace_annotation(written, place, trace);
         }
-        for source in sources_of(call) {
-            if Some(source) != given {
-                self.trace_expression(source, Some(place), trace);
-            }
+        for source in sources_besides(call, given) {
+            self.trace_expression(source, Some(place), trace);
         }
     }
 
@@ -496,8 +520,8 @@ impl Reader<'_> {
             return;
         }
         let is_open = declared.is_none_or(|declared| self.trace_annotation(declared, place, trace));
-        if is_open && let Some((call, argument)) = call_given(outer) {
-            self.trace_call(call, Some(argument), place, trace);
+        if is_open && let Some(call) = call_given(outer) {
+            self.trace_call(call, Some(outer), place, trace);
         }
     }
 
@@ -745,7 +769,7 @@ impl Reader<'_> {
                 if self.trace_annotation(annotation, place, trace)
                     && let Some(call) = calling(outer)
                 {
-                    self.trace_call(call, Some(outer), place, trace);
+                    self.trace_call(call, Some(expression), place, trace);
                     handed = Some(call);
                 }
             }

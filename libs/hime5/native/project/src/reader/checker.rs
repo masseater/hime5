@@ -1,5 +1,5 @@
+use super::parts::Written;
 use super::values::{Values, literal_union_of, literal_value_of, literal_values_of};
-use super::written::Written;
 use crate::syntax::{self, Tag};
 use hime5_facts::paths::NODE_MODULES;
 use hime5_facts::{Accepted, MINIMUM_SET_SIZE, OwnedValue, Value, unique};
@@ -180,13 +180,15 @@ impl<'checker> Reader<'checker> {
 
     pub fn type_from(&mut self, type_node: P<Node>) -> P<Type> {
         match type_node.kind() {
-            Kind::ArrowFunction
+            Kind::ArrayLiteralExpression
+            | Kind::ArrowFunction
             | Kind::ClassDeclaration
             | Kind::FunctionDeclaration
             | Kind::FunctionExpression
             | Kind::MethodDeclaration
             | Kind::MethodSignature
-            | Kind::NewExpression => self.type_at(type_node),
+            | Kind::NewExpression
+            | Kind::ObjectLiteralExpression => self.type_at(type_node),
             _ => self.checker.get_type_from_type_node_exported(type_node),
         }
     }

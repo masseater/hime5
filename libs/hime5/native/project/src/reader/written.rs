@@ -6,63 +6,17 @@ use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::Reader;
+use super::parts::{Bindings, Step, Written};
+use super::produced::promises_unwritten;
 use super::slots::{alias_declaration_of, annotation_of};
 use super::values::literals_of;
 use crate::syntax;
 
 const ITERATOR: &str = "iterator";
 const MAXIMUM_NESTING: usize = 4;
-const PASSING_TYPES: [&str; 3] = ["Awaited", "NoInfer", "Readonly"];
-
-#[derive(Clone)]
-pub enum Step {
-    Property(Cow<'static, str>, Option<P<Node>>),
-    Element(usize),
-    Argument(usize),
-    Parameter(usize),
-    Parameters,
-    Returned,
-}
-
-pub type Bindings = Rc<[(P<Symbol>, Written)]>;
-
-#[derive(Clone)]
-pub struct Written {
-    pub node: P<Node>,
-    pub bindings: Bindings,
-}
-
-impl Written {
-    pub fn new(node: P<Node>) -> Self {
-        Self {
-            node,
-            bindings: Rc::new([]),
-        }
-    }
-
-    pub fn beside(&self, node: P<Node>) -> Self {
-        Self {
-            node,
-            bindings: Rc::clone(&self.bindings),
-        }
-    }
-
-    pub fn arguments(&self) -> Vec<Self> {
-        if self.node.kind() == Kind::ArrayType {
-            return vec![self.beside(self.node.as_array_type_node().element_type)];
-        }
-        let arguments = match self.node.kind() {
-            Kind::TypeReference | Kind::NewExpression | Kind::ExpressionWithTypeArguments => {
-                self.node.type_arguments()
-            }
-            _ => &[],
-        };
-        arguments
-            .iter()
-            .map(|&argument| self.beside(argument))
-            .collect()
-    }
-}
+const AWAITED: &str = "Awaited";
+const PASSING_TYPES: [&str; 2] = ["NoInfer", "Readonly"];
+const PROMISES: [&str; 2] = ["Promise", "PromiseLike"];
 
 #[derive(Default)]
 struct Passed {
@@ -118,8 +72,19 @@ fn rest_of(element: P<Node>) -> Option<P<Node>> {
     is_rest.then(|| element.type_node()).flatten()
 }
 
+fn awaited_in(template: P<Node>) -> Option<P<Node>> {
+    if template.kind() != Kind::TypeReference {
+        return None;
+    }
+    let reference = template.as_type_reference_node();
+    syntax::is_named(reference.type_name, AWAITED)
+        .then(|| template.type_arguments().first().copied())
+        .flatten()
+}
+
 fn mapped_over(mapped: P<Node>) -> Option<P<Node>> {
     let template = mapped.as_mapped_type_node().type_?;
+    let template = awaited_in(template).unwrap_or(template);
     (template.kind() == Kind::IndexedAccessType)
         .then(|| template.as_indexed_access_type_node().object_type)
 }
@@ -132,7 +97,7 @@ fn indexed_type_in(declaration: P<Node>) -> Option<P<Node>> {
         .type_node()
 }
 
-fn iterated_type_in(declaration: P<Node>) -> Option<P<Node>> {
+pub fn iterated_type_in(declaration: P<Node>) -> Option<P<Node>> {
     let iterator = declaration.members().iter().find(|member| {
         member
             .name()
@@ -181,8 +146,9 @@ impl Reader<'_> {
     pub fn referenced(&mut self, type_node: P<Node>) -> Option<P<Symbol>> {
         match type_node.kind() {
             Kind::TypeReference => self.symbol_at(type_node.as_type_reference_node().type_name),
-            Kind::NewExpression | Kind::ExpressionWithTypeArguments => {
-                self.symbol_at(type_node.expression()?)
+            Kind::ExpressionWithTypeArguments => self.symbol_at(type_node.expression()?),
+            Kind::NewExpression | Kind::JsxOpeningElement | Kind::JsxSelfClosingElement => {
+                self.symbol_at(syntax::callee_of(type_node)?)
             }
             Kind::ClassDeclaration => self.symbol_at(type_node.name()?),
             _ => None,
@@ -190,6 +156,10 @@ impl Reader<'_> {
     }
 
     pub fn bound(&mut self, parameters: &[P<Node>], given: &Written) -> Bindings {
+        let declared = parameters.first().and_then(|parameter| parameter.parent());
+        if declared == Some(given.node) {
+            return Rc::clone(&given.bindings);
+        }
         let arguments = given.arguments();
         parameters
             .iter()
@@ -217,9 +187,39 @@ impl Reader<'_> {
             return self.resolved_type(given);
         }
         match &written.arguments()[..] {
+            [passed] if symbol.name() == AWAITED => match &self.awaited(passed)[..] {
+                [only] => only.clone(),
+                _ => written.clone(),
+            },
             [passed] if PASSING_TYPES.contains(&symbol.name()) => self.resolved_type(passed),
             _ => written.clone(),
         }
+    }
+
+    fn awaited_besides(&mut self, written: &Written, passed: &mut Vec<P<Node>>) -> Vec<Written> {
+        let held = self.resolved_type(written);
+        if promises_unwritten(held.node) {
+            if passed.contains(&held.node) {
+                return Vec::new();
+            }
+            passed.push(held.node);
+            let returned = self.returned_within(&held);
+            return returned
+                .iter()
+                .flat_map(|returned| self.awaited_besides(returned, passed))
+                .collect();
+        }
+        let is_promise = self
+            .referenced(held.node)
+            .is_some_and(|named| PROMISES.contains(&named.name()));
+        match held.arguments().first() {
+            Some(promised) if is_promise => self.awaited_besides(promised, passed),
+            _ => vec![held],
+        }
+    }
+
+    pub fn awaited(&mut self, written: &Written) -> Vec<Written> {
+        self.awaited_besides(written, &mut Vec::new())
     }
 
     pub fn is_aliased(&mut self, written: &Written) -> bool {
@@ -244,7 +244,16 @@ impl Reader<'_> {
             return;
         }
         passed.within.push(written.node);
-        if let Some(members) = members_of(written.node) {
+        let queried = if written.node.kind() == Kind::TypeQuery {
+            self.queried(written.node.as_type_query_node().expr_name)
+        } else {
+            Vec::new()
+        };
+        if !queried.is_empty() {
+            for held in &queried {
+                self.unfold(held, passed, found);
+            }
+        } else if let Some(members) = members_of(written.node) {
             for &member in members {
                 self.unfold(&written.beside(member), passed, found);
             }
@@ -354,6 +363,26 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn stated_by(&mut self, member: &Written) -> Vec<Written> {
+        if matches!(
+            member.node.kind(),
+            Kind::MethodSignature | Kind::MethodDeclaration
+        ) {
+            return vec![member.clone()];
+        }
+        if let Some(annotation) = annotation_of(member.node) {
+            return vec![member.beside(annotation)];
+        }
+        match member.node.kind() {
+            Kind::GetAccessor => self.returned_from(member),
+            Kind::PropertyDeclaration => member
+                .node
+                .initializer()
+                .map_or_else(Vec::new, |given| self.written_within(member, given)),
+            _ => Vec::new(),
+        }
+    }
+
     fn members_named(&mut self, written: &Written, name: &str, step: &Step) -> Vec<Written> {
         let t = self.type_from(written.node);
         let declarations = self
@@ -365,16 +394,13 @@ impl Reader<'_> {
         let mut members = Vec::new();
         let mut is_inherited = false;
         for &declaration in declarations {
-            let node = match declaration.kind() {
-                Kind::MethodSignature | Kind::MethodDeclaration => Some(declaration),
-                _ => annotation_of(declaration),
-            };
             let bindings = self.bound_at(declaration, written);
             is_inherited |= bindings.is_none();
-            members.extend(node.map(|node| Written {
-                node,
+            let member = Written {
+                node: declaration,
                 bindings: bindings.unwrap_or_else(|| Rc::clone(&written.bindings)),
-            }));
+            };
+            members.extend(self.stated_by(&member));
         }
         if is_inherited {
             let inherited = self.inherited_members(written, step);
@@ -413,10 +439,14 @@ impl Reader<'_> {
     }
 
     fn mapped_types(&mut self, mapped: &Written, step: &Step) -> Vec<Written> {
-        if let Some(source) = mapped_over(mapped.node) {
-            return self.parts_after(&mapped.beside(source), step);
-        }
         let template = mapped.node.as_mapped_type_node().type_;
+        if let Some(source) = mapped_over(mapped.node) {
+            let parts = self.parts_after(&mapped.beside(source), step);
+            if template.and_then(awaited_in).is_none() {
+                return parts;
+            }
+            return parts.iter().flat_map(|part| self.awaited(part)).collect();
+        }
         template
             .map(|template| mapped.beside(template))
             .into_iter()
@@ -477,7 +507,7 @@ impl Reader<'_> {
     fn returned_by(&mut self, function: &Written) -> Vec<Written> {
         self.called_by(function)
             .iter()
-            .filter_map(|called| Some(called.beside(called.node.type_node()?)))
+            .flat_map(|called| self.returned_from(called))
             .collect()
     }
 
@@ -517,6 +547,13 @@ impl Reader<'_> {
                 | Kind::ClassDeclaration,
                 Step::Property(name, _),
             ) => self.members_named(written, name, step),
+            (Kind::ObjectLiteralExpression, Step::Property(name, _)) => {
+                self.member_of_object(written, name, step)
+            }
+            (Kind::ArrayLiteralExpression, Step::Element(index)) => {
+                self.element_of_array(written, *index)
+            }
+            (kind, Step::Argument(0)) if is_function(kind) => self.awaited(written),
             (_, Step::Returned) => self.returned_by(written),
             (_, Step::Parameter(index)) => self.parameters_by(written, *index),
             (_, Step::Parameters) => self.called_by(written),
