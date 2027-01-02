@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use hime5_facts::Value;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
@@ -10,23 +9,12 @@ use super::Reader;
 use super::constructed::is_constructor;
 use super::parts::{Bindings, Step, Written, distinct};
 use super::places::element_taken_by;
-use super::slots::{annotation_of, calling, without_choices};
+use super::slots::{annotation_of, calling, enclosing_function_of, without_choices};
 use super::values::literal_value_of;
+use super::written::steps_named_by;
 use crate::syntax;
 
-fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
-    let mut enclosing = member.parent();
-    while let Some(found) = enclosing {
-        if matches!(
-            found.kind(),
-            Kind::InterfaceDeclaration | Kind::ClassDeclaration
-        ) {
-            return Some(found);
-        }
-        enclosing = found.parent();
-    }
-    None
-}
+const TAKEN_BY_YIELD: usize = 2;
 
 fn receiver_of(call: P<Node>, function: P<Node>) -> Option<P<Node>> {
     let callee = syntax::callee_of(call)?;
@@ -36,16 +24,6 @@ fn receiver_of(call: P<Node>, function: P<Node>) -> Option<P<Node>> {
         Kind::SuperKeyword => Some(callee),
         _ => None,
     }
-}
-
-fn position_step_of(access: P<Node>) -> Option<Step> {
-    (access.kind() == Kind::ElementAccessExpression).then(|| {
-        let index = access.as_element_access_expression().argument_expression;
-        let position = (index.kind() == Kind::NumericLiteral)
-            .then(|| index.text().parse().ok())
-            .flatten();
-        Step::Element(position.unwrap_or_default())
-    })
 }
 
 const fn is_held_by_callee(function: Kind) -> bool {
@@ -75,6 +53,9 @@ struct Candidates {
 
 impl Reader<'_> {
     fn is_written_alike(&mut self, left: &Written, right: &Written) -> bool {
+        if left.held().is_some() || right.held().is_some() {
+            return left.is_same_as(right);
+        }
         if left.node == right.node {
             return true;
         }
@@ -143,7 +124,7 @@ impl Reader<'_> {
     }
 
     fn held_by_receiver(&mut self, call: P<Node>, function: P<Node>) -> Vec<(P<Symbol>, Written)> {
-        let Some(owner) = declaring_type_of(function).filter(|owner| {
+        let Some(owner) = syntax::declaring_type_of(function).filter(|owner| {
             !is_constructor(function.kind()) && !owner.type_parameters().is_empty()
         }) else {
             return Vec::new();
@@ -253,7 +234,7 @@ impl Reader<'_> {
             return Some(key);
         }
         let mut found = Candidates::default();
-        for &argument in syntax::arguments_of(call) {
+        for &argument in syntax::arguments_of(call).iter() {
             if Some(argument) == besides {
                 continue;
             }
@@ -272,11 +253,24 @@ impl Reader<'_> {
         self.only_of(&given)
     }
 
+    fn receiver_named_in(
+        &mut self,
+        call: P<Node>,
+        function: P<Node>,
+    ) -> Option<(P<Symbol>, Written)> {
+        let declaring = syntax::declaring_type_of(function)?.name()?;
+        let receivers = self.written_receivers_of(call, function);
+        Some((self.symbol_at(declaring)?, Written::any_of(receivers)?))
+    }
+
     fn annotated_by(&mut self, call: P<Node>, function: P<Node>, annotation: P<Node>) -> Written {
         let mut bindings = self.given_types_of(call, function);
         match self.held_by_callee(call, function) {
             Some(held) => bindings.extend(held.iter().cloned()),
             None => bindings.extend(self.held_by_receiver(call, function)),
+        }
+        if syntax::names_its_receiver(annotation) {
+            bindings.extend(self.receiver_named_in(call, function));
         }
         Written::bound_by(annotation, Rc::from(bindings))
     }
@@ -341,7 +335,7 @@ impl Reader<'_> {
     fn written_by_value(&mut self, declaration: P<Node>) -> Vec<Written> {
         match declaration.kind() {
             Kind::VariableDeclaration => match syntax::looped_list_of(declaration) {
-                Some(list) => self.written_below(list, &Step::Element(0)),
+                Some(list) => self.written_below(list, &Step::Element(None)),
                 None => declaration
                     .initializer()
                     .map_or_else(Vec::new, |given| self.written_at(given)),
@@ -365,15 +359,10 @@ impl Reader<'_> {
     fn written_after(&mut self, held: P<Node>, position: usize) -> Vec<Written> {
         self.written_at_declaration(held)
             .iter()
-            .flat_map(|held| self.unfolded(held))
-            .map(|mut held| {
-                if matches!(
-                    held.node.kind(),
-                    Kind::ArrayLiteralExpression | Kind::TupleType
-                ) {
-                    held.skipped += position;
-                }
-                held
+            .flat_map(|held| self.branches_of(held))
+            .map(|held| match held.node.kind() {
+                Kind::ArrayLiteralExpression | Kind::TupleType => held.after(position),
+                _ => held,
             })
             .collect()
     }
@@ -389,7 +378,7 @@ impl Reader<'_> {
             });
         }
         let step = if pattern.kind() == Kind::ArrayBindingPattern {
-            position.map(Step::Element)
+            position.map(|position| Step::Element(Some(position)))
         } else {
             element
                 .property_name_or_name()
@@ -464,7 +453,7 @@ impl Reader<'_> {
         let written = self.bound_by_place(outer, declared, written);
         if syntax::is_rest(declared) && !syntax::is_rest(parameter) {
             let position = syntax::position_within(declared, index);
-            return self.parts_after(&written, &Step::Element(position));
+            return self.parts_after(&written, &Step::Element(Some(position)));
         }
         vec![written]
     }
@@ -487,10 +476,15 @@ impl Reader<'_> {
             let called = self.inferred_by(call, function, function, None);
             return self.returned_from(&called);
         };
-        if returned.kind() == Kind::ThisType {
-            return self.written_receivers_of(call, function);
-        }
         vec![self.inferred_by(call, function, returned, None)]
+    }
+
+    fn written_by_yield(&mut self, expression: P<Node>) -> Vec<Written> {
+        enclosing_function_of(expression)
+            .and_then(|generator| generator.type_node())
+            .map_or_else(Vec::new, |returned| {
+                self.parts_after(&Written::new(returned), &Step::Argument(TAKEN_BY_YIELD))
+            })
     }
 
     pub fn written_at(&mut self, expression: P<Node>) -> Vec<Written> {
@@ -508,7 +502,12 @@ impl Reader<'_> {
                 self.written_below(inner, &Step::Argument(0))
             }
             Kind::NewExpression => self.written_once(expression, Self::written_by_new),
-            Kind::CallExpression => self.written_once(expression, Self::written_by_call),
+            Kind::CallExpression | Kind::TaggedTemplateExpression => {
+                self.written_once(expression, Self::written_by_call)
+            }
+            Kind::YieldExpression if !syntax::is_delegating(expression) => {
+                self.written_by_yield(expression)
+            }
             Kind::ThisKeyword => syntax::enclosing_class_of(expression)
                 .map(Written::new)
                 .into_iter()
@@ -542,29 +541,36 @@ impl Reader<'_> {
         }
     }
 
-    fn stated_key_of(&mut self, access: P<Node>) -> Option<Cow<'static, str>> {
+    fn steps_along(&mut self, access: P<Node>) -> Vec<Step> {
         if access.kind() != Kind::ElementAccessExpression {
-            return access.name().map(|name| Cow::Borrowed(name.text()));
+            let name = access.name().map(|name| Cow::Borrowed(name.text()));
+            return name
+                .map(|name| Step::Property(name, None))
+                .into_iter()
+                .collect();
         }
         let index = access.as_element_access_expression().argument_expression;
         let t = self.type_at(index);
-        match literal_value_of(t) {
-            Some(Value::Text(name)) => Some(name.into()),
-            _ => None,
+        let steps = steps_named_by(self.bound_of(t).unwrap_or(t));
+        if steps.is_empty() {
+            return vec![Step::Element(None)];
         }
+        steps
     }
 
     fn written_by_access(&mut self, access: P<Node>) -> Vec<Written> {
-        let step = self
-            .stated_key_of(access)
-            .map(|name| Step::Property(name, None))
-            .or_else(|| position_step_of(access));
-        let found = access
-            .expression()
-            .zip(step)
-            .map_or_else(Vec::new, |(held, step)| self.written_below(held, &step));
+        let steps = self.steps_along(access);
+        let mut found = Vec::new();
+        if let Some(held) = access.expression() {
+            for step in &steps {
+                found.extend(self.written_below(held, step));
+            }
+        }
         if !found.is_empty() {
-            return self.narrowed(access, found);
+            return match &steps[..] {
+                [Step::Property(name, _)] => self.narrowed(access, name, found),
+                _ => found,
+            };
         }
         self.symbol_at(access)
             .and_then(|symbol| symbol.value_declaration())
@@ -573,15 +579,15 @@ impl Reader<'_> {
             })
     }
 
-    fn narrowed(&mut self, access: P<Node>, found: Vec<Written>) -> Vec<Written> {
-        let Some((held, name)) = access.expression().zip(self.stated_key_of(access)) else {
+    fn narrowed(&mut self, access: P<Node>, name: &str, found: Vec<Written>) -> Vec<Written> {
+        let Some(held) = access.expression() else {
             return found;
         };
         let t = self.type_at(held);
         let members = if t.is_union() { t.types() } else { &[t] };
         let declarations: Vec<_> = members
             .iter()
-            .filter_map(|&member| self.property_of(member, &name))
+            .filter_map(|&member| self.property_of(member, name))
             .flat_map(|property| property.declarations())
             .filter_map(|&declaration| annotation_of(declaration))
             .collect();

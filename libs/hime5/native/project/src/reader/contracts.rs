@@ -158,9 +158,10 @@ impl Reader<'_> {
     }
 
     fn extends_a_contract(&mut self, interface: P<Node>) -> bool {
-        tsrs_ast::get_extends_heritage_clause_elements(interface)
-            .iter()
-            .any(|&base| self.is_derived_node(base, true))
+        match tsrs_ast::get_extends_heritage_clause_elements(interface) {
+            [only] => self.is_derived_node(*only, true),
+            _ => false,
+        }
     }
 
     pub fn is_derived_type(&mut self, declaration: P<Node>) -> bool {

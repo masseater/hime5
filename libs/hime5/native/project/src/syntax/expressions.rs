@@ -46,6 +46,10 @@ pub fn wrapping(mut node: P<Node>) -> P<Node> {
     node
 }
 
+pub fn is_delegating(expression: P<Node>) -> bool {
+    expression.as_yield_expression().asterisk_token.is_some()
+}
+
 const fn is_assignment(operator: Kind) -> bool {
     matches!(
         operator,

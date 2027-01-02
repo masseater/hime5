@@ -588,3 +588,252 @@ export const c = (same: Same<Theme>): boolean => same.next === "dark" || same.va
     expected: ["src/use.ts:6 concept-tag", "src/use.ts:8 owned-literal"],
   },
 ];
+
+/** @hime5 hime5.test.type-arguments.type-part-cases */
+export const TYPE_PART_CASES: readonly JudgementCase[] = [
+  {
+    name: "the rest of a list that names its parts",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+/** @hime5 a.sheet */
+type Sheet = readonly [Theme, Print];
+type Trio = readonly [theme: Theme, other: Theme, print: Print];
+export const a1 = ([, ...rest]: Sheet): boolean => rest[0] === "dark";
+export const a2 = (t: Trio): boolean => { const [, ...rest] = t; return rest[1] === "dark"; };
+export const a3 = (t: Trio): boolean => { const [, ...[, third]] = t; return third === "dark"; };
+`,
+    },
+    expected: [
+      "src/use.ts:4 concept-tag Trio is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "types that map the keys of another",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+/** @hime5 z.choices */
+interface Choices { readonly theme: Theme; readonly print: Print; readonly size: number }
+/** @hime5 z.setters */
+type Setters = { readonly [Name in keyof Choices]: (value: Choices[Name]) => void };
+export const b1 = (setters: Setters): void => { setters.print("dark"); };
+export const b2 = (setters: Setters): void => { setters.theme("dark"); };
+export const b3: Setters = {
+  theme: (theme) => { void (theme === "dark"); },
+  print: (print) => { void (print === "dark"); },
+  size: (size) => { void size; },
+};
+type Handlers<Events> = { readonly [Name in keyof Events]?: (was: Events, value: Events[Name]) => Events };
+export const b4: Handlers<Choices> = { print: (was, value) => value === "dark" ? was : was };
+type Cells<V> = { readonly [Name in keyof V]: { readonly value: V[Name]; readonly name: Name } };
+export const b5 = (cells: Cells<Choices>): boolean => cells.print.value === "dark";
+export const b6: Pick<Cells<Choices>, "theme"> = { theme: { value: "dark", name: "theme" } };
+type Table = { readonly [T in Theme]: { readonly id: T; readonly print: Print } };
+export const b7 = (table: Table): boolean => table.dark.id === "dark";
+export const b8 = (table: Table): boolean => table.dark.print === "dark";
+`,
+    },
+    expected: [
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:10 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:14 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:16 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:17 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      "src/use.ts:18 concept-tag Table is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:20 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "values found through one of several keys",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+/** @hime5 z.choices */
+interface Choices { readonly theme: Theme; readonly print: Print; readonly size: number }
+/** @hime5 a.sheet */
+type Sheet = readonly [Theme, Print];
+type Trio = readonly [theme: Theme, other: Theme, print: Print];
+export const c1 = (value: Choices["theme" | "print"]): boolean => value === "dark";
+export const c2 = (value: Choices[keyof Choices]): boolean => value === "dark";
+export const c3 = (values: Choices, key: keyof Choices): boolean => values[key] === "dark";
+/** @hime5 z.change */
+type Change = { readonly [Name in keyof Choices]: { readonly name: Name; readonly to: Choices[Name] } }[keyof Choices];
+export const c4: Change = { name: "print", to: "dark" };
+export const c5 = (change: Change): boolean => change.name !== "size" && change.to === "dark";
+type ChangeOf<V> = { readonly [Name in keyof V]: { readonly name: Name; readonly to: V[Name] } }[keyof V];
+export const c6: ChangeOf<Choices> = { name: "theme", to: "dark" };
+export const c7 = (sheet: Sheet[1]): boolean => sheet === "dark";
+export const c8: Trio[2] = "dark";
+`,
+    },
+    expected: [
+      "src/use.ts:6 concept-tag Trio is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5, o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5, o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5, o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:12 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:13 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5, o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:15 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:16 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:17 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "places that take any element of a list",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+/** @hime5 a.sheet */
+type Sheet = readonly [Theme, Print];
+export const d1 = (sheet: Sheet): boolean => { for (const each of sheet) { if (each === "dark") return true; } return false; };
+export const d2 = (theme: Theme, print: Print): boolean => [theme, print].includes("dark");
+export const d3 = (theme: Theme, print: Print): boolean => [{ name: "a", value: theme }, { name: "b", value: print }].some((row) => row.value === "dark");
+export const d4 = (value: Sheet[number]): boolean => value === "dark";
+export const d5 = (theme: Theme, print: Print): boolean => { const list = [theme, print] as const; return list[0] === "dark"; };
+export const d6 = (theme: Theme, print: Print): boolean => { const list = [theme, print] as const; return list[1] === "dark"; };
+export const d7 = (theme: Theme): boolean => [theme, "light" as Theme].includes("dark");
+export const d8 = (sheet: Sheet): boolean => sheet.some((each) => each === "dark");
+`,
+    },
+    expected: [
+      'src/use.ts:4 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2, o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2, o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2, o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2, o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:10 owned-literal "light" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:10 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:11 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "values that yield gives back",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+export function* e1(): Generator<Theme, void, Print> { const print = yield "light" as Theme; if (print === "dark") { return; } }
+export function* e2(): Generator<Theme, void, Print> { yield "dark"; }
+class Flow { 
+  *go(): Generator<number, void, Print> { const print = yield 1; if (print === "dark") { return; } }
+  async *run(): AsyncGenerator<Theme, void, Print> { if ((yield "light" as Theme) === "dark") { return; } }
+}
+export { Flow };
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "light" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:2 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:3 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "light" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "templates with a tag",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+interface View<L, R> { readonly left: L; readonly right: R }
+declare const themeOf: (parts: TemplateStringsArray) => Theme;
+declare const sql: <Row>(parts: TemplateStringsArray, ...given: unknown[]) => { readonly row: Row };
+declare const mark: (parts: TemplateStringsArray, theme: Theme, print: Print) => string;
+declare const wrap: <V>(parts: TemplateStringsArray, value: V) => { readonly value: V };
+export const f1 = (): boolean => themeOf\`x\` === "dark";
+export const f2 = (): boolean => sql<Print>\`select \${1}\`.row === "dark";
+export const f3 = (): boolean => sql<View<Theme, Print>>\`select\`.row.right === "dark";
+export const f4 = (theme: Theme): string => mark\`a\${theme}b\${"dark"}\`;
+export const f5 = (print: Print): string => mark\`a\${"dark"}b\${print}\`;
+export const f6 = (print: Print): boolean => wrap\`a\${print}\`.value === "dark";
+export const f7 = (print: Print): string => \`a\${print}b\${"dark"}\`;
+`,
+    },
+    expected: [
+      'src/use.ts:7 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:10 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:11 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:12 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "methods that return their receiver",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+declare class Column<T, N extends boolean> { readonly _: { readonly data: T; readonly nullable: N }; default(value: this["_"]["data"]): this; notNull(): NotNull<this>; type<V>(): Column<V, N>; unique(): this }
+type NotNull<C extends Column<unknown, boolean>> = C & { readonly _: { readonly nullable: false } };
+declare const text: () => Column<string, boolean>;
+declare const table: <Columns extends Record<string, Column<unknown, boolean>>>(name: string, columns: Columns) => { readonly columns: Columns; readonly row: { readonly [Name in keyof Columns]: Columns[Name]["_"]["data"] } };
+export const users = table("users", {
+  theme: text().type<Theme>().notNull().default("dark"),
+  other: text().type<Theme>().unique().default("dark"),
+  print: text().type<Print>(),
+});
+export const g1 = (row: (typeof users)["row"]): boolean => row.theme === "dark";
+export const g2 = (row: (typeof users)["row"]): boolean => row.print === "dark";
+declare const field: <T extends string>(given: { readonly options: readonly T[]; readonly value: T; readonly label: string }) => T;
+declare const themes: readonly Theme[];
+export const g3 = (): string => field({ options: themes, value: "dark", label: "x" });
+`,
+    },
+    expected: [
+      "src/use.ts:6 concept-tag users holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:7 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:11 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:12 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:15 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+];

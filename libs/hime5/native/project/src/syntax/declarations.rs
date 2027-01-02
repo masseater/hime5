@@ -194,3 +194,17 @@ pub fn is_key(parameter: P<Node>) -> bool {
             .constraint
             .is_some_and(lists_keys)
 }
+
+pub fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
+    let mut enclosing = member.parent();
+    while let Some(found) = enclosing {
+        if matches!(
+            found.kind(),
+            Kind::InterfaceDeclaration | Kind::ClassDeclaration
+        ) {
+            return Some(found);
+        }
+        enclosing = found.parent();
+    }
+    None
+}

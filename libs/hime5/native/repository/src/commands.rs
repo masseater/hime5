@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::path::Path;
 use std::thread;
 use std::{io, iter};
@@ -16,12 +18,35 @@ struct Repository {
     workspace: Workspace,
 }
 
-fn is_linked_source(root: &str, path: &str) -> bool {
-    paths::is_source_path(path)
-        && Path::new(root)
-            .join(path)
-            .symlink_metadata()
-            .is_ok_and(|found| found.is_symlink())
+fn linked_source_of(root: &Path, path: &str) -> Option<String> {
+    if !paths::is_source_path(path) {
+        return None;
+    }
+    let linked = root.join(path);
+    if !linked.symlink_metadata().ok()?.is_symlink() {
+        return None;
+    }
+    let source = linked.canonicalize().ok()?;
+    let within = source.strip_prefix(root.canonicalize().ok()?).ok()?;
+    let names: Option<Vec<_>> = within.iter().map(OsStr::to_str).collect();
+    Some(names?.join("/"))
+}
+
+fn read_once(root: &str, listed: Vec<String>) -> Vec<String> {
+    let root = Path::new(root);
+    let named: HashSet<&str> = listed.iter().map(String::as_str).collect();
+    let is_read_elsewhere = |path: &String| {
+        linked_source_of(root, path).is_some_and(|source| named.contains(source.as_str()))
+    };
+    let linked: HashSet<String> = listed
+        .iter()
+        .filter(|path| is_read_elsewhere(path))
+        .cloned()
+        .collect();
+    listed
+        .into_iter()
+        .filter(|path| !linked.contains(path))
+        .collect()
 }
 
 impl Repository {
@@ -31,8 +56,7 @@ impl Repository {
         } else {
             root
         };
-        let mut listed = git::files_in(&root)?;
-        listed.retain(|path| !is_linked_source(&root, path));
+        let listed = read_once(&root, git::files_in(&root)?);
         let generated = git::generated_among(&root, &listed)?;
         let workspace = Workspace::new(&root, &listed, &generated);
         let sources = listed
