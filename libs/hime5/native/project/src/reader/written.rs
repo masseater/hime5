@@ -9,6 +9,7 @@ use super::slots::{alias_declaration_of, annotation_of};
 use super::{Reader, literals_of};
 use crate::syntax;
 
+const ITERATOR: &str = "iterator";
 const MAXIMUM_NESTING: usize = 4;
 const PASSING_TYPES: [&str; 3] = ["Awaited", "NoInfer", "Readonly"];
 
@@ -55,6 +56,24 @@ impl Written {
             .iter()
             .map(|&argument| self.beside(argument))
             .collect()
+    }
+}
+
+#[derive(Default)]
+struct Passed {
+    within: Vec<P<Node>>,
+    written: Vec<Written>,
+}
+
+impl Passed {
+    fn enters(&mut self, written: &Written) -> bool {
+        let is_new = !self.written.iter().any(|passed| {
+            passed.node == written.node && Rc::ptr_eq(&passed.bindings, &written.bindings)
+        });
+        if is_new {
+            self.written.push(written.clone());
+        }
+        is_new
     }
 }
 
@@ -106,6 +125,22 @@ fn indexed_type_in(declaration: P<Node>) -> Option<P<Node>> {
         .iter()
         .find(|member| member.kind() == Kind::IndexSignature)?
         .type_node()
+}
+
+fn iterated_type_in(declaration: P<Node>) -> Option<P<Node>> {
+    let iterator = declaration.members().iter().find(|member| {
+        member
+            .name()
+            .filter(|name| name.kind() == Kind::ComputedPropertyName)
+            .and_then(|name| name.expression())
+            .filter(|key| key.kind() == Kind::PropertyAccessExpression)
+            .and_then(|key| key.name())
+            .is_some_and(|name| name.text() == ITERATOR)
+    })?;
+    let returned = iterator
+        .type_node()
+        .filter(|returned| returned.kind() == Kind::TypeReference)?;
+    returned.type_arguments().first().copied()
 }
 
 fn called_type_in(declaration: P<Node>) -> Option<P<Node>> {
@@ -178,40 +213,49 @@ impl Reader<'_> {
         })
     }
 
-    fn unfold(&mut self, written: &Written, within: &mut Vec<P<Node>>, found: &mut Vec<Written>) {
+    fn unfold(&mut self, written: &Written, passed: &mut Passed, found: &mut Vec<Written>) {
         let written = self.resolved_type(written);
-        if within.contains(&written.node) {
+        if passed.within.contains(&written.node) || !passed.enters(&written) {
             return;
         }
-        within.push(written.node);
+        passed.within.push(written.node);
         if let Some(members) = members_of(written.node) {
             for &member in members {
-                self.unfold(&written.beside(member), within, found);
+                self.unfold(&written.beside(member), passed, found);
             }
         } else {
             found.push(written.clone());
             if let Some(body) = self.unaliased(&written) {
-                self.unfold(&body, within, found);
+                self.unfold(&body, passed, found);
             }
         }
-        within.pop();
+        passed.within.pop();
     }
 
     pub fn unfolded(&mut self, written: &Written) -> Vec<Written> {
         let mut found = Vec::new();
-        self.unfold(written, &mut Vec::new(), &mut found);
+        self.unfold(written, &mut Passed::default(), &mut found);
         found
     }
 
-    pub fn leaves_of(&mut self, written: &Written) -> Vec<Written> {
+    fn add_leaves(&mut self, written: &Written, passed: &mut Passed, found: &mut Vec<Written>) {
         let written = self.resolved_type(written);
-        if written.node.kind() != Kind::UnionType {
-            return vec![written];
+        if !passed.enters(&written) {
+            return;
         }
-        syntax::union_members_of(written.node)
-            .iter()
-            .flat_map(|&member| self.leaves_of(&written.beside(member)))
-            .collect()
+        if written.node.kind() != Kind::UnionType {
+            found.push(written);
+            return;
+        }
+        for &member in syntax::union_members_of(written.node) {
+            self.add_leaves(&written.beside(member), passed, found);
+        }
+    }
+
+    pub fn leaves_of(&mut self, written: &Written) -> Vec<Written> {
+        let mut found = Vec::new();
+        self.add_leaves(written, &mut Passed::default(), &mut found);
+        found
     }
 
     fn members_named(&mut self, written: &Written, name: &str) -> Vec<Written> {
@@ -294,7 +338,10 @@ impl Reader<'_> {
     }
 
     fn element_of_list(&mut self, list: &Written) -> Vec<Written> {
-        let held = self.types_within(list, indexed_type_in);
+        let mut held = self.types_within(list, indexed_type_in);
+        if held.is_empty() {
+            held = self.types_within(list, iterated_type_in);
+        }
         if held.is_empty() {
             return list.arguments().into_iter().take(1).collect();
         }

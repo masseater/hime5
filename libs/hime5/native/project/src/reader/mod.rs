@@ -2,6 +2,7 @@ mod consts;
 mod contracts;
 mod derivation;
 mod exposure;
+mod expressions;
 mod given;
 mod places;
 mod slots;
@@ -26,6 +27,7 @@ pub use self::slots::{
     alias_declaration_of, asserted_annotation_of, describe_slot, is_value_position,
 };
 pub use self::traces::Paths;
+use self::written::Written;
 use crate::syntax::{self, Tag};
 
 pub type Values = Rc<[Value<'static>]>;
@@ -54,6 +56,7 @@ pub struct Reader<'checker> {
     marked: FxHashMap<P<SourceFile>, bool>,
     tags: FxHashMap<P<Node>, Rc<[Tag]>>,
     entered: Vec<P<Node>>,
+    written: FxHashMap<P<Node>, Vec<Written>>,
 }
 
 pub fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
@@ -149,6 +152,7 @@ impl<'checker> Reader<'checker> {
             marked: FxHashMap::default(),
             tags: FxHashMap::default(),
             entered: Vec::new(),
+            written: FxHashMap::default(),
         }
     }
 
@@ -240,6 +244,11 @@ impl<'checker> Reader<'checker> {
     pub fn contextual_type(&mut self, node: P<Node>) -> Option<P<Type>> {
         self.checker
             .get_contextual_type_exported(node, ContextFlags::None)
+    }
+
+    pub fn contextual_member_of(&mut self, object: P<Node>) -> Option<P<Type>> {
+        self.checker
+            .get_apparent_type_of_contextual_type(object, ContextFlags::None)
     }
 
     pub fn declared_type(&mut self, symbol: P<Symbol>) -> P<Type> {
