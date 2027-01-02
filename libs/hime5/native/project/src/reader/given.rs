@@ -1,0 +1,219 @@
+use tsrs_ast::{Node, Symbol, SymbolFlags};
+use tsrs_checker::{ObjectFlags, SignatureKind, Type, TypeFlags};
+use tsrs_core::P;
+
+use super::Reader;
+use super::slots::alias_declaration_of;
+use super::written::{Step, Written};
+use crate::syntax;
+
+const PASSING_ALIASES: [&str; 2] = ["Awaited", "Readonly"];
+
+type Entered = Vec<(Result<P<Symbol>, P<Type>>, P<Node>)>;
+
+impl Reader<'_> {
+    fn arguments_of(&mut self, t: P<Type>) -> &'static [P<Type>] {
+        if let Some(alias) = t.alias()
+            && !alias.type_arguments().is_empty()
+        {
+            return alias.type_arguments();
+        }
+        if t.object_flags().intersects(ObjectFlags::Reference) {
+            return self.checker.get_type_arguments_exported(t);
+        }
+        &[]
+    }
+
+    pub fn type_given_to(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: P<Type>,
+    ) -> Option<P<Type>> {
+        let position = self.arguments_of(returned).iter().position(|held| {
+            held.flags().intersects(TypeFlags::TypeParameter) && held.symbol() == Some(wanted)
+        })?;
+        let members = if given.is_union() {
+            given.types()
+        } else {
+            &[given]
+        };
+        let same = members
+            .iter()
+            .find(|member| member.symbol() == returned.symbol())?;
+        self.arguments_of(*same).get(position).copied()
+    }
+
+    fn references_to(&mut self, symbol: P<Symbol>, count: usize, given: &Written) -> Vec<Written> {
+        let unfolded = self.unfolded(given);
+        let named: Vec<_> = unfolded
+            .iter()
+            .filter(|written| self.referenced(written.node) == Some(symbol))
+            .cloned()
+            .collect();
+        if !named.is_empty() || alias_declaration_of(symbol).is_some() {
+            return named;
+        }
+        let others: Vec<_> = unfolded
+            .into_iter()
+            .filter(|written| {
+                let is_alias = self
+                    .referenced(written.node)
+                    .and_then(alias_declaration_of)
+                    .is_some();
+                !is_alias && !written.arguments().is_empty()
+            })
+            .collect();
+        match &others[..] {
+            [only] if only.arguments().len() == count => others,
+            _ => Vec::new(),
+        }
+    }
+
+    fn given_to_parts(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        if let Some(signature) = self.signatures_of(returned, SignatureKind::Call).first() {
+            let result = self
+                .checker
+                .get_return_type_of_signature_exported(*signature);
+            return self.given_after(wanted, result, given, &Step::Returned, entered);
+        }
+        self.properties_of(returned)
+            .iter()
+            .flat_map(|&property| {
+                let t = self.type_of(property);
+                let step = Step::Property(syntax::display_name(property), None);
+                self.given_after(wanted, t, given, &step, entered)
+            })
+            .collect()
+    }
+
+    fn given_after(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+        step: &Step,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        self.parts_after(given, step)
+            .iter()
+            .flat_map(|part| self.given_within(wanted, returned, part, entered))
+            .collect()
+    }
+
+    fn given_to_arguments(
+        &mut self,
+        wanted: P<Symbol>,
+        named: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        let held = self.arguments_of(returned);
+        let count = held.len();
+        self.references_to(named, count, given)
+            .iter()
+            .flat_map(|same| {
+                let filled = same.arguments();
+                held.iter()
+                    .zip(filled)
+                    .flat_map(|(&held, filled)| self.given_within(wanted, held, &filled, entered))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
+    fn given_to_structure(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        if returned.is_union() {
+            return returned
+                .types()
+                .iter()
+                .flat_map(|&member| self.given_within(wanted, member, given, entered))
+                .collect();
+        }
+        if returned.is_tuple_type() {
+            return self
+                .arguments_of(returned)
+                .iter()
+                .enumerate()
+                .flat_map(|(index, &held)| {
+                    self.given_after(wanted, held, given, &Step::Element(index), entered)
+                })
+                .collect();
+        }
+        if self.checker.is_array_type_exported(returned) {
+            let Some(&held) = self.arguments_of(returned).first() else {
+                return Vec::new();
+            };
+            return self.given_after(wanted, held, given, &Step::Element(0), entered);
+        }
+        match returned.symbol() {
+            Some(symbol)
+                if symbol.flags().intersects(
+                    SymbolFlags::TypeLiteral | SymbolFlags::ObjectLiteral | SymbolFlags::Function,
+                ) =>
+            {
+                self.given_to_parts(wanted, returned, given, entered)
+            }
+            Some(symbol) => self.given_to_arguments(wanted, symbol, returned, given, entered),
+            None => Vec::new(),
+        }
+    }
+
+    fn given_within(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        if returned.flags().intersects(TypeFlags::TypeParameter) {
+            let is_wanted = returned.symbol() == Some(wanted);
+            return is_wanted.then(|| given.clone()).into_iter().collect();
+        }
+        let alias = Self::alias_of(returned);
+        if let Some(alias) = alias
+            && PASSING_ALIASES.contains(&alias.name())
+        {
+            return self
+                .arguments_of(returned)
+                .iter()
+                .flat_map(|&passed| self.given_within(wanted, passed, given, entered))
+                .collect();
+        }
+        let named = alias.or_else(|| returned.symbol()).ok_or(returned);
+        if entered.contains(&(named, given.node)) {
+            return Vec::new();
+        }
+        entered.push((named, given.node));
+        let mut found = alias.map_or_else(Vec::new, |alias| {
+            self.given_to_arguments(wanted, alias, returned, given, entered)
+        });
+        if found.is_empty() {
+            found = self.given_to_structure(wanted, returned, given, entered);
+        }
+        entered.pop();
+        found
+    }
+
+    pub fn given_to(
+        &mut self,
+        wanted: P<Symbol>,
+        returned: P<Type>,
+        given: &Written,
+    ) -> Vec<Written> {
+        self.given_within(wanted, returned, given, &mut Vec::new())
+    }
+}

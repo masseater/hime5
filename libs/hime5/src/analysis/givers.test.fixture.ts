@@ -947,6 +947,213 @@ export const b = (): Status => made<Status>()("paid");
     },
     expected: ["src/use.ts:5 owned-literal", "src/use.ts:6 owned-literal"],
   },
+  {
+    name: "the member of a result that a call gives",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Kind, Status } from "./owners.ts";
+interface Ok<Value> { readonly isOk: true; readonly value: Value }
+interface Failed<Reason> { readonly isOk: false; readonly reason: Reason }
+type Result<Value, Reason> = Ok<Value> | Failed<Reason>;
+type Settled<Value, Reason> = { readonly isOk: true; readonly value: Value } | { readonly isOk: false; readonly reason: Reason };
+const ok = <Value>(value: Value): Ok<Value> => ({ isOk: true, value });
+const failed = <Reason>(reason: Reason): Failed<Reason> => ({ isOk: false, reason });
+const settled = <Value>(value: Value): Settled<Value, never> => ({ isOk: true, value });
+const listed = <Value>(value: Value) => [value];
+export const a = (): Result<Status, Kind> => ok("paid");
+export const b = (): Result<string, Kind> => ok("card");
+export const c = (): Result<Status, Kind> => failed("card");
+export const d = (): Settled<Status, Error> => settled("paid");
+export const e = (): readonly Status[] => listed("paid");
+`,
+    },
+    expected: [
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+    ],
+  },
+  {
+    name: "a property of an interface that a generic call hands on",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Kind, Status } from "./owners.ts";
+interface Order { readonly id: string; readonly status: Status }
+type Change = { readonly of: "order"; readonly to: Status } | { readonly of: "method"; readonly to: Kind };
+interface Head { readonly "x-status": Status; readonly "x-kind": Kind }
+export const a = (ids: readonly string[]): readonly Order[] => ids.map((id) => ({ id, status: "draft" }));
+export const b: Order = Object.freeze({ id: "draft", status: "draft" });
+export const c = (): Promise<Order> => Promise.resolve({ id: "1", status: "draft" });
+export const d = (ids: readonly string[]): readonly Change[] => ids.map(() => ({ of: "method", to: "card" }));
+export const e: Head = { "x-status": "paid", "x-kind": "card" };
+export const f: Head = Object.freeze({ ["x-status"]: "paid", "x-kind": "row" });
+export const g = (head: Head): boolean => head["x-status"] === "paid";
+export const h = ({ "x-kind": kind = "card" }: Partial<Head>): string => kind;
+export const i: Readonly<Record<string, Status>> = Object.freeze({ red: "draft", green: "paid" });
+`,
+    },
+    expected: [
+      "src/use.ts:2 concept-tag",
+      "src/use.ts:3 concept-tag",
+      "src/use.ts:4 concept-tag",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:13 owned-literal",
+    ],
+  },
+  {
+    name: "the part of a place among owners of equal values",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type Scheme = "light" | "dark";
+export declare class Subject<Value> { constructor(value: Value); next(value: Value): void; readonly value: Value }
+`,
+      "src/use.ts": `import type { Scheme } from "themer";
+import type { Print, Theme } from "./owners.ts";
+export const a = (themes: readonly Theme[]): readonly Scheme[] => themes.map((theme) => (theme === "dark" ? "dark" : "light"));
+export const b = (themes: readonly Theme[]): readonly Print[] => themes.map(() => "light");
+export const c: Record<Theme, Scheme> = { light: "light", dark: "dark" };
+export const d: Record<Theme, Print> = { light: "light", dark: "dark" };
+export const e: ReadonlyMap<Theme, Print> = new Map([["light", "dark"]]);
+export const f: readonly [Theme, Scheme] = ["light", "light"];
+export const g = (themes: readonly Theme[]): Print => themes.reduce<Print>((last, theme) => (theme === "dark" ? "dark" : last), "light");
+export const h = (given: ReadonlyMap<Theme, Print>): boolean => given.get("light") === "dark";
+export const i = (given: Record<Theme, Scheme>, theme: Theme): boolean => given[theme] === "dark";
+export const j = (given: ReadonlyMap<Theme, Print>): void => { given.forEach((print, theme) => { if (print === "light" && theme === "dark") { given.keys(); } }); };
+`,
+    },
+    expected: [
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:12 owned-literal",
+    ],
+  },
+  {
+    name: "a value given to the constructor or a method of a generic class",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type Scheme = "light" | "dark";
+export declare class Subject<Value> { constructor(value: Value); next(value: Value): void; readonly value: Value }
+`,
+      "src/use.ts": `import { Subject } from "themer";
+import type { Status } from "./owners.ts";
+class Signal<Value> { public readonly value: Value; public constructor(value: Value) { this.value = value; } }
+export const a: Subject<Status> = new Subject("draft");
+export const b = (): Signal<Status> => new Signal("paid");
+export const c = (subject: Subject<Status>): void => { subject.next("paid"); };
+export const d = (subject: Subject<Status>): boolean => subject.value === "paid";
+`,
+    },
+    expected: [
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+    ],
+  },
+  {
+    name: "a value handed on by an asynchronous call",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+declare const save: () => Promise<boolean>;
+declare const transaction: <Done>(run: () => Promise<Done>) => Promise<Done>;
+export const a = async (): Promise<Status> => transaction(async () => { const isSaved = await save(); return isSaved ? "paid" : "draft"; });
+export const b = async (): Promise<void> => { const status: Status = await transaction(async () => "paid"); await transaction(async () => status); };
+export const c = (): Promise<Status> => save().then((isSaved) => (isSaved ? "paid" : "draft"));
+export const d = async (find: () => Promise<Status>): Promise<Status> => find().catch(() => "draft");
+export const e = async (): Promise<{ readonly status: Status }> => ({ status: await transaction(async () => "paid") });
+`,
+    },
+    expected: [
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+    ],
+  },
+  {
+    name: "types that hold themselves on the way to a place",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+/** @hime5 u.json */
+export type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
+type Tree<Value> = Value | readonly Tree<Value>[] | { readonly next: Tree<readonly Value[]> };
+type Turning = { readonly next: Turning["next"] };
+type Mapped<Value> = { readonly [Key in "next" | "value"]: Mapped<Mapped<Value>>[Key] };
+const toJson = <Value>(value: Value): Json => JSON.parse(JSON.stringify(value)) as Json;
+const grown = <Value>(value: Value): Tree<Value> => value;
+export const a = (id: number): Json => toJson({ id, status: "paid" });
+export const b = (): Tree<Status> => grown("paid");
+export const c = (): Turning => Object.freeze({ next: { next: "paid" } });
+export const d: Mapped<Status> = [[async () => "paid"]];
+`,
+    },
+    expected: ["src/use.ts:5 concept-tag", "src/use.ts:10 owned-literal"],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

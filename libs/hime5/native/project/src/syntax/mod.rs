@@ -183,6 +183,18 @@ pub fn display_name(symbol: P<Symbol>) -> std::borrow::Cow<'static, str> {
     std::borrow::Cow::Borrowed(name)
 }
 
+pub fn stated_name_of(name: P<Node>) -> Option<std::borrow::Cow<'static, str>> {
+    tsrs_ast::try_get_text_of_property_name(name).map(Into::into)
+}
+
+pub fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
+    variable
+        .parent()?
+        .parent()
+        .filter(|statement| statement.kind() == Kind::ForOfStatement)
+        .map(|statement| statement.as_for_in_or_of_statement().expression)
+}
+
 pub fn without_const_assertions(mut node: P<Node>) -> P<Node> {
     while let Some(parent) = node.parent().filter(|&parent| {
         parent.kind() == Kind::ParenthesizedExpression || tsrs_ast::is_const_assertion(parent)
