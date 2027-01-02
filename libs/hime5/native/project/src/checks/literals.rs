@@ -7,7 +7,7 @@ use tsrs_core::P;
 use super::copy_of;
 use super::sites::{Site, enclosing_declaration_of};
 use crate::concepts::{Holder, Holders, Lookup, Project, ProjectFile, owner_spans_in};
-use crate::reader::Reader;
+use crate::reader::{Reader, asserted_annotation_of};
 use crate::syntax::{self, Spans, is_module_specifier, source_file_of, types_written_on};
 
 const MAP: &str = "Map";
@@ -139,6 +139,10 @@ fn map_of(entries: P<Node>) -> Option<P<Node>> {
 }
 
 fn is_listed_in_its_own_set(reader: &mut Reader<'_>, literal: P<Node>) -> bool {
+    let asserted = asserted_annotation_of(literal);
+    if asserted.is_some_and(|annotation| reader.names_a_declaration(annotation)) {
+        return false;
+    }
     let Some(holder) = holder_of(literal) else {
         return false;
     };
