@@ -1,4 +1,5 @@
 import type { defineLinter } from "@r_masseater/vpa-lintframe";
+import { Schema } from "effect";
 import type { Effect } from "effect";
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
@@ -8,61 +9,74 @@ type RuleOptions = Effect.Success<
 >[number]["options"];
 
 /** @hime5 hime5.types.concept-value */
-export type ConceptValue = string | number;
+const StatedValue = Schema.Union([Schema.String, Schema.Finite]);
 
 /** @hime5 hime5.types.concept */
-interface ConceptEntry {
-  readonly id: string;
-  readonly name: string;
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-  readonly package?: string;
-  readonly upstream: boolean;
-}
+const ConceptEntry = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  file: Schema.String,
+  line: Schema.Finite,
+  column: Schema.Finite,
+  package: Schema.optionalKey(Schema.String),
+  upstream: Schema.Boolean,
+});
 
 /** @hime5 hime5.types.owner */
-interface OwnerEntry extends ConceptEntry {
-  readonly values: readonly ConceptValue[];
-}
+const OwnerEntry = Schema.Struct({
+  ...ConceptEntry.fields,
+  values: Schema.Array(StatedValue),
+});
 
 /** @hime5 hime5.types.finding */
-interface Finding {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-  readonly message: string;
-  readonly fix?: { readonly start: number; readonly end: number; readonly text: string };
-}
+const Finding = Schema.Struct({
+  file: Schema.String,
+  line: Schema.Finite,
+  column: Schema.Finite,
+  message: Schema.String,
+  fix: Schema.optionalKey(
+    Schema.Struct({ start: Schema.Finite, end: Schema.Finite, text: Schema.String }),
+  ),
+});
+
+/** @hime5 hime5.types.problem-rule */
+const ProblemRule = Schema.Literals([
+  "concept-name",
+  "concept-tag",
+  "duplicate-text",
+  "duplicate-value-set",
+  "hand-written-names",
+  "library-shape",
+  "library-value-set",
+  "owned-literal",
+  "owner-annotation",
+  "owner-extension",
+  "owner-value-set",
+  "renamed-type",
+  "shared-literal",
+]);
 
 /** @hime5 hime5.types.problem */
-export interface Problem extends Finding {
-  readonly rule:
-    | "concept-name"
-    | "concept-tag"
-    | "duplicate-text"
-    | "duplicate-value-set"
-    | "hand-written-names"
-    | "library-shape"
-    | "library-value-set"
-    | "owned-literal"
-    | "owner-annotation"
-    | "owner-extension"
-    | "owner-value-set"
-    | "renamed-type"
-    | "shared-literal";
-}
+const ReportedProblem = Schema.Struct({ ...Finding.fields, rule: ProblemRule });
+
+export type Problem = typeof ReportedProblem.Type;
+
+/** @hime5 hime5.types.answer */
+export const Answer = Schema.Struct({
+  concepts: Schema.Array(ConceptEntry),
+  owners: Schema.Array(OwnerEntry),
+  problems: Schema.Array(ReportedProblem),
+  unread: Schema.Array(Schema.String),
+  faults: Schema.Array(Schema.String),
+});
 
 /** @hime5 hime5.types.concepts */
-export interface Concepts {
+export interface Concepts extends Omit<typeof Answer.Type, "unread" | "faults"> {
   readonly root: string;
-  readonly concepts: readonly ConceptEntry[];
-  readonly owners: readonly OwnerEntry[];
-  readonly problems: readonly Problem[];
 }
 
 /** @hime5 hime5.types.rule */
 export interface Rule extends RuleMeta {
   readonly reports?: Problem["rule"];
-  readonly check: (concepts: Concepts, options: RuleOptions) => readonly Finding[];
+  readonly check: (concepts: Concepts, options: RuleOptions) => readonly (typeof Finding.Type)[];
 }

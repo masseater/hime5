@@ -64,6 +64,11 @@ impl Hash for Value<'_> {
 
 impl Value<'_> {
     #[must_use]
+    pub fn finite(number: f64) -> Option<Self> {
+        number.is_finite().then_some(Self::Number(number))
+    }
+
+    #[must_use]
     pub fn may_coincide(self) -> bool {
         match self {
             Self::Text(text) => !is_name(text),

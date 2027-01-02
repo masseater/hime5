@@ -14,7 +14,6 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      verify: { command: [], dependsOn: ["build"] },
       ...(await addonTasks({
         directory: import.meta.dirname,
         command: "build-addon",

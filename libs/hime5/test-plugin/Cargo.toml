@@ -12,8 +12,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 hime5-core = { path = "../crate" }
-mimalloc = { version = "=3.7.3", features = ["local_dynamic_tls"] }
-serde = { version = "=1.0.230", features = ["derive"] }
+mimalloc = { workspace = true, features = ["local_dynamic_tls"] }
+serde = { workspace = true, features = ["derive"] }
 
 [lints]
 workspace = true

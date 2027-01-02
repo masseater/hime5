@@ -1216,4 +1216,23 @@ export const TOOLS: ReadonlySet<string> = new Set(["write", "edit"]);
       'src/use.ts:1 owner-value-set The values "edit" | "write" are owned by o.tools (TOOLS) at src/owners.ts:2. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
     ],
   },
+  {
+    name: "an owner that holds a number no JSON can write",
+    files: {
+      "src/owners.ts": `/** @hime5 o.limits */
+export const LIMITS = [1e999, -1e999, 2] as const;
+/** @hime5 o.bound */
+export type Bound = 1e999 | "none";
+/** @hime5 o.sizes */
+export const SIZES = [8, 16] as const;
+`,
+      "src/use.ts": `/** @hime5 u.limits */
+export const limits = [1e999, -1e999, 2] as const;
+export const size = (given: 8 | 16): boolean => given === 8;
+`,
+    },
+    expected: [
+      "src/use.ts:3 duplicate-value-set The values 8 | 16 are the values of o.sizes at src/owners.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.",
+    ],
+  },
 ];

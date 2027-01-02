@@ -1,10 +1,8 @@
 import { assert, layer } from "@effect/vitest";
 import { nodeServicesLayer } from "@r_masseater/repo-kit/node-repository-files";
-import type { defineTool } from "@r_masseater/vpa";
 import { lintFiles, testRepository } from "@r_masseater/vpa-lintframe/testing";
 import { checkTool } from "@r_masseater/vpa/run";
 import { Array as Arr, Effect, String as Str, pipe } from "effect";
-import type { Scope } from "effect";
 import { TestClock } from "effect/testing";
 
 import { definePlugin, defineRule, hime5, nativePlugin } from "./hime5.ts";
@@ -14,13 +12,6 @@ type Hime5Settings = ReturnType<typeof hime5>["settings"]["Type"];
 type Rule = Parameters<typeof defineRule>[0];
 
 type Findings = Effect.Success<ReturnType<typeof lintFiles>>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
-
-/** @hime5 hime5.test.boundary.fixture-services */
-type FixtureServices = ToolServices | Scope.Scope;
 
 /** @hime5 hime5.test.boundary.files */
 const FILES = {
@@ -266,18 +257,17 @@ const UNREAD_CASES: readonly UnreadCase[] = [
   },
 ];
 
-const refusesUnread = ({ files, given }: UnreadCase): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* refuse() {
-    const settings: Hime5Settings = {
-      plugins: { local },
-      rules: { "local/concept-tag": "error" },
-    };
-    const failure = yield* linted({ files, settings, selected: given }).pipe(
-      Effect.flip,
-      Effect.orDie,
-    );
-    assert.isTrue(Str.includes("対象の TypeScript ファイル 1 個を読めない")(failure.message));
-  });
+const refusesUnread = Effect.fn(function* refusesUnread({ files, given }: UnreadCase) {
+  const settings: Hime5Settings = {
+    plugins: { local },
+    rules: { "local/concept-tag": "error" },
+  };
+  const failure = yield* linted({ files, settings, selected: given }).pipe(
+    Effect.flip,
+    Effect.orDie,
+  );
+  assert.isTrue(Str.includes("対象の TypeScript ファイル 1 個を読めない")(failure.message));
+});
 
 layer(nodeServicesLayer)("hime5", (it) => {
   it.effect("refuses to run without a rule", () => refusesNoRules);
