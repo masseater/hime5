@@ -19,6 +19,8 @@ pub enum Step {
     Property(Cow<'static, str>, Option<P<Node>>),
     Element(usize),
     Argument(usize),
+    Parameter(usize),
+    Parameters,
     Returned,
 }
 
@@ -154,6 +156,19 @@ fn called_type_in(declaration: P<Node>) -> Option<P<Node>> {
         .find(|member| member.kind() == Kind::CallSignature)
 }
 
+const fn is_function(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::ArrowFunction
+            | Kind::CallSignature
+            | Kind::FunctionDeclaration
+            | Kind::FunctionExpression
+            | Kind::FunctionType
+            | Kind::MethodDeclaration
+            | Kind::MethodSignature
+    )
+}
+
 fn literal_key_of(access: P<Node>) -> Option<Cow<'static, str>> {
     let index = access.as_indexed_access_type_node().index_type;
     (index.kind() == Kind::LiteralType)
@@ -205,6 +220,12 @@ impl Reader<'_> {
             [passed] if PASSING_TYPES.contains(&symbol.name()) => self.resolved_type(passed),
             _ => written.clone(),
         }
+    }
+
+    pub fn is_aliased(&mut self, written: &Written) -> bool {
+        self.referenced(written.node)
+            .and_then(alias_declaration_of)
+            .is_some()
     }
 
     pub fn unaliased(&mut self, written: &Written) -> Option<Written> {
@@ -311,7 +332,29 @@ impl Reader<'_> {
         Some(self.bound(owner.type_parameters(), &base))
     }
 
-    fn members_named(&mut self, written: &Written, name: &str) -> Vec<Written> {
+    fn bound_at(&mut self, declaration: P<Node>, written: &Written) -> Option<Bindings> {
+        let holder = declaration.parent()?;
+        let owner = if holder.kind() == Kind::Constructor {
+            holder.parent()?
+        } else {
+            holder
+        };
+        match owner.kind() {
+            Kind::ClassDeclaration | Kind::InterfaceDeclaration => self.bound_in(owner, written),
+            _ => (owner == written.node).then(|| Rc::clone(&written.bindings)),
+        }
+    }
+
+    fn inherited_members(&mut self, written: &Written, step: &Step) -> Vec<Written> {
+        let mut bases = self.bases_of(written);
+        bases.retain(|base| !self.is_aliased(base));
+        bases
+            .iter()
+            .flat_map(|base| self.parts_once_entered(base, step))
+            .collect()
+    }
+
+    fn members_named(&mut self, written: &Written, name: &str, step: &Step) -> Vec<Written> {
         let t = self.type_from(written.node);
         let declarations = self
             .property_of(t, name)
@@ -319,25 +362,27 @@ impl Reader<'_> {
         if declarations.is_empty() {
             return self.types_within(written, indexed_type_in);
         }
-        declarations
-            .iter()
-            .filter_map(|&declaration| {
-                let node = match declaration.kind() {
-                    Kind::MethodSignature | Kind::MethodDeclaration => declaration,
-                    _ => annotation_of(declaration)?,
-                };
-                let owner = declaration.parent()?;
-                let is_named = matches!(
-                    owner.kind(),
-                    Kind::ClassDeclaration | Kind::InterfaceDeclaration
-                );
-                let bindings = is_named.then(|| self.bound_in(owner, written)).flatten();
-                Some(Written {
-                    node,
-                    bindings: bindings.unwrap_or_else(|| Rc::clone(&written.bindings)),
-                })
-            })
-            .collect()
+        let mut members = Vec::new();
+        let mut is_inherited = false;
+        for &declaration in declarations {
+            let node = match declaration.kind() {
+                Kind::MethodSignature | Kind::MethodDeclaration => Some(declaration),
+                _ => annotation_of(declaration),
+            };
+            let bindings = self.bound_at(declaration, written);
+            is_inherited |= bindings.is_none();
+            members.extend(node.map(|node| Written {
+                node,
+                bindings: bindings.unwrap_or_else(|| Rc::clone(&written.bindings)),
+            }));
+        }
+        if is_inherited {
+            let inherited = self.inherited_members(written, step);
+            if !inherited.is_empty() {
+                return inherited;
+            }
+        }
+        members
     }
 
     fn types_within(
@@ -400,13 +445,37 @@ impl Reader<'_> {
         held
     }
 
-    fn returned_by(&mut self, function: &Written) -> Vec<Written> {
-        let called = if tsrs_ast::is_function_like(function.node) {
-            vec![function.clone()]
-        } else {
-            self.types_within(function, called_type_in)
+    fn called_by(&mut self, function: &Written) -> Vec<Written> {
+        if tsrs_ast::is_function_like(function.node) {
+            return vec![function.clone()];
+        }
+        self.types_within(function, called_type_in)
+    }
+
+    fn parameter_of(&mut self, called: &Written, index: usize) -> Vec<Written> {
+        let Some((parameter, annotation)) = syntax::parameter_at(called.node, index)
+            .and_then(|parameter| Some((parameter, parameter.type_node()?)))
+        else {
+            return Vec::new();
         };
+        let annotated = called.beside(annotation);
+        if !syntax::is_rest(parameter) {
+            return vec![annotated];
+        }
+        let position = syntax::position_within(parameter, index);
+        self.parts_after(&annotated, &Step::Element(position))
+    }
+
+    fn parameters_by(&mut self, function: &Written, index: usize) -> Vec<Written> {
+        let called = self.called_by(function);
         called
+            .iter()
+            .flat_map(|called| self.parameter_of(called, index))
+            .collect()
+    }
+
+    fn returned_by(&mut self, function: &Written) -> Vec<Written> {
+        self.called_by(function)
             .iter()
             .filter_map(|called| Some(called.beside(called.node.type_node()?)))
             .collect()
@@ -447,8 +516,11 @@ impl Reader<'_> {
                 | Kind::ExpressionWithTypeArguments
                 | Kind::ClassDeclaration,
                 Step::Property(name, _),
-            ) => self.members_named(written, name),
+            ) => self.members_named(written, name, step),
             (_, Step::Returned) => self.returned_by(written),
+            (_, Step::Parameter(index)) => self.parameters_by(written, *index),
+            (_, Step::Parameters) => self.called_by(written),
+            (kind, Step::Element(index)) if is_function(kind) => self.parameter_of(written, *index),
             _ => Vec::new(),
         }
     }
@@ -465,13 +537,10 @@ impl Reader<'_> {
     }
 
     fn admits(&mut self, written: &Written, object: P<Node>, wanted: &str) -> bool {
-        object
-            .properties()
-            .iter()
-            .filter(|property| property.kind() == Kind::PropertyAssignment)
-            .filter_map(|property| {
-                let name = syntax::stated_name_of(property.name()?)?;
-                let value = syntax::literal_value_at(property.initializer()?)?;
+        syntax::values_given_in(object)
+            .into_iter()
+            .filter_map(|(name, given)| {
+                let value = syntax::literal_value_at(given)?;
                 (name != wanted).then_some((name, value))
             })
             .all(|(name, value)| {
@@ -488,11 +557,7 @@ impl Reader<'_> {
         let mut branches: Vec<_> = self
             .unfolded(written)
             .into_iter()
-            .filter(|branch| {
-                self.referenced(branch.node)
-                    .and_then(alias_declaration_of)
-                    .is_none()
-            })
+            .filter(|branch| !self.is_aliased(branch))
             .collect();
         if let Step::Property(name, Some(object)) = step
             && branches.len() > 1

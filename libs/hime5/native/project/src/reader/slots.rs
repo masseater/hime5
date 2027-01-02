@@ -8,7 +8,6 @@ use super::values::{literals_of, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
-const RECEIVER: &str = "this";
 
 pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     matches!(
@@ -64,7 +63,7 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
 pub fn calling(argument: P<Node>) -> Option<P<Node>> {
     argument
         .parent()
-        .filter(|&call| syntax::is_call(call) && call.arguments().contains(&argument))
+        .filter(|&call| syntax::arguments_of(call).contains(&argument))
 }
 
 fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
@@ -101,10 +100,7 @@ pub fn container_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer.parent()?;
     match parent.kind() {
         Kind::ArrayLiteralExpression => Some(parent),
-        Kind::PropertyAssignment if parent.initializer() == Some(outer) => parent
-            .parent()
-            .filter(|object| object.kind() == Kind::ObjectLiteralExpression),
-        _ => None,
+        _ => syntax::object_given(outer).map(|(object, _)| object),
     }
 }
 
@@ -241,40 +237,16 @@ pub fn alias_declaration_of(alias: P<Symbol>) -> Option<P<Node>> {
         .find(|declaration| declaration.kind() == Kind::TypeAliasDeclaration)
 }
 
-pub fn is_rest(parameter: P<Node>) -> bool {
-    parameter
-        .as_parameter_declaration()
-        .dot_dot_dot_token()
-        .is_some()
-}
-
-pub fn states_its_receiver(parameter: P<Node>) -> bool {
-    parameter
-        .name()
-        .is_some_and(|name| name.kind() == Kind::Identifier && name.text() == RECEIVER)
-}
-
 impl Reader<'_> {
     pub fn argument_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
-        let call = expression
-            .parent()
-            .filter(|&parent| syntax::is_call(parent))?;
-        let index = call
-            .arguments()
+        let call = calling(expression)?;
+        let index = syntax::arguments_of(call)
             .iter()
             .position(|&argument| argument == expression)?;
         let declaration = self
             .signature_declaration(call)
             .filter(|&declaration| tsrs_ast::is_function_like(declaration))?;
-        let parameters = declaration.parameters();
-        let parameters = match parameters.split_first() {
-            Some((first, rest)) if states_its_receiver(*first) => rest,
-            _ => parameters,
-        };
-        parameters
-            .get(index)
-            .or_else(|| parameters.last().filter(|&&last| is_rest(last)))
-            .copied()
+        syntax::parameter_at(declaration, index)
     }
 
     fn attribute_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {

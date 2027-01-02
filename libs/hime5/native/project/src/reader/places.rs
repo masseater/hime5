@@ -5,8 +5,8 @@ use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::slots::{
-    annotation_of, asserted_annotation_of, assigned_target_of, calling, is_rest,
-    returning_function_of, without_choices,
+    annotation_of, asserted_annotation_of, assigned_target_of, calling, returning_function_of,
+    without_choices,
 };
 use super::written::{Step, Written};
 use super::{Reader, vocabulary_of};
@@ -30,18 +30,8 @@ fn element_step_of(element: P<Node>) -> Option<(P<Node>, Step)> {
 }
 
 fn property_step_of(value: P<Node>) -> Option<(P<Node>, Step)> {
-    let property = if value.kind() == Kind::MethodDeclaration {
-        value
-    } else {
-        value.parent().filter(|parent| {
-            parent.kind() == Kind::PropertyAssignment && parent.initializer() == Some(value)
-        })?
-    };
-    let object = property
-        .parent()
-        .filter(|object| object.kind() == Kind::ObjectLiteralExpression)?;
-    let name = syntax::stated_name_of(property.name()?)?;
-    Some((object, Step::Property(name, Some(object))))
+    let (object, name) = syntax::object_given(value)?;
+    Some((object, Step::Property(name?, Some(object))))
 }
 
 fn is_async(function: P<Node>) -> bool {
@@ -130,7 +120,9 @@ impl Reader<'_> {
                     self.type_of(property)
                 }
                 Step::Element(_) => self.element_type_of(t)?,
-                Step::Argument(_) | Step::Returned => return None,
+                Step::Argument(_) | Step::Parameter(_) | Step::Parameters | Step::Returned => {
+                    return None;
+                }
             };
         }
         Some(t)
@@ -170,7 +162,13 @@ impl Reader<'_> {
         }
     }
 
-    fn places_in_call(&mut self, call: P<Node>, argument: P<Node>, steps: &[Step]) -> Places {
+    fn places_in_call(
+        &mut self,
+        call: P<Node>,
+        argument: P<Node>,
+        value: P<Node>,
+        steps: &[Step],
+    ) -> Places {
         let Some((slot, annotation)) = self
             .argument_slot(argument)
             .and_then(|slot| Some((slot, annotation_of(slot)?)))
@@ -180,10 +178,12 @@ impl Reader<'_> {
         let Some(function) = slot.parent() else {
             return Places::default();
         };
-        let taken = self.annotated_by(call, function, annotation);
+        let taken = self.inferred_by(call, function, annotation, Some(value));
         let mut inward = steps.to_vec();
-        if is_rest(slot) {
-            inward.push(Step::Element(0));
+        if syntax::is_rest(slot) {
+            let given = syntax::arguments_of(call).iter();
+            let index = given.take_while(|&&given| given != argument).count();
+            inward.push(Step::Element(syntax::position_within(slot, index)));
         }
         inward.reverse();
         let (parts, open) = self.reached_by(&taken, &inward);
@@ -203,6 +203,7 @@ impl Reader<'_> {
         let Some(&(wanted, left)) = open.iter().min_by_key(|(_, left)| left) else {
             return Places {
                 parts: if is_filled { filled } else { parts },
+                is_handed: true,
                 ..Places::default()
             };
         };
@@ -230,7 +231,7 @@ impl Reader<'_> {
         }
     }
 
-    fn anchors_of(&mut self, outer: P<Node>, steps: &[Step]) -> Option<Places> {
+    fn anchors_of(&mut self, outer: P<Node>, value: P<Node>, steps: &[Step]) -> Option<Places> {
         let mut inward = steps.to_vec();
         let mut anchors = Vec::new();
         if let Some(asserted) = asserted_annotation_of(outer) {
@@ -241,7 +242,7 @@ impl Reader<'_> {
             inward.extend(wrapped_step_of(outer, function));
             anchors.push(Written::new(returned));
         } else if let Some(call) = calling(outer) {
-            return Some(self.places_in_call(call, outer, steps));
+            return Some(self.places_in_call(call, outer, value, steps));
         } else if let Some(target) = assigned_target_of(outer) {
             anchors = self.written_at(target);
         } else if let Some(element) = defaulted_by(outer) {
@@ -280,9 +281,10 @@ impl Reader<'_> {
     pub fn places_of(&mut self, expression: P<Node>) -> Places {
         let mut steps = Vec::new();
         let mut passed = Vec::new();
-        let mut outer = without_choices(expression);
+        let value = without_choices(expression);
+        let mut outer = value;
         let found = loop {
-            if let Some(places) = self.anchors_of(outer, &steps) {
+            if let Some(places) = self.anchors_of(outer, value, &steps) {
                 break places;
             }
             passed.push((outer, steps.clone()));

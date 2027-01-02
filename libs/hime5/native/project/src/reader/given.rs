@@ -1,6 +1,6 @@
 use rustc_hash::FxHashSet;
 use tsrs_ast::{Node, Symbol, SymbolFlags};
-use tsrs_checker::{ObjectFlags, SignatureKind, Type, TypeFlags};
+use tsrs_checker::{ObjectFlags, Signature, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
 use super::Reader;
@@ -71,18 +71,37 @@ impl Reader<'_> {
         }
         let others: Vec<_> = unfolded
             .into_iter()
-            .filter(|written| {
-                let is_alias = self
-                    .referenced(written.node)
-                    .and_then(alias_declaration_of)
-                    .is_some();
-                !is_alias && !written.arguments().is_empty()
-            })
+            .filter(|written| !self.is_aliased(written) && !written.arguments().is_empty())
             .collect();
         match &others[..] {
             [only] if only.arguments().len() == count => others,
             _ => Vec::new(),
         }
+    }
+
+    fn given_to_signature(
+        &mut self,
+        wanted: P<Symbol>,
+        signature: P<Signature>,
+        given: &Written,
+        entered: &mut Entered,
+    ) -> Vec<Written> {
+        let result = self
+            .checker
+            .get_return_type_of_signature_exported(signature);
+        let mut found = self.given_after(wanted, result, given, &Step::Returned, entered);
+        let parameters = signature.parameters();
+        for (index, &parameter) in parameters.iter().enumerate() {
+            let t = self.type_of(parameter);
+            let is_rest = signature.has_rest_parameter() && index + 1 == parameters.len();
+            let step = if is_rest && index == 0 {
+                Step::Parameters
+            } else {
+                Step::Parameter(index)
+            };
+            found.extend(self.given_after(wanted, t, given, &step, entered));
+        }
+        found
     }
 
     fn given_to_parts(
@@ -93,10 +112,7 @@ impl Reader<'_> {
         entered: &mut Entered,
     ) -> Vec<Written> {
         if let Some(signature) = self.signatures_of(returned, SignatureKind::Call).first() {
-            let result = self
-                .checker
-                .get_return_type_of_signature_exported(*signature);
-            return self.given_after(wanted, result, given, &Step::Returned, entered);
+            return self.given_to_signature(wanted, *signature, given, entered);
         }
         let mut found: Vec<_> = self
             .properties_of(returned)

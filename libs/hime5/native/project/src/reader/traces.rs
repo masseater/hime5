@@ -9,7 +9,7 @@ use super::slots::{
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
 use super::values::{literal_union_of, literal_value_of, literals_of};
-use super::written::Written;
+use super::written::{Step, Written};
 use crate::syntax;
 
 type Place = [Value<'static>];
@@ -28,12 +28,12 @@ fn alternatives_to(mut expression: P<Node>) -> Vec<P<Node>> {
 }
 
 fn sources_of(call: P<Node>) -> Vec<P<Node>> {
-    let callee = call.expression().and_then(|callee| match callee.kind() {
+    let callee = syntax::callee_of(call).and_then(|callee| match callee.kind() {
         Kind::PropertyAccessExpression => callee.expression(),
         Kind::Identifier | Kind::CallExpression => Some(callee),
         _ => None,
     });
-    let arguments = call.arguments().iter().copied();
+    let arguments = syntax::arguments_of(call).iter().copied();
     callee.into_iter().chain(arguments).collect()
 }
 
@@ -269,7 +269,14 @@ impl Reader<'_> {
         let held = self.type_from(access.object_type);
         let index = self.type_from(access.index_type);
         let property = match literal_value_of(index) {
-            Some(Value::Text(name)) => self.property_of(held, name),
+            Some(Value::Text(name)) => {
+                let object = Written::new(access.object_type);
+                let parts = self.parts_after(&object, &Step::Property(name.into(), None));
+                if self.trace_written(&parts, values, trace) {
+                    return;
+                }
+                self.property_of(held, name)
+            }
             _ => None,
         };
         let declarations = property.map_or(&[][..], |property| property.declarations());
@@ -518,9 +525,9 @@ impl Reader<'_> {
             return is_open;
         }
         match declaration.kind() {
-            Kind::PropertyAssignment => {
-                if let Some(initializer) = declaration.initializer() {
-                    self.trace_field(initializer, place, trace);
+            Kind::PropertyAssignment | Kind::ShorthandPropertyAssignment => {
+                if let Some(given) = syntax::value_given_by(declaration) {
+                    self.trace_field(given, place, trace);
                 }
             }
             Kind::VariableDeclaration => {
@@ -540,7 +547,7 @@ impl Reader<'_> {
 
     fn declared_values_at(&mut self, expression: P<Node>) -> Vec<Value<'static>> {
         let declared = match expression.kind() {
-            Kind::Identifier | Kind::PropertyAccessExpression => self.symbol_at(expression),
+            Kind::Identifier | Kind::PropertyAccessExpression => self.value_symbol_at(expression),
             _ => None,
         };
         let t = match declared {
@@ -557,7 +564,7 @@ impl Reader<'_> {
             | Kind::ElementAccessExpression
             | Kind::PropertyAccessExpression => true,
             Kind::Identifier => self
-                .symbol_at(expression)
+                .value_symbol_at(expression)
                 .and_then(|symbol| symbol.value_declaration())
                 .is_some_and(|declaration| {
                     declaration.kind() == Kind::BindingElement
@@ -657,7 +664,7 @@ impl Reader<'_> {
     }
 
     fn copied_value_of(&mut self, name: P<Node>) -> Option<P<Node>> {
-        let declaration = self.symbol_at(name)?.value_declaration()?;
+        let declaration = self.value_symbol_at(name)?.value_declaration()?;
         let is_copy = declaration.kind() == Kind::VariableDeclaration
             && declaration.type_node().is_none()
             && declaration.name()?.kind() == Kind::Identifier;
@@ -678,7 +685,7 @@ impl Reader<'_> {
     }
 
     fn trace_name(&mut self, expression: P<Node>, place: &Place, trace: &mut Trace) {
-        let Some(symbol) = self.symbol_at(expression) else {
+        let Some(symbol) = self.value_symbol_at(expression) else {
             return;
         };
         let constant = symbol
