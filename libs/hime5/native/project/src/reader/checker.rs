@@ -179,17 +179,10 @@ impl<'checker> Reader<'checker> {
     }
 
     pub fn type_from(&mut self, type_node: P<Node>) -> P<Type> {
-        match type_node.kind() {
-            Kind::ArrayLiteralExpression
-            | Kind::ArrowFunction
-            | Kind::ClassDeclaration
-            | Kind::FunctionDeclaration
-            | Kind::FunctionExpression
-            | Kind::MethodDeclaration
-            | Kind::MethodSignature
-            | Kind::NewExpression
-            | Kind::ObjectLiteralExpression => self.type_at(type_node),
-            _ => self.checker.get_type_from_type_node_exported(type_node),
+        if tsrs_ast::is_type_node(type_node) {
+            self.checker.get_type_from_type_node_exported(type_node)
+        } else {
+            self.type_at(type_node)
         }
     }
 

@@ -107,18 +107,14 @@ impl Reader<'_> {
     }
 
     fn is_derivation_utility(&mut self, type_node: P<Node>) -> bool {
-        if type_node.kind() != Kind::TypeReference {
-            return false;
-        }
-        self.symbol_at(type_node.as_type_reference_node().type_name)
-            .is_some_and(|symbol| {
-                symbol.declarations().iter().any(|&declaration| {
-                    declaration.kind() == Kind::TypeAliasDeclaration
-                        && syntax::is_generic(declaration)
-                        && !is_record_utility(declaration)
-                        && self.is_default_library(declaration)
-                })
+        self.referenced(type_node).is_some_and(|symbol| {
+            symbol.declarations().iter().any(|&declaration| {
+                declaration.kind() == Kind::TypeAliasDeclaration
+                    && syntax::is_generic(declaration)
+                    && !is_record_utility(declaration)
+                    && self.is_default_library(declaration)
             })
+        })
     }
 
     fn inner_type_of(&mut self, type_node: P<Node>) -> Option<P<Node>> {
@@ -128,7 +124,9 @@ impl Reader<'_> {
                 let operator = type_node.as_type_operator_node();
                 (operator.operator == Kind::KeyOfKeyword).then_some(operator.type_)
             }
-            Kind::TypeReference if self.is_derivation_utility(type_node) => {
+            Kind::ExpressionWithTypeArguments | Kind::TypeReference
+                if self.is_derivation_utility(type_node) =>
+            {
                 type_node.type_arguments().first().copied()
             }
             _ => None,
@@ -136,8 +134,10 @@ impl Reader<'_> {
     }
 
     fn is_plain_contract(&mut self, type_node: P<Node>) -> bool {
-        type_node.kind() == Kind::TypeReference
-            && type_node.type_arguments().is_empty()
+        matches!(
+            type_node.kind(),
+            Kind::ExpressionWithTypeArguments | Kind::TypeReference
+        ) && type_node.type_arguments().is_empty()
             && self.references_a_contract(type_node)
     }
 
@@ -158,15 +158,9 @@ impl Reader<'_> {
     }
 
     fn extends_a_contract(&mut self, interface: P<Node>) -> bool {
-        interface
-            .as_interface_declaration()
-            .heritage_clauses
-            .is_some_and(|clauses| {
-                clauses.nodes().iter().any(|&clause| {
-                    clause.as_heritage_clause().token == Kind::ExtendsKeyword
-                        && self.references_a_contract(clause)
-                })
-            })
+        tsrs_ast::get_extends_heritage_clause_elements(interface)
+            .iter()
+            .any(|&base| self.is_derived_node(base, true))
     }
 
     pub fn is_derived_type(&mut self, declaration: P<Node>) -> bool {

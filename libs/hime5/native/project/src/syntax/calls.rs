@@ -141,3 +141,12 @@ pub fn value_given_by(property: P<Node>) -> Option<P<Node>> {
     }
     property.initializer()
 }
+
+pub fn parameters_filled_by(function: P<Node>) -> &'static [P<Node>] {
+    if function.kind() != Kind::Constructor {
+        return function.type_parameters();
+    }
+    function
+        .parent()
+        .map_or(&[], |class| class.type_parameters())
+}

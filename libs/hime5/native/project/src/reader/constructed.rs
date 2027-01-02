@@ -60,7 +60,7 @@ impl Reader<'_> {
             }
             passed.push(class);
             reached = tsrs_ast::get_class_extends_heritage_element(class)
-                .map(|node| Written { node, bindings });
+                .map(|node| Written::bound_by(node, bindings));
         }
         Vec::new()
     }
@@ -77,9 +77,6 @@ impl Reader<'_> {
             return vec![written];
         }
         let bindings = self.inferred_types_of(expression, class.type_parameters(), None);
-        vec![Written {
-            node: class,
-            bindings: Rc::from(bindings),
-        }]
+        vec![Written::bound_by(class, Rc::from(bindings))]
     }
 }

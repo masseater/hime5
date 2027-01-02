@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
+use hime5_facts::Value;
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
@@ -10,6 +11,7 @@ use super::constructed::is_constructor;
 use super::parts::{Bindings, Step, Written, distinct};
 use super::places::element_taken_by;
 use super::slots::{annotation_of, calling, without_choices};
+use super::values::literal_value_of;
 use crate::syntax;
 
 fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
@@ -36,16 +38,6 @@ fn receiver_of(call: P<Node>, function: P<Node>) -> Option<P<Node>> {
     }
 }
 
-fn stated_key_of(access: P<Node>) -> Option<Cow<'static, str>> {
-    let key = if access.kind() == Kind::ElementAccessExpression {
-        Some(access.as_element_access_expression().argument_expression)
-            .filter(|&index| tsrs_ast::is_string_literal_like(index))
-    } else {
-        access.name()
-    }?;
-    Some(Cow::Borrowed(key.text()))
-}
-
 fn position_step_of(access: P<Node>) -> Option<Step> {
     (access.kind() == Kind::ElementAccessExpression).then(|| {
         let index = access.as_element_access_expression().argument_expression;
@@ -54,15 +46,6 @@ fn position_step_of(access: P<Node>) -> Option<Step> {
             .flatten();
         Step::Element(position.unwrap_or_default())
     })
-}
-
-fn parameters_filled_by(function: P<Node>) -> &'static [P<Node>] {
-    if function.kind() != Kind::Constructor {
-        return function.type_parameters();
-    }
-    function
-        .parent()
-        .map_or(&[], |class| class.type_parameters())
 }
 
 const fn is_held_by_callee(function: Kind) -> bool {
@@ -245,12 +228,30 @@ impl Reader<'_> {
         is_read
     }
 
+    fn key_given_to(&mut self, wanted: P<Symbol>, call: P<Node>) -> Option<Written> {
+        if !wanted.declarations().iter().copied().any(syntax::is_key) {
+            return None;
+        }
+        syntax::arguments_of(call)
+            .iter()
+            .find(|&&argument| {
+                let annotation = self.argument_slot(argument).and_then(annotation_of);
+                let named = annotation.and_then(|annotation| self.referenced(annotation));
+                let t = self.type_at(argument);
+                named == Some(wanted) && literal_value_of(t).is_some()
+            })
+            .map(|&argument| Written::new(argument))
+    }
+
     fn given_by_arguments(
         &mut self,
         wanted: P<Symbol>,
         call: P<Node>,
         besides: Option<P<Node>>,
     ) -> Option<Written> {
+        if let Some(key) = self.key_given_to(wanted, call) {
+            return Some(key);
+        }
         let mut found = Candidates::default();
         for &argument in syntax::arguments_of(call) {
             if Some(argument) == besides {
@@ -277,10 +278,7 @@ impl Reader<'_> {
             Some(held) => bindings.extend(held.iter().cloned()),
             None => bindings.extend(self.held_by_receiver(call, function)),
         }
-        Written {
-            node: annotation,
-            bindings: Rc::from(bindings),
-        }
+        Written::bound_by(annotation, Rc::from(bindings))
     }
 
     pub fn inferred_types_of(
@@ -306,17 +304,14 @@ impl Reader<'_> {
         besides: Option<P<Node>>,
     ) -> Written {
         let written = self.annotated_by(call, function, annotation);
-        let parameters = parameters_filled_by(function);
+        let parameters = syntax::parameters_filled_by(function);
         let is_stated = parameters.is_empty() || !call.type_arguments().is_empty();
         if is_stated || !self.is_open(annotation) {
             return written;
         }
         let mut bindings = written.bindings.to_vec();
         bindings.extend(self.inferred_types_of(call, parameters, besides));
-        Written {
-            node: annotation,
-            bindings: Rc::from(bindings),
-        }
+        Written::bound_by(annotation, Rc::from(bindings))
     }
 
     pub fn written_at_declaration(&mut self, declaration: P<Node>) -> Vec<Written> {
@@ -367,16 +362,34 @@ impl Reader<'_> {
         }
     }
 
+    fn written_after(&mut self, held: P<Node>, position: usize) -> Vec<Written> {
+        self.written_at_declaration(held)
+            .iter()
+            .flat_map(|held| self.unfolded(held))
+            .map(|mut held| {
+                if matches!(
+                    held.node.kind(),
+                    Kind::ArrayLiteralExpression | Kind::TupleType
+                ) {
+                    held.skipped += position;
+                }
+                held
+            })
+            .collect()
+    }
+
     fn written_for_binding(&mut self, element: P<Node>) -> Vec<Written> {
         let Some(pattern) = element.parent() else {
             return Vec::new();
         };
+        let position = pattern.elements().iter().position(|&held| held == element);
+        if element.as_binding_element().dot_dot_dot_token().is_some() {
+            return pattern.parent().map_or_else(Vec::new, |held| {
+                self.written_after(held, position.unwrap_or_default())
+            });
+        }
         let step = if pattern.kind() == Kind::ArrayBindingPattern {
-            pattern
-                .elements()
-                .iter()
-                .position(|&held| held == element)
-                .map(Step::Element)
+            position.map(Step::Element)
         } else {
             element
                 .property_name_or_name()
@@ -442,7 +455,10 @@ impl Reader<'_> {
         let called =
             calling(outer).and_then(|call| Some((call, self.signature_declaration(call)?)));
         let written = match called {
-            Some((call, function)) => self.inferred_by(call, function, annotation, Some(outer)),
+            Some((call, function)) => {
+                let taken = self.inferred_by(call, function, annotation, Some(outer));
+                self.filled_around(call, function, taken)
+            }
             None => Written::new(annotation),
         };
         let written = self.bound_by_place(outer, declared, written);
@@ -518,6 +534,7 @@ impl Reader<'_> {
             _ if tsrs_ast::is_const_assertion(expression) => expression
                 .expression()
                 .map_or_else(Vec::new, |inner| self.written_at(inner)),
+            _ if let Some(target) = syntax::assigned_by(expression) => self.written_at(target),
             _ => syntax::choices_of(expression)
                 .into_iter()
                 .flat_map(|choice| self.written_at(choice))
@@ -525,8 +542,21 @@ impl Reader<'_> {
         }
     }
 
+    fn stated_key_of(&mut self, access: P<Node>) -> Option<Cow<'static, str>> {
+        if access.kind() != Kind::ElementAccessExpression {
+            return access.name().map(|name| Cow::Borrowed(name.text()));
+        }
+        let index = access.as_element_access_expression().argument_expression;
+        let t = self.type_at(index);
+        match literal_value_of(t) {
+            Some(Value::Text(name)) => Some(name.into()),
+            _ => None,
+        }
+    }
+
     fn written_by_access(&mut self, access: P<Node>) -> Vec<Written> {
-        let step = stated_key_of(access)
+        let step = self
+            .stated_key_of(access)
             .map(|name| Step::Property(name, None))
             .or_else(|| position_step_of(access));
         let found = access
@@ -544,7 +574,7 @@ impl Reader<'_> {
     }
 
     fn narrowed(&mut self, access: P<Node>, found: Vec<Written>) -> Vec<Written> {
-        let Some((held, name)) = access.expression().zip(stated_key_of(access)) else {
+        let Some((held, name)) = access.expression().zip(self.stated_key_of(access)) else {
             return found;
         };
         let t = self.type_at(held);

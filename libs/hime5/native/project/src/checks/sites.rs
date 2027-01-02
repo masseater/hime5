@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use hime5_facts::{Naming, Value, has_text, is_subset, same_values};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
+use tsrs_checker::Type;
 use tsrs_core::P;
 
 use crate::concepts::ProjectFile;
@@ -264,7 +265,9 @@ impl Reader<'_> {
             .any(|value| {
                 self.asserts_a_finite_type(value)
                     || is_typed
-                        && (self.has_finite_context(value) || self.handed_type_of(value).is_some())
+                        && (self.has_finite_context(value)
+                            || self.is_typed_by_context(value)
+                            || self.handed_type_of(value).is_some())
             })
     }
 
@@ -275,6 +278,20 @@ impl Reader<'_> {
         })
     }
 
+    fn writes_a_member_of(&mut self, t: P<Type>, written: P<Node>) -> bool {
+        let accepted = self.accepted_by(t);
+        chosen_from(written).into_iter().any(|chosen| {
+            literal_value_at(chosen).is_some_and(|value| {
+                accepted.holds_all(&[value.into()]) && !accepted.takes_any(value)
+            })
+        })
+    }
+
+    fn is_typed_by_context(&mut self, value: P<Node>) -> bool {
+        self.contextual_type(value)
+            .is_some_and(|t| self.writes_a_member_of(t, value))
+    }
+
     fn is_given_to_a_list(&mut self, array: P<Node>) -> bool {
         let Some(t) = self.contextual_type(array) else {
             return false;
@@ -282,13 +299,8 @@ impl Reader<'_> {
         let lists = if t.is_union() { t.types() } else { &[t] };
         lists.iter().any(|&list| {
             self.element_type_of(list).is_some_and(|element| {
-                let accepted = self.accepted_by(element);
-                let mut written = array.elements().iter().copied().flat_map(chosen_from);
-                written.any(|element| {
-                    literal_value_at(element).is_some_and(|value| {
-                        accepted.holds_all(&[value.into()]) && !accepted.takes_any(value)
-                    })
-                })
+                let mut written = array.elements().iter();
+                written.any(|&held| self.writes_a_member_of(element, held))
             })
         })
     }

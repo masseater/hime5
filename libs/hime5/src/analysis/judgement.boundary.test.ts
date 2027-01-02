@@ -8,6 +8,7 @@ import {
 import {
   Array as Arr,
   Effect,
+  FileSystem,
   Layer,
   Number as Num,
   Order,
@@ -127,6 +128,18 @@ export const MARKS = ['a"b', "c\nd"] as const;
   );
 });
 
+/** @hime5 hime5.test.judgement.reads-linked-once */
+const readsLinkedOnce = Effect.gen(function* readsLinkedOnce() {
+  const files = yield* FileSystem.FileSystem;
+  const root = yield* repositoryOf({
+    "src/limits.ts": 'export const SIDES = ["left", "right"] as const;\n',
+  });
+  yield* files.symlink("limits.ts", `${root}/src/linked.ts`);
+  const { problems } = yield* readRepository(root);
+
+  expect(pipe(problems, Arr.map(placeOf))).toStrictEqual(["src/limits.ts:1 concept-tag"]);
+});
+
 /** @hime5 hime5.test.judgement.fails-outside-git */
 const failsOutsideGit = Effect.gen(function* failsOutsideGit() {
   const root = yield* directoryWith(DEFAULT_FILES);
@@ -149,6 +162,8 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
     it.effect.each(TAG_CASES)("writes $name", fixesTexts);
 
     it.effect("writes the quotes and line breaks of a value with escapes", () => escapesValues);
+
+    it.effect("reads a source file once beside a link to it", () => readsLinkedOnce);
 
     it.effect("fails where git lists no files", () => failsOutsideGit);
   },

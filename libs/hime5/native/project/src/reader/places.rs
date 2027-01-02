@@ -152,17 +152,25 @@ impl Reader<'_> {
         returned: P<Type>,
         places: &[Written],
     ) -> Written {
-        let declaring = if function.kind() == Kind::Constructor {
-            function.parent().unwrap_or(function)
-        } else {
-            function
-        };
+        let parameters = syntax::parameters_filled_by(function);
         let mut bindings = taken.bindings.to_vec();
-        bindings.extend(self.filled_from(declaring.type_parameters(), returned, places));
-        Written {
-            node: taken.node,
-            bindings: Rc::from(bindings),
+        bindings.extend(self.filled_from(parameters, returned, places));
+        Written::bound_by(taken.node, Rc::from(bindings))
+    }
+
+    pub fn filled_around(&mut self, call: P<Node>, function: P<Node>, taken: Written) -> Written {
+        let is_filled = syntax::parameters_filled_by(function)
+            .iter()
+            .filter_map(|parameter| self.symbol_at(parameter.name()?))
+            .all(|wanted| taken.bindings.iter().any(|(named, _)| *named == wanted));
+        if is_filled {
+            return taken;
         }
+        let Some(returned) = self.returned_type_of(call, function) else {
+            return taken;
+        };
+        let outer = self.places_of(call).parts;
+        self.filled_by_place(function, &taken, returned, &outer)
     }
 
     fn places_in_call(

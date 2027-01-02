@@ -1,6 +1,6 @@
-use std::borrow::Cow;
 use std::rc::Rc;
 
+use hime5_facts::Value;
 use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::Type;
 use tsrs_core::P;
@@ -9,7 +9,7 @@ use super::Reader;
 use super::parts::{Bindings, Step, Written};
 use super::produced::promises_unwritten;
 use super::slots::{alias_declaration_of, annotation_of};
-use super::values::literals_of;
+use super::values::{literal_value_of, literals_of};
 use crate::syntax;
 
 const ITERATOR: &str = "iterator";
@@ -134,14 +134,6 @@ const fn is_function(kind: Kind) -> bool {
     )
 }
 
-fn literal_key_of(access: P<Node>) -> Option<Cow<'static, str>> {
-    let index = access.as_indexed_access_type_node().index_type;
-    (index.kind() == Kind::LiteralType)
-        .then(|| index.as_literal_type_node().literal)
-        .filter(|literal| tsrs_ast::is_string_literal_like(*literal))
-        .map(|literal| Cow::Borrowed(literal.text()))
-}
-
 impl Reader<'_> {
     pub fn referenced(&mut self, type_node: P<Node>) -> Option<P<Symbol>> {
         match type_node.kind() {
@@ -175,24 +167,39 @@ impl Reader<'_> {
             .collect()
     }
 
-    pub fn resolved_type(&mut self, written: &Written) -> Written {
+    fn named_type(&mut self, written: &Written) -> Written {
         if let Some(inner) = inner_of(written.node) {
-            return self.resolved_type(&written.beside(inner));
+            return self.named_type(&written.beside(inner));
         }
         let Some(symbol) = self.referenced(written.node) else {
             return written.clone();
         };
         let bound = written.bindings.iter().find(|(name, _)| *name == symbol);
         if let Some((_, given)) = bound {
-            return self.resolved_type(given);
+            return self.named_type(given);
         }
         match &written.arguments()[..] {
             [passed] if symbol.name() == AWAITED => match &self.awaited(passed)[..] {
                 [only] => only.clone(),
                 _ => written.clone(),
             },
-            [passed] if PASSING_TYPES.contains(&symbol.name()) => self.resolved_type(passed),
+            [passed] if PASSING_TYPES.contains(&symbol.name()) => self.named_type(passed),
             _ => written.clone(),
+        }
+    }
+
+    pub fn resolved_type(&mut self, written: &Written) -> Written {
+        let named = self.named_type(written);
+        if named.node.kind() != Kind::IndexedAccessType || named.bindings.is_empty() {
+            return named;
+        }
+        let resolved = self.entered_once(named.node, |reader| {
+            let held = reader.accessed_by(&named);
+            held.iter().map(|held| reader.resolved_type(held)).collect()
+        });
+        match &resolved[..] {
+            [only] => only.clone(),
+            _ => named,
         }
     }
 
@@ -232,14 +239,12 @@ impl Reader<'_> {
         let alias = self
             .referenced(written.node)
             .and_then(alias_declaration_of)?;
-        Some(Written {
-            node: alias.type_node()?,
-            bindings: self.bound(alias.type_parameters(), written),
-        })
+        let bindings = self.bound(alias.type_parameters(), written);
+        Some(Written::bound_by(alias.type_node()?, bindings))
     }
 
     fn unfold(&mut self, written: &Written, passed: &mut Passed, found: &mut Vec<Written>) {
-        let written = self.resolved_type(written);
+        let written = self.named_type(written);
         if passed.within.contains(&written.node) || !passed.enters(&written) {
             return;
         }
@@ -274,16 +279,18 @@ impl Reader<'_> {
 
     fn add_leaves(&mut self, written: &Written, passed: &mut Passed, found: &mut Vec<Written>) {
         let written = self.resolved_type(written);
-        if !passed.enters(&written) {
+        if passed.within.contains(&written.node) || !passed.enters(&written) {
             return;
         }
         if written.node.kind() != Kind::UnionType {
             found.push(written);
             return;
         }
+        passed.within.push(written.node);
         for &member in syntax::union_members_of(written.node) {
             self.add_leaves(&written.beside(member), passed, found);
         }
+        passed.within.pop();
     }
 
     pub fn leaves_of(&mut self, written: &Written) -> Vec<Written> {
@@ -307,7 +314,7 @@ impl Reader<'_> {
             let bindings = self.bound(declaration.type_parameters(), written);
             for &node in tsrs_ast::get_extends_heritage_clause_elements(*declaration) {
                 let bindings = Rc::clone(&bindings);
-                bases.extend(self.unfolded(&Written { node, bindings }));
+                bases.extend(self.unfolded(&Written::bound_by(node, bindings)));
             }
         }
         bases
@@ -396,10 +403,8 @@ impl Reader<'_> {
         for &declaration in declarations {
             let bindings = self.bound_at(declaration, written);
             is_inherited |= bindings.is_none();
-            let member = Written {
-                node: declaration,
-                bindings: bindings.unwrap_or_else(|| Rc::clone(&written.bindings)),
-            };
+            let bindings = bindings.unwrap_or_else(|| Rc::clone(&written.bindings));
+            let member = Written::bound_by(declaration, bindings);
             members.extend(self.stated_by(&member));
         }
         if is_inherited {
@@ -430,10 +435,8 @@ impl Reader<'_> {
             .iter()
             .filter(|declaration| declaration.kind() == Kind::InterfaceDeclaration)
             .filter_map(|&declaration| {
-                Some(Written {
-                    node: find(declaration)?,
-                    bindings: self.bound(declaration.type_parameters(), written),
-                })
+                let bindings = self.bound(declaration.type_parameters(), written);
+                Some(Written::bound_by(find(declaration)?, bindings))
             })
             .collect()
     }
@@ -454,6 +457,7 @@ impl Reader<'_> {
     }
 
     fn element_of_tuple(&mut self, tuple: &Written, index: usize) -> Vec<Written> {
+        let index = index + tuple.skipped;
         let elements = tuple.node.as_tuple_type_node().elements().nodes();
         let Some(&element) = elements.get(index).or_else(|| elements.last()) else {
             return Vec::new();
@@ -511,12 +515,19 @@ impl Reader<'_> {
             .collect()
     }
 
-    fn indexed_parts(&mut self, access: &Written, step: &Step) -> Vec<Written> {
-        let Some(key) = literal_key_of(access.node) else {
-            return Vec::new();
+    fn accessed_by(&mut self, access: &Written) -> Vec<Written> {
+        let node = access.node.as_indexed_access_type_node();
+        let index = self.type_written(&access.beside(node.index_type));
+        let step = match literal_value_of(index) {
+            Some(Value::Text(name)) => Step::Property(name.into(), None),
+            _ if node.index_type.kind() == Kind::NumberKeyword => Step::Element(0),
+            _ => return Vec::new(),
         };
-        let object = access.node.as_indexed_access_type_node().object_type;
-        self.parts_after(&access.beside(object), &Step::Property(key, None))
+        self.parts_after(&access.beside(node.object_type), &step)
+    }
+
+    fn indexed_parts(&mut self, access: &Written, step: &Step) -> Vec<Written> {
+        self.accessed_by(access)
             .iter()
             .flat_map(|held| self.parts_after(held, step))
             .collect()
@@ -533,7 +544,10 @@ impl Reader<'_> {
                 Kind::ArrayType | Kind::TypeReference | Kind::NewExpression | Kind::TypeLiteral,
                 Step::Element(_),
             ) => self.element_of_list(written),
-            (Kind::TypeReference, Step::Argument(index)) => written
+            (
+                Kind::ExpressionWithTypeArguments | Kind::NewExpression | Kind::TypeReference,
+                Step::Argument(index),
+            ) => written
                 .arguments()
                 .into_iter()
                 .skip(*index)
@@ -562,15 +576,23 @@ impl Reader<'_> {
         }
     }
 
-    fn parts_once_entered(&mut self, written: &Written, step: &Step) -> Vec<Written> {
-        let passed = self.entered.iter().filter(|&&node| node == written.node);
+    fn entered_once(
+        &mut self,
+        node: P<Node>,
+        read: impl FnOnce(&mut Self) -> Vec<Written>,
+    ) -> Vec<Written> {
+        let passed = self.entered.iter().filter(|&&entered| entered == node);
         if passed.count() >= MAXIMUM_NESTING {
             return Vec::new();
         }
-        self.entered.push(written.node);
-        let parts = self.parts_of_one(written, step);
+        self.entered.push(node);
+        let parts = read(self);
         self.entered.pop();
         parts
+    }
+
+    fn parts_once_entered(&mut self, written: &Written, step: &Step) -> Vec<Written> {
+        self.entered_once(written.node, |reader| reader.parts_of_one(written, step))
     }
 
     fn admits(&mut self, written: &Written, object: P<Node>, wanted: &str) -> bool {

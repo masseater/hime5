@@ -1,8 +1,10 @@
-use tsrs_ast::{FunctionFlags, Kind, Node, SymbolFlags};
+use std::rc::Rc;
+
+use tsrs_ast::{FunctionFlags, Kind, Node, Symbol, SymbolFlags};
 use tsrs_core::P;
 
 use super::Reader;
-use super::parts::{Step, Written, distinct};
+use super::parts::{Bindings, Step, Written, distinct};
 use crate::syntax;
 
 pub fn is_async(function: P<Node>) -> bool {
@@ -44,7 +46,31 @@ pub fn promises_unwritten(function: P<Node>) -> bool {
     has_body(function.kind()) && function.type_node().is_none() && is_async(function)
 }
 
+fn is_in_scope(parameter: P<Symbol>, node: P<Node>) -> bool {
+    parameter.declarations().iter().any(|declaration| {
+        declaration
+            .parent()
+            .is_some_and(|scope| syntax::is_within(node, scope))
+    })
+}
+
 impl Reader<'_> {
+    fn filled_within(&mut self, part: &Written, outer: &Bindings) -> Written {
+        let inner = part.bindings.iter();
+        let mut bindings: Vec<_> = inner
+            .map(|(parameter, given)| (*parameter, self.filled_within(given, outer)))
+            .collect();
+        let reached = outer
+            .iter()
+            .filter(|(parameter, _)| is_in_scope(*parameter, part.node));
+        bindings.extend(reached.cloned());
+        self.resolved_type(&Written {
+            node: part.node,
+            bindings: Rc::from(bindings),
+            skipped: part.skipped,
+        })
+    }
+
     pub fn written_within(&mut self, holder: &Written, expression: P<Node>) -> Vec<Written> {
         let written = self.written_at(expression);
         if holder.bindings.is_empty() {
@@ -52,7 +78,7 @@ impl Reader<'_> {
         }
         let filled = written
             .iter()
-            .map(|part| self.resolved_type(&part.filled_from(&holder.bindings)))
+            .map(|part| self.filled_within(part, &holder.bindings))
             .collect();
         distinct(filled)
     }
@@ -139,6 +165,7 @@ impl Reader<'_> {
     }
 
     pub fn element_of_array(&mut self, list: &Written, index: usize) -> Vec<Written> {
+        let index = index + list.skipped;
         let elements = list.node.elements();
         let is_spread = |element: &&P<Node>| element.kind() == Kind::SpreadElement;
         if index > 0

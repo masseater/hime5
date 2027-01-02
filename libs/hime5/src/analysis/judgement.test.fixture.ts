@@ -852,6 +852,10 @@ export type Box<T> = { readonly value: T; readonly at: number };
 export type Value = Pick<Box<number>, "value">;
 export interface Wide extends OrderRecord { readonly extra: string }
 export let count = 1;
+export interface Renamed extends OrderRecord {}
+export interface Part extends Omit<OrderRecord, "id"> {}
+export interface Filled extends Box<number> {}
+export interface FilledPart extends Pick<Box<number>, "value"> {}
 `,
     },
     expected: [
@@ -859,6 +863,8 @@ export let count = 1;
       "src/use.ts:3 concept-tag",
       "src/use.ts:9 concept-tag",
       "src/use.ts:10 concept-tag",
+      "src/use.ts:14 concept-tag",
+      "src/use.ts:15 concept-tag",
     ],
   },
   {
