@@ -138,7 +138,8 @@ impl Judge<'_, '_, '_> {
     }
 
     fn derived_outcome(&mut self, site: &Site) -> (Vec<OwnedValue>, Fallback) {
-        let owners = self.lookup.owners_behind_all(self.project, &site.sources);
+        let paths = self.project.reader.paths_from(&site.sources);
+        let owners = self.lookup.owners_along(self.project, &paths);
         let types = if owners.is_empty() {
             tagged_type_holders_of(self.project, &site.sources)
         } else {

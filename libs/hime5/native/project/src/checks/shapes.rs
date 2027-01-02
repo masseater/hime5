@@ -68,12 +68,7 @@ fn union_literals_of(node: P<Node>) -> Vec<P<Node>> {
     node.type_node()
         .filter(|body| body.kind() == Kind::UnionType)
         .map_or_else(Vec::new, |body| {
-            let members = body
-                .as_union_type_node()
-                .union_or_intersection_type_node_base
-                .types;
-            members
-                .nodes()
+            syntax::union_members_of(body)
                 .iter()
                 .copied()
                 .filter(|member| member.kind() == Kind::TypeLiteral)

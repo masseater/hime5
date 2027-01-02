@@ -20,7 +20,7 @@ use tsrs_compiler::Program;
 use tsrs_core::{P, RESOLUTION_MODE_COMMON_JS};
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
-pub use self::traces::Traced;
+pub use self::traces::Paths;
 use crate::syntax::{self, Tag};
 
 pub type Values = Rc<[Value<'static>]>;

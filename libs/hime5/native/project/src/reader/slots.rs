@@ -1,8 +1,9 @@
+use hime5_facts::{is_subset, same_values};
 use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
-use super::{Reader, present_member_of, vocabulary_of};
+use super::{Reader, literals_of, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
@@ -268,7 +269,8 @@ impl Reader<'_> {
             .filter(|parent| parent.kind() == Kind::JsxAttribute)?;
         let contextual = self.contextual_type(attribute.parent()?)?;
         let name = tsrs_scanner::get_text_of_node(attribute.as_jsx_attribute().name);
-        self.property_declaration_of(contextual, &name)
+        let wanted = self.contextual_type(expression);
+        self.property_declaration_of(contextual, &name, wanted)
     }
 
     fn destructured_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
@@ -287,19 +289,40 @@ impl Reader<'_> {
             .filter(|parent| parent.kind() == Kind::ObjectBindingPattern)?;
         let held = self.type_at(pattern);
         let name = tsrs_scanner::get_text_of_node(element.property_name_or_name()?);
-        self.property_declaration_of(held, &name)
+        let wanted = Some(self.type_at(element));
+        self.property_declaration_of(held, &name, wanted)
     }
 
-    fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
+    fn gives_values_of(&mut self, declaration: P<Node>, wanted: P<Type>) -> bool {
+        annotation_of(declaration).is_some_and(|annotation| {
+            let given = self.type_from(annotation);
+            let values = literals_of(wanted);
+            !values.is_empty() && same_values(&literals_of(given), &values)
+        })
+    }
+
+    fn property_declaration_of(
+        &mut self,
+        t: P<Type>,
+        name: &str,
+        wanted: Option<P<Type>>,
+    ) -> Option<P<Node>> {
         let members = if t.is_union() { t.types() } else { &[] };
-        self.property_of(t, name)
+        let declarations = self
+            .property_of(t, name)
             .or_else(|| {
                 members
                     .iter()
                     .find_map(|&member| self.property_of(member, name))
             })?
-            .declarations()
-            .first()
+            .declarations();
+        wanted
+            .and_then(|wanted| {
+                declarations
+                    .iter()
+                    .find(|&&declaration| self.gives_values_of(declaration, wanted))
+            })
+            .or_else(|| declarations.first())
             .copied()
     }
 
@@ -315,7 +338,8 @@ impl Reader<'_> {
             .filter(|parent| parent.kind() == Kind::ObjectLiteralExpression)?;
         let contextual = self.contextual_type(object)?;
         let name = tsrs_scanner::get_text_of_node(assignment.name()?);
-        self.property_declaration_of(contextual, &name)
+        let wanted = self.contextual_type(expression);
+        self.property_declaration_of(contextual, &name, wanted)
     }
 
     pub fn slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {
@@ -391,6 +415,10 @@ impl Reader<'_> {
 
     pub fn alias_target(&mut self, t: P<Type>) -> Option<String> {
         let alias = Self::alias_of(t)?;
+        let own = self.declared_type(alias);
+        if !is_subset(&literals_of(t), &literals_of(own)) {
+            return None;
+        }
         let declaration = alias
             .declarations()
             .iter()

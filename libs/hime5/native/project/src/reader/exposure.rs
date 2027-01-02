@@ -31,11 +31,7 @@ fn given_types_of(declaration: P<Node>) -> Vec<P<Node>> {
         Kind::InterfaceDeclaration | Kind::ClassDeclaration => {
             return given_by_members(declaration.members());
         }
-        Kind::FunctionDeclaration
-        | Kind::MethodDeclaration
-        | Kind::MethodSignature
-        | Kind::GetAccessor
-        | Kind::TypeAliasDeclaration => declaration.type_node(),
+        Kind::TypeAliasDeclaration => declaration.type_node(),
         _ => annotation_of(declaration),
     };
     given.map_or_else(Vec::new, given_by)
