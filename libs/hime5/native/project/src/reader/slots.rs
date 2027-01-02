@@ -2,7 +2,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
-use super::{Reader, Symbols, present_member_of, vocabulary_of};
+use super::{Reader, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
@@ -14,15 +14,18 @@ pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
             | Kind::VariableDeclaration
             | Kind::PropertySignature
             | Kind::PropertyDeclaration
+            | Kind::FunctionDeclaration
+            | Kind::MethodDeclaration
+            | Kind::MethodSignature
+            | Kind::GetAccessor
     )
     .then(|| declaration.type_node())
     .flatten()
-}
-
-pub fn schema_of(property: P<Node>) -> Option<P<Node>> {
-    (property.kind() == Kind::PropertyAssignment)
-        .then(|| property.initializer())
-        .flatten()
+    .or_else(|| {
+        (declaration.kind() == Kind::SetAccessor)
+            .then(|| declaration.parameters().first()?.type_node())
+            .flatten()
+    })
 }
 
 const fn is_initialized(kind: Kind) -> bool {
@@ -64,6 +67,8 @@ fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
                 | Kind::FunctionExpression
                 | Kind::ArrowFunction
                 | Kind::MethodDeclaration
+                | Kind::GetAccessor
+                | Kind::SetAccessor
         ) {
             return Some(found);
         }
@@ -94,26 +99,30 @@ pub fn container_of(outer: P<Node>) -> Option<P<Node>> {
     }
 }
 
+const fn is_assignment(operator: Kind) -> bool {
+    matches!(
+        operator,
+        Kind::EqualsToken
+            | Kind::QuestionQuestionEqualsToken
+            | Kind::BarBarEqualsToken
+            | Kind::AmpersandAmpersandEqualsToken
+    )
+}
+
 pub fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
     let parent = outer
         .parent()
         .filter(|parent| parent.kind() == Kind::BinaryExpression)?;
     let binary = parent.as_binary_expression();
-    (binary.operator_token.kind() == Kind::EqualsToken && binary.right() == outer)
-        .then_some(binary.left)
+    (is_assignment(binary.operator_token.kind()) && binary.right() == outer).then_some(binary.left)
 }
 
 pub fn asserted_annotation_of(expression: P<Node>) -> Option<P<Node>> {
     let outer = without_choices(expression);
     let parent = outer
         .parent()
-        .filter(|&parent| syntax::is_wrapper(parent) && !tsrs_ast::is_const_assertion(parent))?;
-    match parent.kind() {
-        Kind::AsExpression => Some(parent.as_as_expression().type_),
-        Kind::TypeAssertionExpression => Some(parent.as_type_assertion().type_),
-        Kind::SatisfiesExpression => Some(parent.as_satisfies_expression().type_),
-        _ => None,
-    }
+        .filter(|&parent| syntax::is_wrapper(parent))?;
+    syntax::asserted_type_of(parent)
 }
 
 const fn is_equality(operator: Kind) -> bool {
@@ -281,7 +290,7 @@ impl Reader<'_> {
         self.property_declaration_of(held, &name)
     }
 
-    pub fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
+    fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
         let members = if t.is_union() { t.types() } else { &[] };
         self.property_of(t, name)
             .or_else(|| {
@@ -327,7 +336,7 @@ impl Reader<'_> {
             .filter(|&awaited| awaited != returned)
     }
 
-    fn bound_of(&mut self, t: P<Type>) -> Option<P<Type>> {
+    pub fn bound_of(&mut self, t: P<Type>) -> Option<P<Type>> {
         let t = present_member_of(t);
         if !t.flags().intersects(TypeFlags::TypeParameter) {
             return None;
@@ -365,11 +374,6 @@ impl Reader<'_> {
             }
             outer = without_choices(container_of(outer)?);
         }
-    }
-
-    pub fn symbols_named_by(&mut self, annotation: P<Node>) -> Symbols {
-        let annotation = self.bounding(annotation);
-        self.referenced_symbols(annotation)
     }
 
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {

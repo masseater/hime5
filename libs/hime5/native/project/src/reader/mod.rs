@@ -20,17 +20,13 @@ use tsrs_compiler::Program;
 use tsrs_core::{P, RESOLUTION_MODE_COMMON_JS};
 
 pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
+pub use self::traces::Traced;
 use crate::syntax::{self, Tag};
 
 pub type Values = Rc<[Value<'static>]>;
 pub type Symbols = Rc<[P<Symbol>]>;
 
 const SCHEMA_TYPE_PROPERTIES: [&str; 2] = ["Type", "_output"];
-
-pub struct Vocabulary {
-    pub values: Values,
-    pub admits_unnamed: bool,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Origin {
@@ -63,6 +59,15 @@ pub fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
         Some(LiteralValue::Number(number)) => Some(Value::Number(number.0)),
         _ => None,
     }
+}
+
+fn literals_of(t: P<Type>) -> Vec<Value<'static>> {
+    let members = if t.is_union() { t.types() } else { &[t] };
+    members
+        .iter()
+        .copied()
+        .filter_map(literal_value_of)
+        .collect()
 }
 
 fn literal_values_of(types: impl Iterator<Item = P<Type>>) -> Option<Values> {
@@ -117,22 +122,9 @@ pub fn literal_union_of(t: P<Type>) -> Option<Values> {
     )
 }
 
-pub fn vocabulary_of(t: P<Type>) -> Option<Vocabulary> {
-    if !t.is_union() {
-        return None;
-    }
-    let mut members = 0;
-    let mut values = Vec::new();
-    for &member in t.types() {
-        if is_present(member) {
-            members += 1;
-            values.extend(literal_value_of(member));
-        }
-    }
-    (values.len() >= MINIMUM_SET_SIZE).then(|| Vocabulary {
-        admits_unnamed: values.len() != members,
-        values: values.into(),
-    })
+pub fn vocabulary_of(t: P<Type>) -> Option<Values> {
+    let values = literals_of(t);
+    (values.len() >= MINIMUM_SET_SIZE).then(|| values.into())
 }
 
 impl<'checker> Reader<'checker> {

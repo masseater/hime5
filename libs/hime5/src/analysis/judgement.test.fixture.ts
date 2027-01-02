@@ -873,7 +873,7 @@ export const MORE = ORDER_STATUSES.concat("draft");
 export const PART = [SIZES[1], SIZES[2]] as const;
 `,
     },
-    expected: ["src/a.ts:6 concept-tag"],
+    expected: ["src/a.ts:6 concept-tag", "src/a.ts:7 owned-literal"],
   },
   {
     name: "a file that two tsconfigs read once",

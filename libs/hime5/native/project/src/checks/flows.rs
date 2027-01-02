@@ -57,7 +57,7 @@ impl<'sites> SiteFinder<'sites> {
         let contextual = reader.contextual_type(expression)?;
         let vocabulary = vocabulary_of(contextual)?;
         let site = self.site_behind(reader, expression)?;
-        if !is_subset(&self.sites[site].values, &vocabulary.values) {
+        if !is_subset(&self.sites[site].values, &vocabulary) {
             return None;
         }
         let target = reader

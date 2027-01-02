@@ -68,7 +68,7 @@ vp run hime5 report
 vp run hime5 report --json
 ```
 
-`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only outside a Git repository and where no `tsconfig.json` under the directory reads a TypeScript file. A file or a `tsconfig.json` that cannot be read is left out of the lists and named under `Files that cannot be read`, which is `faults` in the JSON. `--json` prints the same lists as JSON.
+`report` lists similar shapes, equal finite value sets across different concept ids, owner literals written in positions that take every value of an owner the package can import, values that a declaration with a concept id of its own shares with another declaration, and constants used in more than one role, such as a `1` that is both an index and a limit, without failing. It fails only outside a Git repository and where no `tsconfig.json` under the directory reads a TypeScript file. A file or a `tsconfig.json` that cannot be read is left out of the lists and named under `Files that cannot be read`, which is `faults` in the JSON. Declarations and literals in test files are in none of the lists. `--json` prints the same lists as JSON.
 
 ## Write a rule
 

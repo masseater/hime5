@@ -8,10 +8,10 @@ use tsrs_core::P;
 
 use super::owners::{Holder, Scan};
 use super::{Project, ProjectFile};
-use crate::reader::{is_value_position, vocabulary_of};
+use crate::reader::{Traced, is_value_position, vocabulary_of};
 use crate::syntax::{
-    Key, Spans, enclosing_constant_of, key_of, literal_value_at, source_file_of,
-    without_const_assertions,
+    Key, Spans, declares_a_function, enclosing_constant_of, key_of, literal_value_at,
+    source_file_of, without_const_assertions,
 };
 
 pub type Holders = Vec<Rc<Holder>>;
@@ -126,6 +126,20 @@ impl Lookup {
         unique_owners(found)
     }
 
+    fn owners_traced_to(
+        &mut self,
+        project: &mut Project<'_>,
+        node: P<Node>,
+        t: P<Type>,
+    ) -> Holders {
+        let Traced { named, lists } = project.reader.expected_symbols_of(node, t);
+        let mut owners = self.owners_behind_all(project, &named);
+        for declaration in lists.iter().flat_map(|list| list.declarations()) {
+            owners.extend(self.owner_of(project, *declaration));
+        }
+        unique_owners(owners)
+    }
+
     pub fn literal_use_at(
         &mut self,
         project: &mut Project<'_>,
@@ -154,14 +168,15 @@ impl Lookup {
         let Some(t) = expected else {
             return Vec::new();
         };
-        let vocabulary = vocabulary_of(t);
-        let Some(vocabulary) = vocabulary.filter(|vocabulary| !vocabulary.admits_unnamed) else {
+        let Some(vocabulary) = vocabulary_of(t) else {
             return Vec::new();
         };
-        let symbols = project.reader.expected_symbols_of(node, t);
-        let mut owners = self.owners_behind_all(project, &symbols);
+        if project.reader.accepted_by(t).takes_any(value) {
+            return Vec::new();
+        }
+        let mut owners = self.owners_traced_to(project, node, t);
         owners.retain(|owner| {
-            owner.values.contains(&value) && are_nested(&owner.values, &vocabulary.values)
+            owner.values.contains(&value) && are_nested(&owner.values, &vocabulary)
         });
         let own = enclosing_constant_of(node).and_then(key_of);
         owners.retain(|owner| {
@@ -196,6 +211,9 @@ fn is_followable(project: &mut Project<'_>, declaration: P<Node>) -> bool {
         declaration.kind(),
         Kind::TypeAliasDeclaration | Kind::VariableDeclaration
     ) {
+        return false;
+    }
+    if declares_a_function(declaration) {
         return false;
     }
     let file = source_file_of(declaration);
