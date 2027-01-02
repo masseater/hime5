@@ -1,6 +1,6 @@
 [package]
 name = "hime5-core"
-version = "0.35.6"
+version = "0.35.7"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
