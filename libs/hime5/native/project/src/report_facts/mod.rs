@@ -143,7 +143,7 @@ impl Project<'_> {
     }
 
     fn loose_literals(&mut self, files: &[ProjectFile], scan: &Scan) -> Vec<LooseLiteral> {
-        let mut lookup = Lookup::new(&scan.owners);
+        let mut lookup = Lookup::new(scan);
         let mut found = Vec::new();
         for file in files.iter().filter(|file| !file.is_test) {
             let owners = owner_spans_in(file, &lookup);

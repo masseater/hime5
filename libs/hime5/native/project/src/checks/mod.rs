@@ -53,7 +53,7 @@ pub fn facts_of(
         .map(|file| project.path_of(file.source))
         .collect();
     let sites = sites_in(&mut project.reader, files);
-    let mut lookup = Lookup::new(&scan.owners);
+    let mut lookup = Lookup::new(&scan);
     let outcomes = outcomes::outcomes(project, &mut lookup, libraries, files, &sites);
     let literals = literals::free_literals(project, &lookup, files, &sites);
     let mut copies = literals::owned_literal_copies(project, &mut lookup, files);
@@ -65,11 +65,11 @@ pub fn facts_of(
         copies.extend(shapes::copies_in(project, libraries, file));
         if !file.is_test {
             copies.extend(names.copies_in(project, file));
-            problems.extend(shared::problems_in(project, file, shared));
-            constants.extend(texts::constants_in(project, file.source, shared));
+            copies.extend(shared::copies_in(project, file, shared));
+            constants.extend(texts::constants_in(project, file.source));
         }
         problems.extend(renames::problems_in(project, file));
-        tags.extend(tags::tag_problems_in(project, file, shared));
+        tags.extend(tags::tag_problems_in(project, file));
     }
     ProjectFacts {
         files: read,

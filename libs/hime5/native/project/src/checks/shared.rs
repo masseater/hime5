@@ -1,7 +1,10 @@
-use hime5_facts::{Problem, Rule, Scope, SharedConstant, SharedConstants, Value, describe_values};
+use hime5_facts::{
+    CopyProblem, Rule, Scope, SharedConstant, SharedConstants, Value, describe_values,
+};
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
+use super::copy_of;
 use crate::concepts::{Project, ProjectFile};
 use crate::reader::names_text;
 use crate::syntax::{enclosing_constant_of, is_module_specifier, unwrapped};
@@ -19,24 +22,21 @@ fn is_expression(node: P<Node>) -> bool {
         })
 }
 
-fn is_own_text(project: &mut Project<'_>, node: P<Node>) -> bool {
-    enclosing_constant_of(node).is_some_and(|constant| {
+fn constant_holding(project: &mut Project<'_>, node: P<Node>) -> Option<P<Node>> {
+    enclosing_constant_of(node).filter(|&constant| {
         constant.initializer().map(unwrapped) == Some(node)
             && project.reader.constant_text_of(constant).is_some()
     })
 }
 
 fn is_checked_by_type(project: &mut Project<'_>, node: P<Node>) -> bool {
-    if is_own_text(project, node) {
-        return false;
-    }
     project
         .reader
         .expected_type_of(node)
         .is_some_and(|expected| names_text(expected, node.text()))
 }
 
-pub fn constants_of<'shared>(
+fn constants_of<'shared>(
     shared: &'shared SharedConstants,
     text: &str,
     scope: &Scope,
@@ -77,11 +77,11 @@ fn message_of(text: &str, constants: &[&SharedConstant], scope: &Scope) -> Strin
     message
 }
 
-pub fn problems_in(
+pub fn copies_in(
     project: &mut Project<'_>,
     file: &ProjectFile,
     shared: &SharedConstants,
-) -> Vec<Problem> {
+) -> Vec<CopyProblem> {
     let scope = project.scope_of(file.source);
     let mut found = Vec::new();
     for &node in &file.nodes.literals {
@@ -92,9 +92,14 @@ pub fn problems_in(
             continue;
         }
         let constants = constants_of(shared, node.text(), &scope);
-        if !constants.is_empty() && is_expression(node) && !is_checked_by_type(project, node) {
+        if constants.is_empty() || !is_expression(node) {
+            continue;
+        }
+        let holding = constant_holding(project, node);
+        if holding.is_some() || !is_checked_by_type(project, node) {
             let message = message_of(node.text(), &constants, &scope);
-            found.push(project.problem_at(node, Rule::SharedLiteral, message));
+            let problem = project.problem_at(node, Rule::SharedLiteral, message);
+            found.push(copy_of(project, problem, holding));
         }
     }
     found
