@@ -284,7 +284,7 @@ impl Reader<'_> {
         let attribute = held
             .parent()
             .filter(|parent| parent.kind() == Kind::JsxAttribute)?;
-        let contextual = self.contextual_type(attribute.parent()?)?;
+        let contextual = self.contextual_member_of(attribute.parent()?)?;
         let name = syntax::stated_name_of(attribute.as_jsx_attribute().name)?;
         let wanted = self.contextual_type(expression);
         self.property_declaration_of(contextual, &name, wanted)
@@ -353,7 +353,7 @@ impl Reader<'_> {
         let object = assignment
             .parent()
             .filter(|parent| parent.kind() == Kind::ObjectLiteralExpression)?;
-        let contextual = self.contextual_type(object)?;
+        let contextual = self.contextual_member_of(object)?;
         let name = syntax::stated_name_of(assignment.name()?)?;
         let wanted = self.contextual_type(expression);
         self.property_declaration_of(contextual, &name, wanted)
@@ -449,6 +449,7 @@ impl Reader<'_> {
         self.bound_of_slot(expression)
             .or_else(|| self.awaited_return_type_of(expression))
             .or_else(|| self.handed_type_of(expression))
+            .or_else(|| self.listed_type_of(expression))
             .or_else(|| self.contextual_type(expression))
             .or_else(|| {
                 asserted_annotation_of(expression).map(|annotation| self.type_from(annotation))

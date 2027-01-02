@@ -39,7 +39,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./declaration-files": "./src/declaration-files.ts",
     "./native/*": {
       "node-addons": "./native/*",
       "default": "./native/release/*"
@@ -53,7 +52,6 @@
     },
     "exports": {
       ".": "./dist/index.mjs",
-      "./declaration-files": "./dist/declaration-files.mjs",
       "./native/*": {
         "default": "./native/release/*"
       },

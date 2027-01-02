@@ -549,6 +549,31 @@ impl Reader<'_> {
         self.values_taken_by(t)
     }
 
+    fn is_read_from_within(&mut self, expression: P<Node>) -> bool {
+        match expression.kind() {
+            Kind::AwaitExpression
+            | Kind::CallExpression
+            | Kind::ElementAccessExpression
+            | Kind::PropertyAccessExpression => true,
+            Kind::Identifier => self
+                .symbol_at(expression)
+                .and_then(|symbol| symbol.value_declaration())
+                .is_some_and(|declaration| declaration.kind() == Kind::BindingElement),
+            _ => false,
+        }
+    }
+
+    fn written_as_typed(&mut self, expression: P<Node>) -> Vec<Written> {
+        let written = self.written_at(expression);
+        let t = self.type_at(expression);
+        let typed: Vec<_> = written
+            .iter()
+            .filter(|part| self.type_written(part) == t)
+            .cloned()
+            .collect();
+        if typed.is_empty() { written } else { typed }
+    }
+
     fn trace_expression(&mut self, expression: P<Node>, place: Option<&Place>, trace: &mut Trace) {
         if !trace.enters(expression) {
             return;
@@ -566,14 +591,8 @@ impl Reader<'_> {
                 return;
             }
         }
-        if matches!(
-            expression.kind(),
-            Kind::AwaitExpression
-                | Kind::CallExpression
-                | Kind::ElementAccessExpression
-                | Kind::PropertyAccessExpression
-        ) {
-            let written = self.written_at(expression);
+        if self.is_read_from_within(expression) {
+            let written = self.written_as_typed(expression);
             if self.trace_written(&written, &own, trace) {
                 return;
             }

@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::rc::Rc;
 
 use tsrs_ast::{FunctionFlags, Kind, Node, Symbol};
@@ -12,6 +11,8 @@ use super::slots::{
 use super::written::{Step, Written};
 use super::{Reader, vocabulary_of};
 use crate::syntax;
+
+type Open = (P<Symbol>, usize);
 
 #[derive(Default)]
 pub struct Places {
@@ -70,6 +71,12 @@ fn is_awaited(call: P<Node>) -> bool {
     awaiting(outer).is_some() || returning_function_of(outer).is_some_and(is_async)
 }
 
+fn defaulted_by(outer: P<Node>) -> Option<P<Node>> {
+    outer.parent().filter(|parent| {
+        parent.kind() == Kind::BindingElement && parent.initializer() == Some(outer)
+    })
+}
+
 fn outward(outer: P<Node>, steps: &mut Vec<Step>) -> Option<P<Node>> {
     if let Some((holder, step)) = element_step_of(outer).or_else(|| property_step_of(outer)) {
         steps.push(step);
@@ -82,39 +89,6 @@ fn outward(outer: P<Node>, steps: &mut Vec<Step>) -> Option<P<Node>> {
     steps.extend(wrapped_step_of(outer, function));
     steps.push(Step::Returned);
     Some(function)
-}
-
-fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
-    let mut enclosing = member.parent();
-    while let Some(found) = enclosing {
-        if matches!(
-            found.kind(),
-            Kind::InterfaceDeclaration | Kind::ClassDeclaration
-        ) {
-            return Some(found);
-        }
-        enclosing = found.parent();
-    }
-    None
-}
-
-fn receiver_of(call: P<Node>) -> Option<P<Node>> {
-    call.expression()
-        .filter(|callee| callee.kind() == Kind::PropertyAccessExpression)?
-        .expression()
-}
-
-fn index_step_of(access: P<Node>) -> Step {
-    let index = access.as_element_access_expression().argument_expression;
-    if tsrs_ast::is_string_literal_like(index) {
-        return Step::Property(Cow::Borrowed(index.text()), None);
-    }
-    let position = if index.kind() == Kind::NumericLiteral {
-        index.text().parse().unwrap_or_default()
-    } else {
-        0
-    };
-    Step::Element(position)
 }
 
 impl Reader<'_> {
@@ -133,61 +107,6 @@ impl Reader<'_> {
             return self.checker.get_awaited_type_exported(returned);
         }
         Some(returned)
-    }
-
-    fn held_by_receiver(
-        &mut self,
-        wanted: P<Symbol>,
-        call: P<Node>,
-        function: P<Node>,
-        entered: &mut Vec<P<Node>>,
-    ) -> Vec<Written> {
-        let Some(owner) = declaring_type_of(function)
-            .and_then(|owner| owner.name())
-            .and_then(|name| self.symbol_at(name))
-        else {
-            return Vec::new();
-        };
-        let Some(receiver) = receiver_of(call) else {
-            return Vec::new();
-        };
-        let declared = self.declared_type(owner);
-        self.written_within(receiver, entered)
-            .iter()
-            .flat_map(|held| self.given_to(wanted, declared, held))
-            .collect()
-    }
-
-    fn annotated_by(
-        &mut self,
-        call: P<Node>,
-        function: P<Node>,
-        annotation: P<Node>,
-        entered: &mut Vec<P<Node>>,
-    ) -> Written {
-        let mut bindings = Vec::new();
-        if !call.type_arguments().is_empty() && function.kind() != Kind::Constructor {
-            for (index, parameter) in function.type_parameters().iter().enumerate() {
-                let symbol = parameter.name().and_then(|name| self.symbol_at(name));
-                let given = call.type_arguments().get(index);
-                bindings.extend(symbol.zip(given.map(|&given| Written::new(given))));
-            }
-        }
-        if let Some(owner) = declaring_type_of(function) {
-            for parameter in owner.type_parameters() {
-                let Some(symbol) = parameter.name().and_then(|name| self.symbol_at(name)) else {
-                    continue;
-                };
-                let held = self.held_by_receiver(symbol, call, function, entered);
-                if let [only] = &held[..] {
-                    bindings.push((symbol, only.clone()));
-                }
-            }
-        }
-        Written {
-            node: annotation,
-            bindings: Rc::from(bindings),
-        }
     }
 
     fn reach(&mut self, written: &Written, steps: &[Step], reached: &mut Vec<(Written, usize)>) {
@@ -217,6 +136,40 @@ impl Reader<'_> {
         Some(t)
     }
 
+    fn reached_by(&mut self, taken: &Written, inward: &[Step]) -> (Vec<Written>, Vec<Open>) {
+        let mut reached = Vec::new();
+        self.reach(taken, inward, &mut reached);
+        let mut parts = Vec::new();
+        let mut open = Vec::new();
+        for (leaf, left) in reached {
+            match self.unfilled_in(&leaf) {
+                Some(wanted) => open.push((wanted, left)),
+                None => parts.push(leaf),
+            }
+        }
+        (parts, open)
+    }
+
+    fn filled_by_place(
+        &mut self,
+        function: P<Node>,
+        taken: &Written,
+        returned: P<Type>,
+        places: &[Written],
+    ) -> Written {
+        let declaring = if function.kind() == Kind::Constructor {
+            function.parent().unwrap_or(function)
+        } else {
+            function
+        };
+        let mut bindings = taken.bindings.to_vec();
+        bindings.extend(self.filled_from(declaring.type_parameters(), returned, places));
+        Written {
+            node: taken.node,
+            bindings: Rc::from(bindings),
+        }
+    }
+
     fn places_in_call(&mut self, call: P<Node>, argument: P<Node>, steps: &[Step]) -> Places {
         let Some((slot, annotation)) = self
             .argument_slot(argument)
@@ -227,35 +180,37 @@ impl Reader<'_> {
         let Some(function) = slot.parent() else {
             return Places::default();
         };
-        let taken = self.annotated_by(call, function, annotation, &mut Vec::new());
+        let taken = self.annotated_by(call, function, annotation);
         let mut inward = steps.to_vec();
         if is_rest(slot) {
             inward.push(Step::Element(0));
         }
         inward.reverse();
-        let mut reached = Vec::new();
-        self.reach(&taken, &inward, &mut reached);
-        let mut parts = Vec::new();
-        let mut open = Vec::new();
-        for (leaf, left) in reached {
-            match self.unfilled_in(&leaf) {
-                Some(wanted) => open.push((wanted, left)),
-                None => parts.push(leaf),
-            }
-        }
-        let Some(&(wanted, left)) = open.iter().min_by_key(|(_, left)| left) else {
+        let (parts, open) = self.reached_by(&taken, &inward);
+        if !self.is_open(annotation) {
             return Places {
                 parts,
                 ..Places::default()
             };
-        };
+        }
         let Some(returned) = self.returned_type_of(call, function) else {
             return Places::default();
         };
+        let outer = self.places_of(call).parts;
+        let filled = self.filled_by_place(function, &taken, returned, &outer);
+        let (filled, left_open) = self.reached_by(&filled, &inward);
+        let is_filled = left_open.is_empty() && !filled.is_empty();
+        let Some(&(wanted, left)) = open.iter().min_by_key(|(_, left)| left) else {
+            return Places {
+                parts: if is_filled { filled } else { parts },
+                ..Places::default()
+            };
+        };
         let remaining = &inward[inward.len() - left..];
+        let mut parts = parts;
         let mut unwritten = Vec::new();
-        for place in self.places_of(call).parts {
-            for given in self.given_to(wanted, returned, &place) {
+        for place in &outer {
+            for given in self.given_to(wanted, returned, place) {
                 let reached = self.parts_along(&given, remaining);
                 if reached.is_empty() {
                     let given = self.type_written(&given);
@@ -269,7 +224,7 @@ impl Reader<'_> {
             .and_then(|given| self.type_given_to(wanted, returned, given));
         unwritten.extend(expected.and_then(|given| self.type_along(given, remaining)));
         Places {
-            parts,
+            parts: if is_filled { filled } else { parts },
             unwritten,
             is_handed: true,
         }
@@ -289,6 +244,8 @@ impl Reader<'_> {
             return Some(self.places_in_call(call, outer, steps));
         } else if let Some(target) = assigned_target_of(outer) {
             anchors = self.written_at(target);
+        } else if let Some(element) = defaulted_by(outer) {
+            anchors = self.written_at_declaration(element);
         } else if property_step_of(outer).is_none() {
             anchors.extend(
                 self.slot_of(outer)
@@ -360,15 +317,8 @@ impl Reader<'_> {
             .is_some_and(|annotation| self.is_open(annotation))
     }
 
-    pub fn handed_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
-        if !self.is_given_openly(expression) {
-            return None;
-        }
-        let places = self.places_of(expression);
-        if !places.is_handed {
-            return None;
-        }
-        let written = places.parts.iter().find_map(|part| {
+    fn vocabulary_type_in(&mut self, parts: &[Written]) -> Option<P<Type>> {
+        parts.iter().find_map(|part| {
             let whole = self.type_written(part);
             if vocabulary_of(whole).is_some() {
                 return Some(whole);
@@ -377,187 +327,30 @@ impl Reader<'_> {
                 let t = self.type_written(leaf);
                 vocabulary_of(t).map(|_| t)
             })
-        });
+        })
+    }
+
+    pub fn listed_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
+        element_step_of(without_choices(expression))?;
+        let given = self.contextual_type(expression)?;
+        let value = syntax::literal_value_at(expression)?;
+        if vocabulary_of(given).is_some() && !self.accepted_by(given).takes_any(value) {
+            return None;
+        }
+        let places = self.places_of(expression);
+        self.vocabulary_type_in(&places.parts)
+    }
+
+    pub fn handed_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
+        if !self.is_given_openly(expression) {
+            return None;
+        }
+        let places = self.places_of(expression);
+        if !places.is_handed {
+            return None;
+        }
+        let written = self.vocabulary_type_in(&places.parts);
         let mut unwritten = places.unwritten.into_iter();
         written.or_else(|| unwritten.find(|&t| vocabulary_of(t).is_some()))
-    }
-
-    fn written_by_declaration(
-        &mut self,
-        declaration: P<Node>,
-        entered: &mut Vec<P<Node>>,
-    ) -> Vec<Written> {
-        if let Some(annotation) = annotation_of(declaration) {
-            return vec![Written::new(annotation)];
-        }
-        if entered.contains(&declaration) {
-            return Vec::new();
-        }
-        entered.push(declaration);
-        match declaration.kind() {
-            Kind::VariableDeclaration => match syntax::looped_list_of(declaration) {
-                Some(list) => self.written_below(list, &Step::Element(0), entered),
-                None => declaration
-                    .initializer()
-                    .map_or_else(Vec::new, |given| self.written_within(given, entered)),
-            },
-            Kind::Parameter => self.written_for_parameter(declaration, entered),
-            Kind::BindingElement => self.written_for_binding(declaration, entered),
-            _ => Vec::new(),
-        }
-    }
-
-    fn written_for_binding(
-        &mut self,
-        element: P<Node>,
-        entered: &mut Vec<P<Node>>,
-    ) -> Vec<Written> {
-        let Some(pattern) = element.parent() else {
-            return Vec::new();
-        };
-        let step = if pattern.kind() == Kind::ArrayBindingPattern {
-            pattern
-                .elements()
-                .iter()
-                .position(|&held| held == element)
-                .map(Step::Element)
-        } else {
-            element
-                .property_name_or_name()
-                .and_then(syntax::stated_name_of)
-                .map(|name| Step::Property(name, None))
-        };
-        let Some((step, held)) = step.zip(pattern.parent()) else {
-            return Vec::new();
-        };
-        self.written_by_declaration(held, entered)
-            .iter()
-            .flat_map(|held| self.parts_after(held, &step))
-            .collect()
-    }
-
-    fn written_for_parameter(
-        &mut self,
-        parameter: P<Node>,
-        entered: &mut Vec<P<Node>>,
-    ) -> Vec<Written> {
-        let Some(callback) = parameter.parent() else {
-            return Vec::new();
-        };
-        let outer = without_choices(callback);
-        let Some(index) = callback
-            .parameters()
-            .iter()
-            .position(|&declared| declared == parameter)
-        else {
-            return Vec::new();
-        };
-        let Some((declared, annotation)) = self
-            .contextual_function_of(outer)
-            .and_then(|function| {
-                let parameters = function.parameters();
-                let last = parameters.last().filter(|&&last| is_rest(last));
-                parameters.get(index).or(last).copied()
-            })
-            .and_then(|declared| Some((declared, declared.type_node()?)))
-        else {
-            return Vec::new();
-        };
-        let called =
-            calling(outer).and_then(|call| Some((call, self.signature_declaration(call)?)));
-        let written = match called {
-            Some((call, function)) => self.annotated_by(call, function, annotation, entered),
-            None => Written::new(annotation),
-        };
-        if is_rest(declared) && !is_rest(parameter) {
-            return self.parts_after(&written, &Step::Element(0));
-        }
-        vec![written]
-    }
-
-    fn written_below(
-        &mut self,
-        held: P<Node>,
-        step: &Step,
-        entered: &mut Vec<P<Node>>,
-    ) -> Vec<Written> {
-        self.written_within(held, entered)
-            .iter()
-            .flat_map(|held| self.parts_after(held, step))
-            .collect()
-    }
-
-    fn written_by_call(&mut self, call: P<Node>, entered: &mut Vec<P<Node>>) -> Vec<Written> {
-        let Some((function, returned)) = self
-            .signature_declaration(call)
-            .filter(|&function| tsrs_ast::is_function_like(function))
-            .and_then(|function| Some((function, function.type_node()?)))
-        else {
-            return Vec::new();
-        };
-        vec![self.annotated_by(call, function, returned, entered)]
-    }
-
-    fn written_within(&mut self, expression: P<Node>, entered: &mut Vec<P<Node>>) -> Vec<Written> {
-        if let Some(asserted) = syntax::asserted_type_of(expression) {
-            return vec![Written::new(asserted)];
-        }
-        match expression.kind() {
-            Kind::ParenthesizedExpression | Kind::NonNullExpression => expression
-                .expression()
-                .map_or_else(Vec::new, |inner| self.written_within(inner, entered)),
-            Kind::AwaitExpression => {
-                let Some(inner) = expression.expression() else {
-                    return Vec::new();
-                };
-                self.written_below(inner, &Step::Argument(0), entered)
-            }
-            Kind::NewExpression if !expression.type_arguments().is_empty() => {
-                vec![Written::new(expression)]
-            }
-            Kind::CallExpression => self.written_by_call(expression, entered),
-            Kind::Identifier => self
-                .symbol_at(expression)
-                .and_then(|symbol| symbol.value_declaration())
-                .map_or_else(Vec::new, |declaration| {
-                    self.written_by_declaration(declaration, entered)
-                }),
-            Kind::PropertyAccessExpression | Kind::ElementAccessExpression => {
-                self.written_by_access(expression, entered)
-            }
-            _ => Vec::new(),
-        }
-    }
-
-    fn written_by_access(&mut self, access: P<Node>, entered: &mut Vec<P<Node>>) -> Vec<Written> {
-        let step = match access.kind() {
-            Kind::ElementAccessExpression => Some(index_step_of(access)),
-            _ => access
-                .name()
-                .map(|name| Step::Property(Cow::Borrowed(name.text()), None)),
-        };
-        let found = access
-            .expression()
-            .zip(step)
-            .map_or_else(Vec::new, |(held, step)| {
-                self.written_below(held, &step, entered)
-            });
-        if !found.is_empty() {
-            return found;
-        }
-        self.symbol_at(access)
-            .and_then(|symbol| symbol.value_declaration())
-            .and_then(annotation_of)
-            .map(Written::new)
-            .into_iter()
-            .collect()
-    }
-
-    pub fn written_at(&mut self, expression: P<Node>) -> Vec<Written> {
-        self.written_within(expression, &mut Vec::new())
-    }
-
-    pub fn written_at_declaration(&mut self, declaration: P<Node>) -> Vec<Written> {
-        self.written_by_declaration(declaration, &mut Vec::new())
     }
 }

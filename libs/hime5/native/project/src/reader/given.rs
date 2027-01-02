@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use tsrs_ast::{Node, Symbol, SymbolFlags};
 use tsrs_checker::{ObjectFlags, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
@@ -9,7 +10,14 @@ use crate::syntax;
 
 const PASSING_ALIASES: [&str; 2] = ["Awaited", "Readonly"];
 
-type Entered = Vec<(Result<P<Symbol>, P<Type>>, P<Node>)>;
+type Named = Result<P<Symbol>, P<Type>>;
+type Pair = (P<Type>, P<Node>, Vec<P<Node>>);
+
+#[derive(Default)]
+pub struct Entered {
+    within: Vec<(Named, P<Node>)>,
+    passed: FxHashSet<Pair>,
+}
 
 impl Reader<'_> {
     fn arguments_of(&mut self, t: P<Type>) -> &'static [P<Type>] {
@@ -83,14 +91,20 @@ impl Reader<'_> {
                 .get_return_type_of_signature_exported(*signature);
             return self.given_after(wanted, result, given, &Step::Returned, entered);
         }
-        self.properties_of(returned)
+        let mut found: Vec<_> = self
+            .properties_of(returned)
             .iter()
             .flat_map(|&property| {
                 let t = self.type_of(property);
                 let step = Step::Property(syntax::display_name(property), None);
                 self.given_after(wanted, t, given, &step, entered)
             })
-            .collect()
+            .collect();
+        for indexed in self.checker.get_index_infos_of_type_exported(returned) {
+            let held = indexed.value_type();
+            found.extend(self.given_after(wanted, held, given, &Step::Element(0), entered));
+        }
+        found
     }
 
     fn given_after(
@@ -194,17 +208,24 @@ impl Reader<'_> {
                 .collect();
         }
         let named = alias.or_else(|| returned.symbol()).ok_or(returned);
-        if entered.contains(&(named, given.node)) {
+        if entered.within.contains(&(named, given.node)) {
             return Vec::new();
         }
-        entered.push((named, given.node));
+        let bound = given.bindings.iter().map(|(_, filled)| filled);
+        let bound = bound
+            .map(|filled| self.resolved_type(filled).node)
+            .collect();
+        if !entered.passed.insert((returned, given.node, bound)) {
+            return Vec::new();
+        }
+        entered.within.push((named, given.node));
         let mut found = alias.map_or_else(Vec::new, |alias| {
             self.given_to_arguments(wanted, alias, returned, given, entered)
         });
         if found.is_empty() {
             found = self.given_to_structure(wanted, returned, given, entered);
         }
-        entered.pop();
+        entered.within.pop();
         found
     }
 
@@ -214,6 +235,6 @@ impl Reader<'_> {
         returned: P<Type>,
         given: &Written,
     ) -> Vec<Written> {
-        self.given_within(wanted, returned, given, &mut Vec::new())
+        self.given_within(wanted, returned, given, &mut Entered::default())
     }
 }
