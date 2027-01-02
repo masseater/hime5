@@ -858,4 +858,62 @@ export const isUp = <Order extends SortOrder>(order: Order): boolean => order ==
       'src/a.ts:8 owned-literal "asc" is a value of o.sort-order (SORT_ORDERS) at src/order.ts:2. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
+  {
+    name: "names only the owner whose type stands beside a fallback",
+    files: {
+      "src/owners.ts": `/** @hime5 shop.order */
+export const ORDER = ["draft", "paid"] as const;
+export type Order = (typeof ORDER)[number];
+/** @hime5 shop.invoice */
+export const INVOICE = ["draft", "paid", "void"] as const;
+`,
+      "src/use.ts": `import type { Order } from "./owners.ts";
+export const a = (o?: Order): boolean => o === "paid";
+export const b = (o?: Order): boolean => { const s = o ?? "draft"; return s === "paid"; };
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "paid" is a value of shop.order (ORDER) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:3 owned-literal "draft" is a value of shop.order (ORDER) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:3 owned-literal "paid" is a value of shop.order (ORDER) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "names the owner that bounds a property of an object that may be missing",
+    files: {
+      "src/owners.ts": `/** @hime5 o.levels */
+export const LEVELS = ["debug", "info", "warn"] as const;
+export type Level = (typeof LEVELS)[number];
+`,
+      "src/use.ts": `import type { Level } from "./owners.ts";
+const write = <L extends Level>(options: { level?: L }): unknown => options;
+const trace = <L extends Level>(options?: { level?: L }): unknown => options;
+export const a = (): unknown => write({ level: "debug" });
+export const b = (): unknown => trace({ level: "debug" });
+`,
+    },
+    expected: [
+      'src/use.ts:4 owned-literal "debug" is a value of o.levels (LEVELS) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "debug" is a value of o.levels (LEVELS) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "asks an object that a cast types for no tag when it holds only values of an owner",
+    files: {
+      "src/owners.ts": `/** @hime5 o.levels */
+export const LEVELS = ["debug", "info", "warn"] as const;
+export type Level = (typeof LEVELS)[number];
+`,
+      "src/use.ts": `import type { Level } from "./owners.ts";
+export const SINKS = { console: "debug", file: "info" } as { console: Level; file: Level };
+export const CONFIG = { title: "a b", level: "info" } as { title: string; level: Level };
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "debug" is a value of o.levels (LEVELS) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:2 owned-literal "info" is a value of o.levels (LEVELS) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      "src/use.ts:3 concept-tag CONFIG holds a value, so it names a concept. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:3 owned-literal "info" is a value of o.levels (LEVELS) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
 ];

@@ -45,13 +45,6 @@ fn initialized_slot(expression: P<Node>) -> Option<P<Node>> {
         .filter(|parent| is_initialized(parent.kind()) && parent.initializer() == Some(expression))
 }
 
-const fn is_fallback(operator: Kind) -> bool {
-    matches!(
-        operator,
-        Kind::QuestionQuestionToken | Kind::BarBarToken | Kind::AmpersandAmpersandToken
-    )
-}
-
 pub fn without_choices(mut node: P<Node>) -> P<Node> {
     while let Some(parent) = node.parent() {
         let chooses = match parent.kind() {
@@ -59,15 +52,11 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
             Kind::AsExpression | Kind::TypeAssertionExpression => {
                 tsrs_ast::is_const_assertion(parent)
             }
-            Kind::ConditionalExpression => {
-                let conditional = parent.as_conditional_expression();
-                conditional.when_true == node || conditional.when_false == node
-            }
             Kind::BinaryExpression => {
-                let binary = parent.as_binary_expression();
-                binary.right() == node && is_fallback(binary.operator_token.kind())
+                parent.as_binary_expression().right() == node
+                    && !syntax::choices_of(parent).is_empty()
             }
-            _ => false,
+            _ => syntax::choices_of(parent).contains(&node),
         };
         if !chooses {
             break;
@@ -75,6 +64,23 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
         node = parent;
     }
     node
+}
+
+pub fn alternatives_to(expression: P<Node>) -> Vec<P<Node>> {
+    let outer = without_choices(expression);
+    let mut found = Vec::new();
+    let mut inner = expression;
+    while inner != outer
+        && let Some(parent) = inner.parent()
+    {
+        found.extend(
+            syntax::choices_of(parent)
+                .into_iter()
+                .filter(|&choice| choice != inner),
+        );
+        inner = parent;
+    }
+    found
 }
 
 fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
@@ -304,7 +310,16 @@ impl Reader<'_> {
     }
 
     pub fn property_declaration_of(&mut self, t: P<Type>, name: &str) -> Option<P<Node>> {
-        self.property_of(t, name)?.declarations().first().copied()
+        let members = if t.is_union() { t.types() } else { &[] };
+        self.property_of(t, name)
+            .or_else(|| {
+                members
+                    .iter()
+                    .find_map(|&member| self.property_of(member, name))
+            })?
+            .declarations()
+            .first()
+            .copied()
     }
 
     fn property_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
@@ -357,6 +372,9 @@ impl Reader<'_> {
             }
             return;
         }
+        for choice in syntax::choices_of(expression) {
+            self.annotated_symbols_of(choice, passed, found);
+        }
         let Some(symbol) = self.symbol_at(expression) else {
             return;
         };
@@ -380,7 +398,8 @@ impl Reader<'_> {
     }
 
     fn slot_symbols_of(&mut self, expression: P<Node>) -> Expected {
-        let mut outer = without_choices(expression);
+        let mut inner = expression;
+        let mut outer = without_choices(inner);
         let mut is_nested = false;
         loop {
             let slot = self.slot_of(outer);
@@ -396,9 +415,15 @@ impl Reader<'_> {
             if let Some(target) = assigned_target_of(outer) {
                 self.annotated_symbols_of(target, &mut Vec::new(), &mut found);
             }
+            if found.is_empty() {
+                for alternative in alternatives_to(inner) {
+                    self.annotated_symbols_of(alternative, &mut Vec::new(), &mut found);
+                }
+            }
             match container_of(outer) {
                 Some(container) if slot.is_none() && found.is_empty() => {
-                    outer = without_choices(container);
+                    inner = container;
+                    outer = without_choices(inner);
                     is_nested = true;
                 }
                 _ => {

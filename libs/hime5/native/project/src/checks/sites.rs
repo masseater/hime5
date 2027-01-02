@@ -7,8 +7,9 @@ use tsrs_core::P;
 use crate::concepts::ProjectFile;
 use crate::reader::{Reader, Values, literal_union_of, literal_value_of};
 use crate::syntax::{
-    self, Key, Nodes, collecting, enclosing_constant_of, held_type, holding_type, is_module_const,
-    is_module_type, key_of, source_file_of, spelled_values_in, types_written_on, wrapping,
+    self, Key, Nodes, choices_of, collecting, enclosing_constant_of, held_type, holding_type,
+    is_module_const, is_module_type, key_of, literal_value_at, source_file_of, spelled_values_in,
+    types_written_on, unwrapped, wrapping,
 };
 
 pub struct Site {
@@ -30,11 +31,14 @@ fn is_named_value(element: P<Node>) -> bool {
     }
 }
 
-fn names_every_element(array: P<Node>) -> bool {
-    array
-        .elements()
-        .iter()
-        .all(|&element| is_named_value(element))
+fn writes_a_value(expression: P<Node>) -> bool {
+    let expression = unwrapped(expression);
+    let parts = match expression.kind() {
+        Kind::SpreadElement => expression.expression().into_iter().collect(),
+        Kind::ArrayLiteralExpression => expression.elements().to_vec(),
+        _ => choices_of(expression),
+    };
+    literal_value_at(expression).is_some() || parts.into_iter().any(writes_a_value)
 }
 
 fn names_a_property(property: P<Node>) -> bool {
@@ -267,7 +271,7 @@ impl Reader<'_> {
                 let is_given = enclosing_declaration_of(node)
                     .is_none_or(|constant| !types_written_on(constant).is_empty());
                 let mut elements = node.elements().iter();
-                if names_every_element(node)
+                if !writes_a_value(node)
                     || is_given && elements.any(|&element| self.has_finite_context(element))
                 {
                     return None;

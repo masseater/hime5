@@ -49,7 +49,11 @@ pub fn read(root: String, shared_constants: String, reported: Vec<String>) -> io
         .into_iter()
         .map(|rule| serde_json::from_value(rule.into()))
         .collect::<Result<Vec<Rule>, _>>()?;
-    let shared = SharedConstants::try_from(shared_constants)?;
+    let shared = if reported.is_empty() || reported.contains(&Rule::SharedLiteral) {
+        SharedConstants::try_from(shared_constants)?
+    } else {
+        SharedConstants::default()
+    };
     let repository = Repository::at(root)?;
     let (facts, faults) = repository.workspace.facts(&shared);
     let found = hime5_judgement::read(

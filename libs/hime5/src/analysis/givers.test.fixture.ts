@@ -303,6 +303,134 @@ export const box = (by: Map<Element, Mine>): boolean => by.get(document.body) ==
       "src/css.ts:39 owned-literal",
     ],
   },
+  {
+    name: "no list that computes its elements, but one that writes them",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export type Kind = "light" | "dark";
+export declare const kindOf: (name: string) => Kind;
+`,
+      "src/owners.ts": `/** @hime5 o.schemes */
+export const SCHEMES = ["light", "dark", "system"] as const;
+`,
+      "src/list.ts": `import { SCHEMES } from "./owners.ts";
+/** @hime5 a.css-scheme */
+export type CssScheme = "light" | "dark";
+/** @hime5 a.row */
+export interface Row { readonly scheme: (typeof SCHEMES)[number]; readonly css: CssScheme }
+export const s1 = (items: readonly Row[]): string => [...new Set(items.map((item) => item.scheme))].join(",");
+export const s2 = (by: Map<string, CssScheme>): number => [...by.values()].length;
+declare const pick: (row: Row) => CssScheme;
+export const s3 = (row: Row): string => [pick(row)].join(",");
+/** @hime5 a.pages */
+export const PAGES: readonly Row[] = [];
+export const USED = [...new Set(PAGES.map((page) => page.scheme))];
+export const bad = (): string => ["light", "dark", "system"].join(",");
+export const bad2 = (on: boolean): string => [...(on ? ["light" as const] : []), "dark" as const, "system" as const].join(",");
+`,
+      "src/use.ts": `import { kindOf } from "sorter";
+export const usedIn = (names: readonly string[]): string => [...new Set(names.map(kindOf))].join(",");
+`,
+    },
+    expected: ["src/list.ts:12 concept-tag", "src/list.ts:14 owner-value-set"],
+  },
+  {
+    name: "no value of an object that may be missing",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export interface Init<M> { body?: M; mode?: "light" | "dark" }
+export declare function gen<M>(url: string, init?: Init<M>): void;
+`,
+      "src/owners.ts": `/** @hime5 o.schemes */
+export const SCHEMES = ["light", "dark", "system"] as const;
+`,
+      "src/css.ts": `/** @hime5 css.scheme */
+export type CssScheme = "light" | "dark";
+/** @hime5 css.options */
+export interface Options { readonly scheme?: CssScheme }
+/** @hime5 css.rule */
+export interface CssRule { readonly scheme: CssScheme; readonly maybe?: CssScheme }
+`,
+      "src/use.ts": `import { gen } from "sorter";
+import type { Options } from "./css.ts";
+const paint = (options?: Options): unknown => options;
+const color = (options: Options | null): unknown => options;
+const shade = (given: { name: string; options?: Options }): unknown => given;
+export const a = (): unknown => [paint({ scheme: "dark" }), color({ scheme: "dark" }), shade({ name: "x", options: { scheme: "dark" } })];
+export const b = (): Options | undefined => ({ scheme: "dark" });
+export const c = (): void => { gen("/a", { body: 1, mode: "light" }); };
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "no value beside a fallback or a choice, or read through an indexed type",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export declare function useScheme(): "light" | "dark" | null | undefined;
+`,
+      "src/owners.ts": `/** @hime5 o.schemes */
+export const SCHEMES = ["light", "dark", "system"] as const;
+`,
+      "src/css.ts": `/** @hime5 css.scheme */
+export type CssScheme = "light" | "dark";
+/** @hime5 css.options */
+export interface Options { readonly scheme?: CssScheme }
+/** @hime5 css.rule */
+export interface CssRule { readonly scheme: CssScheme; readonly maybe?: CssScheme }
+`,
+      "src/use.ts": `import { useScheme } from "sorter";
+import type { CssRule } from "./css.ts";
+export const label = (): string => { const scheme = useScheme() ?? "light"; return scheme === "dark" ? "Night" : "Day"; };
+export const r1 = (rule: CssRule): boolean => { const scheme = rule.maybe ?? "light"; return scheme === "dark"; };
+export const r2 = (rule: CssRule): string => (rule.maybe ?? "light").toUpperCase();
+export const r3 = (rule: CssRule): string => \`scheme-\${rule.maybe ?? "light"}\`;
+export const r4 = (rule?: CssRule): boolean => { const scheme = rule ? rule.scheme : null; return scheme === "dark"; };
+export const r5 = (rule?: CssRule): boolean => { const scheme = rule && rule.scheme; return scheme === "dark"; };
+export const r6 = (rule?: CssRule): boolean => { const scheme = rule?.maybe ?? rule?.scheme; return scheme === "dark"; };
+export const r7 = (forced: boolean, rule: CssRule): boolean => { const scheme = forced ? "light" : rule.maybe; return scheme === "dark"; };
+export const n1 = (s: NonNullable<CssRule["maybe"]>): boolean => s === "dark";
+export const n2 = (s: CssRule["maybe"] | null): boolean => s === "dark";
+export const n3 = (s: ReadonlyMap<string, CssRule["scheme"]>): boolean => s.get("x") === "dark";
+/** @hime5 a.card */
+export interface Card { readonly look?: NonNullable<CssRule["maybe"]>; readonly face: CssRule["scheme"] | null }
+export const n4 = (c: Card): boolean => c.look === "dark" || c.face === "dark";
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "no key of the object that a generic call receives",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export declare function cva<V extends Record<string, Record<string, string>>>(base: string, config: { variants: V; defaultVariants?: { [K in keyof V]?: keyof V[K] | null } }): (props?: { [K in keyof V]?: keyof V[K] | null }) => string;
+export interface Form<F> { register(name: keyof F): void }
+export declare function useForm<F>(): Form<F>;
+`,
+      "src/owners.ts": `/** @hime5 o.sizes */
+export const SIZES = ["sm", "md", "lg"] as const;
+`,
+      "src/use.ts": `import { cva, useForm } from "sorter";
+import type { SIZES } from "./owners.ts";
+/** @hime5 a.gaps */
+export const GAPS = { sm: 4, lg: 16 } as const;
+const entry = <T extends object>(table: T, key: keyof T): T[keyof T] => table[key];
+const entry2 = <T extends object>(table: T, key?: keyof T): unknown => [table, key];
+const keysOf = <T extends object>(table: T): readonly (keyof T)[] => Object.keys(table) as (keyof T)[];
+export const a = (): unknown => entry(GAPS, "sm");
+export const a2 = (): unknown => entry2(GAPS, "sm");
+export const b = (): unknown => keysOf(GAPS).some((key) => key === "sm");
+export const button = cva("b", { variants: { size: { sm: "x", lg: "y" } }, defaultVariants: { size: "sm" } });
+export const c = (): string => button({ size: "lg" });
+/** @hime5 a.fields */
+export interface Fields { sm: string; lg: string }
+export const d = (): void => { const form = useForm<Fields>(); form.register("sm"); };
+declare const BY: Record<(typeof SIZES)[number], number>;
+export const kept = (): unknown => entry(BY, "sm");
+`,
+    },
+    expected: ["src/use.ts:17 owned-literal"],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

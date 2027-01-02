@@ -168,7 +168,7 @@ fn list_written_by(
     let t = project.reader.type_at(constant.name()?);
     let values = project
         .reader
-        .container_values_of(t)
+        .held_values_of(constant)
         .or_else(|| project.reader.record_values_of(t))?;
     owners
         .iter()

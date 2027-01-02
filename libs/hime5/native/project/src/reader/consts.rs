@@ -266,6 +266,25 @@ impl Reader<'_> {
         !values.iter().any(|value| spelled.contains(value))
     }
 
+    pub fn held_values_of(&mut self, declaration: P<Node>) -> Option<Values> {
+        let initializer = declaration.initializer().map(unwrapped)?;
+        let t = self.type_at(declaration.name()?);
+        if literal_union_of(t).is_some() {
+            return None;
+        }
+        if self.is_contracted(declaration) {
+            return self
+                .finite_values_of(t)
+                .or_else(|| self.set_element_values_of(t));
+        }
+        self.container_values_of(t).or_else(|| {
+            let collected = collected(initializer);
+            self.collected_values_of(collected)
+                .or_else(|| self.named_values_of(collected))
+                .or_else(|| self.only_element_of(collected))
+        })
+    }
+
     fn computes_derived_value(&mut self, declaration: P<Node>) -> bool {
         if source_file_of(declaration).is_declaration_file() {
             return false;
@@ -273,25 +292,7 @@ impl Reader<'_> {
         let Some(initializer) = declaration.initializer().map(unwrapped) else {
             return false;
         };
-        let Some(name) = declaration.name() else {
-            return false;
-        };
-        let t = self.type_at(name);
-        if literal_union_of(t).is_some() {
-            return false;
-        }
-        let values = if self.is_contracted(declaration) {
-            self.finite_values_of(t)
-                .or_else(|| self.set_element_values_of(t))
-        } else {
-            self.container_values_of(t).or_else(|| {
-                let collected = collected(initializer);
-                self.collected_values_of(collected)
-                    .or_else(|| self.named_values_of(collected))
-                    .or_else(|| self.only_element_of(collected))
-            })
-        };
-        values.is_some_and(|values| {
+        self.held_values_of(declaration).is_some_and(|values| {
             self.derives_initializer_values(declaration, initializer, &values)
         })
     }
