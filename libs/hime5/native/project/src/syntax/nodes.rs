@@ -1,4 +1,4 @@
-use tsrs_ast::{Kind, Node, SourceFile};
+use tsrs_ast::{Kind, Node, NodeFlags, SourceFile};
 use tsrs_core::P;
 
 pub struct Candidate {
@@ -18,25 +18,12 @@ pub struct Nodes {
     pub candidates: Vec<Candidate>,
 }
 
-const fn is_taggable(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::VariableDeclaration
-            | Kind::FunctionDeclaration
-            | Kind::ClassDeclaration
-            | Kind::InterfaceDeclaration
-            | Kind::TypeAliasDeclaration
-            | Kind::EnumDeclaration
-            | Kind::EnumMember
-            | Kind::Constructor
-            | Kind::GetAccessor
-            | Kind::SetAccessor
-            | Kind::MethodDeclaration
-            | Kind::MethodSignature
-            | Kind::PropertySignature
-            | Kind::PropertyAssignment
-            | Kind::PropertyDeclaration
-    )
+fn is_taggable(node: P<Node>) -> bool {
+    match node.kind() {
+        Kind::VariableDeclaration => true,
+        Kind::VariableStatement => false,
+        _ => node.flags().intersects(NodeFlags::HasJSDoc),
+    }
 }
 
 struct Collector {
@@ -54,7 +41,7 @@ impl Collector {
     fn record(&mut self, node: P<Node>) -> Option<usize> {
         let kind = node.kind();
         let nodes = &mut self.nodes;
-        if is_taggable(kind) {
+        if is_taggable(node) {
             nodes.taggable.push(node);
         }
         match kind {

@@ -356,6 +356,118 @@ export const PAGE_SIZE = 20;
     ],
   },
   {
+    name: "reads a schema inside another as the values of its constant",
+    files: {
+      "package.json": EFFECT_DEPENDENT,
+      "src/a.ts": `import { Schema } from "effect";
+/** @hime5 shop.theme */
+export const THEME = Schema.NullOr(Schema.Literals(["light", "dark"]));
+/** @hime5 shop.more */
+export const MORE = Schema.Union([Schema.Literals(["one", "two"]), Schema.Literal("sepia")]);
+/** @hime5 shop.form */
+export const FORM = Schema.Struct({ mode: Schema.NullOr(Schema.Literals(["on", "off"])) });
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "compares a schema inside another once",
+    files: {
+      "package.json": EFFECT_DEPENDENT,
+      "src/a.ts": `import { Schema } from "effect";
+/** @hime5 shop.theme */
+export const THEME = ["light", "dark"] as const;
+export const Chosen = Schema.NullOr(Schema.Literals(["light", "dark"]));
+export const Used = Schema.NullOr(Schema.Literals(THEME));
+`,
+      "src/b.ts": `import { Schema } from "effect";
+/** @hime5 css.scheme */
+export const Scheme = Schema.NullOr(Schema.Literals(["light", "dark"]));
+/** @hime5 css.scheme2 */
+export const Scheme2 = Schema.Literals(["light", "dark"]).pipe(Schema.NullOr);
+`,
+    },
+    expected: ["src/a.ts:4 owner-value-set"],
+  },
+  {
+    name: "follows the type of a schema however it is indexed",
+    files: {
+      "package.json": EFFECT_DEPENDENT,
+      "src/s.ts": `import { Schema } from "effect";
+/** @hime5 shop.sides */
+export const Side = Schema.Literals(["left", "right"]);
+export type SideA = (typeof Side)["Type"];
+export type SideB = typeof Side.Type;
+/** @hime5 shop.entry */
+export const Entry = Schema.Struct({ side: Side, other: Schema.Literals(["up", "down"]) });
+`,
+      "src/u.ts": `import type { SideA, SideB, Side, Entry } from "./s.ts";
+export const a = (x: SideA) => x === "left";
+export const b = (x: SideB) => x === "left";
+export const d = (x: (typeof Side)["Type"]) => x === "left";
+export const k = (x: (typeof Side)["Encoded"]) => x === "left";
+export const l = (x: typeof Side.Encoded) => x === "left";
+/** @hime5 u.m */
+export const m: SideA = "left";
+export const o = (x: (typeof Side)["literals"][number]) => x === "left";
+export const p = (x: (typeof Entry)["Type"]["side"]) => x === "left";
+`,
+    },
+    expected: [
+      "src/u.ts:2 owned-literal",
+      "src/u.ts:3 owned-literal",
+      "src/u.ts:4 owned-literal",
+      "src/u.ts:5 owned-literal",
+      "src/u.ts:6 owned-literal",
+      "src/u.ts:8 owned-literal",
+      "src/u.ts:9 owned-literal",
+      "src/u.ts:10 owned-literal",
+    ],
+  },
+  {
+    name: "rejects a tag wherever no concept can be",
+    files: {
+      "src/places.ts": `/** @hime5 door.default */
+export default { light: "light", dark: "dark" } as const;
+/** @hime5 door.width */
+const WIDTH = 3;
+/** @hime5 door.named */
+export { WIDTH };
+/** @hime5 door.space */
+export namespace Limits { export const most = 3; }
+/** @hime5 door.held */
+export const held = {
+  /** @hime5 door.held-width */
+  WIDTH,
+};
+export class Queue {
+  constructor(
+    /** @hime5 door.limit */
+    readonly limit: number,
+  ) {}
+}
+/** @hime5 door.names */
+export interface Names {
+  /** @hime5 door.name */
+  readonly [name: string]: string;
+}
+export const turn = (): number => {
+  /** @hime5 door.turned */
+  return 1;
+};
+`,
+    },
+    expected: [
+      "src/places.ts:2 owner-annotation",
+      "src/places.ts:6 owner-annotation",
+      "src/places.ts:8 owner-annotation",
+      "src/places.ts:12 owner-annotation",
+      "src/places.ts:17 owner-annotation",
+      "src/places.ts:23 owner-annotation",
+      "src/places.ts:27 owner-annotation",
+    ],
+  },
+  {
     name: "rejects a tag on a member that no concept reads",
     files: {
       "src/members.ts": `export class Door {

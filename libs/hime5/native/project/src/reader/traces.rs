@@ -5,6 +5,7 @@ use tsrs_core::P;
 
 use super::Reader;
 use super::parts::Written;
+use super::places::is_default;
 use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
@@ -312,11 +313,14 @@ impl Reader<'_> {
             _ => None,
         };
         let declarations = property.map_or(&[][..], |property| property.declarations());
-        if declarations.is_empty() {
-            self.trace_part(access.object_type, values, trace);
-        }
+        let mut is_open = false;
         for &declaration in declarations {
-            self.trace_declaration(declaration, values, trace);
+            is_open |=
+                self.trace_declaration(declaration, values, trace) || self.is_outside(declaration);
+        }
+        let is_queried = syntax::held_type(access.object_type).kind() == Kind::TypeQuery;
+        if declarations.is_empty() || is_open && is_queried {
+            self.trace_part(access.object_type, values, trace);
         }
     }
 
@@ -655,7 +659,7 @@ impl Reader<'_> {
                         || declaration.type_node().is_none()
                             && syntax::looped_list_of(declaration).is_some()
                 }),
-            _ => false,
+            _ => syntax::assigned_by(expression).is_some(),
         }
     }
 
@@ -715,6 +719,14 @@ impl Reader<'_> {
             }
             Kind::ElementAccessExpression if self.symbol_at(expression).is_none() => {
                 self.trace_source(expression, Some(&own), trace);
+            }
+            _ if let Some(target) = syntax::assigned_by(expression) => {
+                let before = trace.found;
+                self.trace_expression(target, Some(&own), trace);
+                if trace.found == before {
+                    let given = expression.as_binary_expression().right();
+                    self.trace_expression(given, Some(&own), trace);
+                }
             }
             _ if place.is_none()
                 && let Some(source) = self.copied_value_of(expression) =>
@@ -794,14 +806,16 @@ impl Reader<'_> {
         }
     }
 
-    fn is_stated_at(&mut self, outer: P<Node>) -> bool {
+    fn is_stated_at(&mut self, outer: P<Node>, place: &Place) -> bool {
         self.slot_of(outer)
             .and_then(annotation_of)
-            .is_some_and(|annotation| !self.is_open(annotation))
+            .is_some_and(|annotation| {
+                !self.is_open(annotation) && same_values(&self.values_named_by(annotation), place)
+            })
     }
 
     fn trace_place(&mut self, expression: P<Node>, place: &Place, trace: &mut Trace) -> bool {
-        if self.is_stated_at(without_choices(expression)) {
+        if self.is_stated_at(without_choices(expression), place) {
             return false;
         }
         let places = self.places_of(expression);
@@ -863,7 +877,7 @@ impl Reader<'_> {
         }
         if let Some(peer) = comparison_peer_of(expression) {
             self.trace_expression(peer, None, &mut trace);
-        } else if self.contextual_type(expression).is_some() {
+        } else if self.contextual_type(expression).is_some() || is_default(expression) {
             self.trace_slot(expression, &place, &mut trace);
         } else if let Some(annotation) = asserted_annotation_of(expression) {
             self.trace_annotation(annotation, &place, &mut trace);
