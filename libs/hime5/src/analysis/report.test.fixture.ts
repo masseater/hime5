@@ -445,7 +445,9 @@ export type CartStatus = "draft" | "paid";
 Equal value sets (1):
 - ["dark" | "light"]: shop.default-theme (src/a.ts:2:14), shop.theme-by-hour (src/a.ts:4:14), shop.themes (src/themes.ts:2:14)
 
-Owner literals in non-owner positions (0):
+Owner literals in non-owner positions (2):
+- src/a.ts:2:48 "light" (expected "dark" | "light") -> shop.themes (src/themes.ts:2:14)
+- src/a.ts:4:81 "light" (expected "dark" | "light") -> shop.themes (src/themes.ts:2:14)
 
 Values that another declaration holds (1):
 - shop.cart-status (src/a.ts:8:26): The values "draft" | "paid" are a part of shop.order-status at src/a.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them.

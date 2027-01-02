@@ -6,7 +6,7 @@ use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
 use super::{Project, ProjectFile};
-use crate::reader::{Values, literal_union_of};
+use crate::reader::Values;
 use crate::syntax::{
     self, Key, is_declaration_const, is_module_const, is_module_type, key_of, nodes_in,
 };
@@ -28,7 +28,6 @@ pub struct Holder {
 pub struct Scan {
     pub facts: OwnerScan,
     pub owners: Vec<Rc<Holder>>,
-    pub type_sets: Vec<Values>,
 }
 
 impl Scan {
@@ -55,11 +54,6 @@ impl Project<'_> {
 
     fn scan_problem_at(&mut self, node: P<Node>, message: &str) -> Problem {
         self.problem_at(node, Rule::OwnerAnnotation, message.to_owned())
-    }
-
-    fn values_of_type(&mut self, node: P<Node>) -> Option<Values> {
-        let t = self.reader.type_at(node.name()?);
-        literal_union_of(t)
     }
 
     fn scan_const(&mut self, node: P<Node>, concept: &str, scan: &mut Scan) {
@@ -108,7 +102,6 @@ impl Project<'_> {
         } else if let Some(key) = key_of(node) {
             let placed = self.concept_at(node, key, concept);
             scan.facts.concepts.push(placed);
-            scan.type_sets.extend(self.values_of_type(node));
         }
     }
 
@@ -162,7 +155,6 @@ impl Project<'_> {
             {
                 let placed = self.upstream_concept_at(node, key, &tag.concept);
                 scan.facts.concepts.push(placed);
-                scan.type_sets.extend(self.values_of_type(node));
             }
         }
     }

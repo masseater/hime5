@@ -1,4 +1,3 @@
-use hime5_facts::unique;
 use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
 use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
@@ -7,12 +6,6 @@ use super::{Reader, Symbols, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
-
-#[derive(Default)]
-pub struct Expected {
-    pub symbols: Vec<P<Symbol>>,
-    pub is_nested: bool,
-}
 
 pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     matches!(
@@ -26,7 +19,7 @@ pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     .flatten()
 }
 
-fn schema_of(property: P<Node>) -> Option<P<Node>> {
+pub fn schema_of(property: P<Node>) -> Option<P<Node>> {
     (property.kind() == Kind::PropertyAssignment)
         .then(|| property.initializer())
         .flatten()
@@ -324,87 +317,6 @@ impl Reader<'_> {
             .or_else(|| initialized_slot(expression))
     }
 
-    fn annotated_symbols_of(
-        &mut self,
-        expression: P<Node>,
-        passed: &mut Vec<P<Node>>,
-        found: &mut Vec<P<Symbol>>,
-    ) {
-        let expression = syntax::unwrapped(expression);
-        if passed.contains(&expression) {
-            return;
-        }
-        passed.push(expression);
-        if expression.kind() == Kind::AwaitExpression {
-            if let Some(awaited) = expression.expression() {
-                self.annotated_symbols_of(awaited, passed, found);
-            }
-            return;
-        }
-        if expression.kind() == Kind::CallExpression {
-            let returned = self
-                .signature_declaration(expression)
-                .filter(|&declaration| tsrs_ast::is_function_like(declaration))
-                .and_then(|declaration| declaration.type_node());
-            if let Some(annotation) = returned {
-                found.extend(self.symbols_named_by(annotation).iter());
-            }
-            return;
-        }
-        let Some(symbol) = self.symbol_at(expression) else {
-            return;
-        };
-        for &named in symbol.declarations() {
-            let declaration = self.destructured_property_of(named).unwrap_or(named);
-            if let Some(annotation) = annotation_of(declaration).or_else(|| schema_of(declaration))
-            {
-                found.extend(self.symbols_named_by(annotation).iter());
-            } else if declaration.kind() == Kind::VariableDeclaration
-                && let Some(initializer) = declaration.initializer()
-            {
-                self.annotated_symbols_of(initializer, passed, found);
-            }
-        }
-    }
-
-    fn expression_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Vec<P<Symbol>> {
-        let mut found: Vec<_> = Self::alias_of(t).into_iter().collect();
-        self.annotated_symbols_of(expression, &mut Vec::new(), &mut found);
-        unique(found)
-    }
-
-    fn slot_symbols_of(&mut self, expression: P<Node>) -> Expected {
-        let mut outer = without_choices(expression);
-        let mut is_nested = false;
-        loop {
-            let slot = self.slot_of(outer);
-            let annotations = [
-                slot.and_then(annotation_of),
-                asserted_annotation_of(outer),
-                returning_function_of(outer).and_then(|function| function.type_node()),
-            ];
-            let mut found = Vec::new();
-            for annotation in annotations.into_iter().flatten() {
-                found.extend(self.symbols_named_by(annotation).iter());
-            }
-            if let Some(target) = assigned_target_of(outer) {
-                self.annotated_symbols_of(target, &mut Vec::new(), &mut found);
-            }
-            match container_of(outer) {
-                Some(container) if slot.is_none() && found.is_empty() => {
-                    outer = without_choices(container);
-                    is_nested = true;
-                }
-                _ => {
-                    return Expected {
-                        symbols: found,
-                        is_nested,
-                    };
-                }
-            }
-        }
-    }
-
     fn awaited_return_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
         let outer = without_choices(expression);
         let function = returning_function_of(outer)
@@ -455,7 +367,7 @@ impl Reader<'_> {
         }
     }
 
-    fn symbols_named_by(&mut self, annotation: P<Node>) -> Symbols {
+    pub fn symbols_named_by(&mut self, annotation: P<Node>) -> Symbols {
         let annotation = self.bounding(annotation);
         self.referenced_symbols(annotation)
     }
@@ -473,24 +385,6 @@ impl Reader<'_> {
             })
     }
 
-    pub fn expected_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Expected {
-        if let Some(peer) = comparison_peer_of(expression) {
-            return Expected {
-                symbols: self.expression_symbols_of(peer, t),
-                is_nested: false,
-            };
-        }
-        if self.contextual_type(expression).is_some() {
-            let mut expected = self.slot_symbols_of(expression);
-            expected.symbols.extend(Self::alias_of(t));
-            return expected;
-        }
-        asserted_annotation_of(expression).map_or_else(Expected::default, |annotation| Expected {
-            symbols: self.referenced_symbols(annotation).to_vec(),
-            is_nested: false,
-        })
-    }
-
     pub fn alias_target(&mut self, t: P<Type>) -> Option<String> {
         let alias = Self::alias_of(t)?;
         let declaration = alias
@@ -504,28 +398,6 @@ impl Reader<'_> {
             without_module_prefix(&name),
             syntax::package_of(source_file_of(declaration))
         ))
-    }
-
-    pub fn is_declared_outside(&mut self, expression: P<Node>, t: P<Type>) -> bool {
-        let peer = comparison_peer_of(expression).map(syntax::unwrapped);
-        if peer.is_some_and(|peer| peer.kind() == Kind::TypeOfExpression) {
-            return true;
-        }
-        let place = match peer {
-            Some(peer) => self
-                .value_symbol_at(peer)
-                .and_then(|symbol| symbol.value_declaration()),
-            None => self.slot_of(without_choices(expression)),
-        };
-        let is_typed = place.is_some_and(|place| {
-            let t = self.type_at(place);
-            self.is_outside(place) && vocabulary_of(t).is_some()
-        });
-        let named = Self::alias_of(t).into_iter();
-        is_typed
-            || named
-                .flat_map(|alias| alias.declarations())
-                .any(|&alias| self.is_outside(alias) && !syntax::is_generic(alias))
     }
 
     pub fn external_slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {

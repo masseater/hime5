@@ -4,6 +4,7 @@ mod derivation;
 mod exposure;
 mod slots;
 mod tags;
+mod traces;
 
 use std::rc::Rc;
 

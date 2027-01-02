@@ -80,7 +80,7 @@ hime5 compares sets across the whole repository, so a finding can name a place i
 
 ### Write an owner's value through its binding
 
-`owned-literal` means a literal such as `"paid"` stands where the expected type holds only values of an owner, however that type is written: `(typeof ORDER_STATUSES)[number]`, `typeof Status.Type`, `Exclude<...>` and a parameter inferred from the owner count the same. The place may be a comparison, a `switch` case, `satisfies`, a declared return type, a call argument, an assignment, a default value, the right side of `??`, a JSX attribute, or the initializer of an annotated constant or property, also inside an array or object there. Name the value through the owner:
+`owned-literal` means a literal such as `"paid"` stands where the expected type is derived from an owner, however that type is written: `(typeof ORDER_STATUSES)[number]`, `typeof Status.Type`, `Exclude<...>` and a parameter inferred from the owner count the same. The place may be a comparison, a `switch` case, `satisfies`, a declared return type, a call argument, an assignment, a default value, the right side of `??`, a JSX attribute, or the initializer of an annotated constant or property, also inside an array or object there. Name the value through the owner:
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";
@@ -176,7 +176,7 @@ export const OPEN_STATUSES = ["draft", "paid"] as const;
 ## Completion
 
 1. `vp run hime5` reports no finding and exits 0, run inside the Git repository with the changed files not ignored by Git.
-2. `vp run hime5 report` shows `(0)` for `Owner literals in non-owner positions`, every entry under `Equal value sets` is merged or belongs to concepts that do not change together, and every entry left under `Values that another declaration holds` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
+2. `vp run hime5 report` lists under `Owner literals in non-owner positions` only values that come from another source, such as a dependency, every entry under `Equal value sets` is merged or belongs to concepts that do not change together, and every entry left under `Values that another declaration holds` and `Similar shapes` has been read and kept on purpose, as has every entry under `Concepts used in more than one role`.
 3. The code behaves as before: only tags, types and the way values are named changed.
 
 If a finding persists after a fix, read its message again: it names the owner (`<concept-id> (<binding>)`) to derive from.

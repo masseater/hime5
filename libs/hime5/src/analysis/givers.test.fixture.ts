@@ -42,7 +42,7 @@ export declare function pick<Item>(items: readonly Item[], chosen: Item): Item;
 export declare const held: { mode: "asc" | "desc" };
 `,
       "src/owners.ts": `/** @hime5 o.directions */
-export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+export const DIRECTIONS = { up: "asc", down: "desc" } as const;
 `,
       "src/use.ts": `import { current, each, held, later, many, pick, rest, sort } from "sorter";
 import type { Options } from "sorter";
@@ -69,7 +69,7 @@ export const falls = (mode: Options["mode"] | undefined): Options["mode"] => mod
     name: "the values that only pass through the language",
     files: {
       "src/owners.ts": `/** @hime5 o.directions */
-export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+export const DIRECTIONS = { up: "asc", down: "desc" } as const;
 `,
       "src/use.ts": `/** @hime5 u.options */
 export interface Options { readonly mode: "asc" | "desc"; readonly modes: readonly ("asc" | "desc")[] }
@@ -217,7 +217,7 @@ export declare function held<Mode extends Options["mode"]>(options: { mode: Mode
 export declare function named<Name extends string>(name: Name): void;
 `,
       "src/owners.ts": `/** @hime5 o.directions */
-export const DIRECTIONS = { up: "asc", down: "desc", none: "none" } as const;
+export const DIRECTIONS = { up: "asc", down: "desc" } as const;
 `,
       "src/use.ts": `import { held, many, named, orderBy, type Options } from "sorter";
 export const ordered = (): void => { orderBy("name", "asc"); };
@@ -290,6 +290,7 @@ export const box = (by: Map<Element, Mine>): boolean => by.get(document.body) ==
       "src/css.ts:34 owner-value-set",
       "src/css.ts:35 owner-value-set",
       "src/css.ts:37 concept-tag",
+      "src/css.ts:38 owned-literal",
     ],
   },
   {
@@ -452,7 +453,7 @@ export const p3 = (page: Page): boolean => { const state = { mode: page.mode, ur
     expected: [],
   },
   {
-    name: "the owner that holds exactly the values that the place takes",
+    name: "an owner whose type passes through generic calls and callbacks",
     files: {
       "node_modules/sorter/package.json": SORTER_PACKAGE,
       "node_modules/sorter/index.d.ts": `export declare function useState<S>(i: S | (() => S)): [S, (v: S | ((p: S) => S)) => void];
@@ -510,6 +511,38 @@ export const ordered = (order: (typeof ORDER)[number]): boolean => order === "pa
 `,
     },
     expected: ["src/use.ts:3 owned-literal"],
+  },
+  {
+    name: "no value of a dependency or the language that an owner holds exactly",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export type SortDirection = "asc" | "desc";
+export interface Opt { order?: "asc" | "desc"; mode: SortDirection }
+export declare function endianness(): "asc" | "desc"; export declare function many(list: readonly ("asc" | "desc")[]): void; export declare function rest(...l: ("asc" | "desc")[]): void;
+export declare function on(cb: () => "asc" | "desc"): void; export declare const api: { readonly kind: "asc" | "desc"; load(): Promise<"asc" | "desc"> };
+export declare function orderBy<D extends "asc" | "desc">(c: string, d: D): void; export declare function useOpt(): Opt;
+export type Q = { status: "asc"; a: 1 } | { status: "desc"; b: 2 }; export declare function useQ(): Q;
+`,
+      "src/owners.ts": `/** @hime5 o.sorts */
+export const SORTS = ["asc", "desc"] as const;
+/** @hime5 o.outcomes */
+export const OUTCOMES = ["fulfilled", "rejected"] as const;
+/** @hime5 o.kinds */
+export const TYPES = ["string", "number", "bigint", "boolean", "symbol", "undefined", "object", "function"] as const;
+`,
+      "src/use.ts": `import { api, endianness, many, on, orderBy, rest, useOpt, useQ, type Opt, type SortDirection } from "sorter";
+export const a1 = (d?: SortDirection): boolean => d === "asc";
+export const a2 = (d: SortDirection | null): boolean => d === "asc";
+export const a3 = ({ d }: { readonly d?: SortDirection }): boolean => d === "asc";
+export const a4 = (): boolean => endianness() === "asc";
+export const a5 = async (): Promise<boolean> => (await api.load()) === "asc";
+export const a6 = (o: Opt): void => { o.order = "asc"; many(["asc"]); rest("asc"); on(() => "asc"); orderBy("x", "asc"); };
+export const a7 = (): boolean => { const { order, mode } = useOpt(); const q = useQ(); return order === "asc" || mode === "desc" || q.status === "asc"; };
+export const a8 = async (jobs: Promise<number>[]): Promise<number> => (await Promise.allSettled(jobs)).filter((r) => r.status === "fulfilled").length;
+export const a9 = (x: unknown): boolean => typeof x === "string";
+`,
+    },
+    expected: [],
   },
 ];
 

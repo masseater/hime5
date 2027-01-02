@@ -66,7 +66,7 @@ What it leaves stays a finding, and the message says what to do:
 vp run hime5
 ```
 
-Expect findings that the first run did not show. In this example, tagging `ORDER_STATUS` made it an owner, so `export type CartStatus = "draft" | "paid"` became `owner-value-set` and `status === "paid"` became `owned-literal`. Derive both:
+Expect findings that the first run did not show. In this example, tagging `ORDER_STATUS` made it an owner, so `export type CartStatus = "draft" | "paid"` became `owner-value-set` and `status === "paid"` on an `OrderStatus` became `owned-literal`. Derive both:
 
 ```ts
 import { ORDER_STATUS } from "./order-status.ts";
@@ -85,7 +85,7 @@ Fix every finding as <skill:@r_masseater/hime5-rules#fix-concept-findings> descr
 vp run hime5 report
 ```
 
-It exits 0 whatever it lists. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner, derive every entry under `Values that another declaration holds` from that declaration unless a change to one must not change the other, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
+It exits 0 whatever it lists. Merge the entries under `Similar shapes` and `Equal value sets` into one concept, write the values under `Owner literals in non-owner positions` through their owner unless they come from another source, such as a dependency, derive every entry under `Values that another declaration holds` from that declaration unless a change to one must not change the other, and split each constant under `Concepts used in more than one role` that stands for more than one idea. Rename a generated id that repeats the module name or does not say what the value means, such as `shop.order-status.order-status`; keep it unique and run `vp run hime5` again after renaming.
 
 ### Gate CI on the check only
 
@@ -105,5 +105,5 @@ An id of its own says that the declaration is another concept, so the check lets
 
 1. `git diff` shows only tags, split statements, merged JSDoc blocks and code that now derives from owners; behavior is unchanged.
 2. `vp run hime5` reports no finding and exits 0.
-3. `hime5 report` shows `(0)` for `Owner literals in non-owner positions`, and every other entry has been merged or kept on purpose.
+3. `hime5 report` lists under `Owner literals in non-owner positions` only values that come from another source, and every other entry has been merged or kept on purpose.
 4. CI runs `vp run hime5`.
