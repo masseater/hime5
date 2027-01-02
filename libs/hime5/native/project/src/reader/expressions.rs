@@ -2,12 +2,12 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use tsrs_ast::{Kind, Node, Symbol};
-use tsrs_checker::Type;
+use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
 use super::Reader;
-use super::slots::{annotation_of, calling, is_rest, without_choices};
-use super::written::{Step, Written};
+use super::slots::{annotation_of, calling, without_choices};
+use super::written::{Bindings, Step, Written};
 use crate::syntax;
 
 fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
@@ -24,9 +24,10 @@ fn declaring_type_of(member: P<Node>) -> Option<P<Node>> {
     None
 }
 
-fn receiver_of(call: P<Node>) -> Option<P<Node>> {
-    let callee = call.expression()?;
+fn receiver_of(call: P<Node>, function: P<Node>) -> Option<P<Node>> {
+    let callee = syntax::callee_of(call)?;
     match callee.kind() {
+        _ if function.kind() == Kind::CallSignature => Some(callee),
         Kind::PropertyAccessExpression => callee.expression(),
         Kind::SuperKeyword => Some(callee),
         _ => None,
@@ -53,11 +54,34 @@ fn position_step_of(access: P<Node>) -> Option<Step> {
     })
 }
 
+fn parameters_filled_by(function: P<Node>) -> &'static [P<Node>] {
+    if function.kind() != Kind::Constructor {
+        return function.type_parameters();
+    }
+    function
+        .parent()
+        .map_or(&[], |class| class.type_parameters())
+}
+
 fn is_callback(argument: P<Node>) -> bool {
     matches!(
         argument.kind(),
         Kind::ArrowFunction | Kind::FunctionExpression
     )
+}
+
+fn is_annotated(function: P<Node>) -> bool {
+    function.type_node().is_some()
+        || function
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.type_node().is_some())
+}
+
+#[derive(Default)]
+struct Candidates {
+    values: Vec<Written>,
+    functions: Vec<Written>,
 }
 
 impl Reader<'_> {
@@ -82,11 +106,7 @@ impl Reader<'_> {
     }
 
     fn given_types_of(&mut self, call: P<Node>, function: P<Node>) -> Vec<(P<Symbol>, Written)> {
-        if function.kind() == Kind::Constructor {
-            return Vec::new();
-        }
-        function
-            .type_parameters()
+        parameters_filled_by(function)
             .iter()
             .zip(call.type_arguments())
             .filter_map(|(parameter, &given)| {
@@ -95,10 +115,32 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn held_by_callee(&mut self, call: P<Node>, function: P<Node>) -> Option<Bindings> {
+        let callee = syntax::callee_of(call).filter(|_| function.kind() == Kind::FunctionType)?;
+        let called = self.written_at(callee);
+        called
+            .iter()
+            .flat_map(|called| self.unfolded(called))
+            .find(|called| called.node == function)
+            .map(|called| called.bindings)
+    }
+
+    fn written_receivers_of(&mut self, call: P<Node>, function: P<Node>) -> Vec<Written> {
+        if call.kind() == Kind::NewExpression && function.kind() == Kind::Constructor {
+            let class = call.expression().and_then(|class| self.symbol_at(class));
+            return class
+                .and_then(|class| class.value_declaration())
+                .filter(|class| class.kind() == Kind::ClassDeclaration)
+                .map(Written::new)
+                .into_iter()
+                .collect();
+        }
+        receiver_of(call, function).map_or_else(Vec::new, |receiver| self.written_at(receiver))
+    }
+
     fn held_by_receiver(&mut self, call: P<Node>, function: P<Node>) -> Vec<(P<Symbol>, Written)> {
-        let Some((owner, receiver)) = declaring_type_of(function)
-            .filter(|owner| !owner.type_parameters().is_empty())
-            .zip(receiver_of(call))
+        let Some(owner) =
+            declaring_type_of(function).filter(|owner| !owner.type_parameters().is_empty())
         else {
             return Vec::new();
         };
@@ -106,7 +148,7 @@ impl Reader<'_> {
             return Vec::new();
         };
         let declared = self.declared_type(symbol);
-        let receivers = self.written_at(receiver);
+        let receivers = self.written_receivers_of(call, function);
         self.filled_from(owner.type_parameters(), declared, &receivers)
     }
 
@@ -129,15 +171,62 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn is_called(&mut self, t: P<Type>) -> bool {
+        !self.signatures_of(t, SignatureKind::Call).is_empty()
+    }
+
+    fn is_read_from_value(
+        &mut self,
+        (wanted, declared): (P<Symbol>, P<Type>),
+        value: P<Node>,
+        besides: Option<P<Node>>,
+        found: &mut Candidates,
+    ) -> bool {
+        if syntax::is_object(value) {
+            for (name, held) in syntax::values_given_in(value) {
+                if let Some(property) = self.property_of(declared, &name) {
+                    let t = self.type_of(property);
+                    self.is_read_from_value((wanted, t), held, besides, found);
+                }
+            }
+            return true;
+        }
+        if value.kind() == Kind::ArrayLiteralExpression
+            && let Some(t) = self.element_type_of(declared)
+        {
+            return value
+                .elements()
+                .iter()
+                .all(|&held| self.is_read_from_value((wanted, t), held, besides, found));
+        }
+        let is_besides = besides.is_some_and(|besides| syntax::is_within(besides, value));
+        if is_besides || syntax::literal_value_at(value).is_some() {
+            return true;
+        }
+        let given: Vec<_> = self
+            .written_at(value)
+            .iter()
+            .flat_map(|given| self.given_to(wanted, declared, given))
+            .collect();
+        let given = self.only_of(&given);
+        if is_callback(value) || self.is_called(declared) {
+            found.functions.extend(given);
+            return true;
+        }
+        let is_read = given.is_some();
+        found.values.extend(given);
+        is_read
+    }
+
     fn given_by_arguments(
         &mut self,
         wanted: P<Symbol>,
         call: P<Node>,
         besides: Option<P<Node>>,
     ) -> Option<Written> {
-        let mut found = Vec::new();
-        for &argument in call.arguments() {
-            if is_callback(argument) || Some(argument) == besides {
+        let mut found = Candidates::default();
+        for &argument in syntax::arguments_of(call) {
+            if Some(argument) == besides {
                 continue;
             }
             let annotation = self.argument_slot(argument).and_then(annotation_of)?;
@@ -145,31 +234,29 @@ impl Reader<'_> {
                 continue;
             }
             let declared = self.type_from(annotation);
-            let given: Vec<_> = self
-                .written_at(argument)
-                .iter()
-                .flat_map(|given| self.given_to(wanted, declared, given))
-                .collect();
-            found.push(self.only_of(&given)?);
+            if !self.is_read_from_value((wanted, declared), argument, besides, &mut found) {
+                return None;
+            }
         }
-        self.only_of(&found)
+        if found.values.is_empty() {
+            return self.only_of(&found.functions);
+        }
+        self.only_of(&found.values)
     }
 
-    pub fn annotated_by(
-        &mut self,
-        call: P<Node>,
-        function: P<Node>,
-        annotation: P<Node>,
-    ) -> Written {
+    fn annotated_by(&mut self, call: P<Node>, function: P<Node>, annotation: P<Node>) -> Written {
         let mut bindings = self.given_types_of(call, function);
-        bindings.extend(self.held_by_receiver(call, function));
+        match self.held_by_callee(call, function) {
+            Some(held) => bindings.extend(held.iter().cloned()),
+            None => bindings.extend(self.held_by_receiver(call, function)),
+        }
         Written {
             node: annotation,
             bindings: Rc::from(bindings),
         }
     }
 
-    fn inferred_by(
+    pub fn inferred_by(
         &mut self,
         call: P<Node>,
         function: P<Node>,
@@ -194,6 +281,9 @@ impl Reader<'_> {
     }
 
     pub fn written_at_declaration(&mut self, declaration: P<Node>) -> Vec<Written> {
+        if declaration.kind() == Kind::FunctionDeclaration {
+            return vec![Written::new(declaration)];
+        }
         if let Some(annotation) = annotation_of(declaration) {
             return vec![Written::new(annotation)];
         }
@@ -222,8 +312,9 @@ impl Reader<'_> {
                     .initializer()
                     .map_or_else(Vec::new, |given| self.written_at(given)),
             },
-            Kind::PropertyAssignment | Kind::PropertyDeclaration => declaration
-                .initializer()
+            Kind::PropertyAssignment
+            | Kind::PropertyDeclaration
+            | Kind::ShorthandPropertyAssignment => syntax::value_given_by(declaration)
                 .map_or_else(Vec::new, |given| self.written_at(given)),
             Kind::Parameter => self.written_for_parameter(declaration),
             Kind::BindingElement => self.written_for_binding(declaration),
@@ -256,6 +347,32 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn bound_by_place(
+        &mut self,
+        callback: P<Node>,
+        declared: P<Node>,
+        written: Written,
+    ) -> Written {
+        let resolved = self.resolved_type(&written);
+        if !self.is_open(resolved.node) {
+            return written;
+        }
+        let functions: Vec<_> = if calling(callback).is_some() {
+            self.argument_slot(callback)
+                .and_then(annotation_of)
+                .map(|annotation| written.beside(annotation))
+                .into_iter()
+                .collect()
+        } else {
+            self.places_of(callback).parts
+        };
+        functions
+            .iter()
+            .flat_map(|function| self.parts_after(function, &Step::Parameters))
+            .find(|called| declared.parent() == Some(called.node))
+            .map_or_else(|| written.clone(), |called| called.beside(written.node))
+    }
+
     fn written_for_parameter(&mut self, parameter: P<Node>) -> Vec<Written> {
         let Some(callback) = parameter.parent() else {
             return Vec::new();
@@ -270,11 +387,7 @@ impl Reader<'_> {
         };
         let Some((declared, annotation)) = self
             .contextual_function_of(outer)
-            .and_then(|function| {
-                let parameters = function.parameters();
-                let last = parameters.last().filter(|&&last| is_rest(last));
-                parameters.get(index).or(last).copied()
-            })
+            .and_then(|function| syntax::parameter_at(function, index))
             .and_then(|declared| Some((declared, declared.type_node()?)))
         else {
             return Vec::new();
@@ -285,8 +398,10 @@ impl Reader<'_> {
             Some((call, function)) => self.inferred_by(call, function, annotation, Some(outer)),
             None => Written::new(annotation),
         };
-        if is_rest(declared) && !is_rest(parameter) {
-            return self.parts_after(&written, &Step::Element(0));
+        let written = self.bound_by_place(outer, declared, written);
+        if syntax::is_rest(declared) && !syntax::is_rest(parameter) {
+            let position = syntax::position_within(declared, index);
+            return self.parts_after(&written, &Step::Element(position));
         }
         vec![written]
     }
@@ -336,8 +451,11 @@ impl Reader<'_> {
                 .map(Written::new)
                 .into_iter()
                 .collect(),
+            Kind::ArrowFunction | Kind::FunctionExpression if is_annotated(expression) => {
+                vec![Written::new(expression)]
+            }
             Kind::Identifier => self
-                .symbol_at(expression)
+                .value_symbol_at(expression)
                 .and_then(|symbol| symbol.value_declaration())
                 .map_or_else(Vec::new, |declaration| {
                     self.written_at_declaration(declaration)

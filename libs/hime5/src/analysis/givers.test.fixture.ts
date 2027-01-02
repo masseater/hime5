@@ -1317,4 +1317,147 @@ export const isDraft = (): boolean => given(given(given(given(given(given(given(
     },
     expected: ["src/use.ts:5 owned-literal"],
   },
+  {
+    name: "a member inherited from a generic type alias",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+type FieldProps<Value> = { readonly value?: Value; readonly onChange: (next: Value) => void };
+/** @hime5 u.status-field */
+interface StatusField extends FieldProps<Status> { readonly label: string }
+/** @hime5 u.picked */
+interface Picked extends Pick<FieldProps<Status>, "value"> { readonly label: string }
+/** @hime5 u.partial */
+interface Omitted extends Partial<Omit<FieldProps<Status>, "onChange">> { readonly label: string }
+/** @hime5 u.deep */
+interface Deep extends Readonly<StatusField> { readonly depth: number }
+export const a = (field: StatusField): void => { if (field.value === "draft") { field.onChange("paid"); } };
+export const b = (field?: Picked): boolean => field?.value === "draft";
+export const c = ({ value }: Omitted): boolean => value === "draft";
+export const d = (fields: readonly Deep[]): boolean => fields[0]?.value === "draft";
+export const e = (value: StatusField["value"]): boolean => value === "draft";
+export const f: Deep["value"] = "paid";
+`,
+    },
+    expected: [
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+      "src/use.ts:15 owned-literal",
+      "src/use.ts:16 owned-literal",
+    ],
+  },
+  {
+    name: "a callback annotated with a generic function type",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+type Predicate<Value> = (value: Value) => boolean;
+interface Cell<Value> { readonly render: (value: Value) => string; readonly test?: Predicate<Value> }
+declare const use: (predicate: Predicate<Status>) => void;
+declare const pick: <Value>(value: Value, predicate: Predicate<Value>) => void;
+export const a: Predicate<Status> = (status) => status === "draft";
+export const b: Cell<Status> = { render: (status) => (status === "draft" ? "D" : "O"), test: (status) => status === "paid" };
+export const c: readonly Predicate<Status>[] = [(status) => status === "draft"];
+export const d = (): Predicate<Status> => (status) => status === "draft";
+export const e = (status: Status): void => { use((given) => given === "draft"); pick(status, (given) => given === "paid"); };
+export const f: Cell<Status> = { render(status) { return status === "draft" ? "D" : "O"; } };
+`,
+    },
+    expected: [
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+    ],
+  },
+  {
+    name: "a shorthand property",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+declare const useStatus: () => readonly [Status, (next: Status) => void];
+export const a = (status: Status): boolean => { const order = { status, count: 1 }; return order.status === "draft"; };
+export const b = (status: Status): boolean => { const order = { status: status, count: 1 }; return order.status === "draft"; };
+export const useOrder = () => { const [status, setStatus] = useStatus(); return { status, setStatus }; };
+export const c = (): void => { const { status, setStatus } = useOrder(); if (status === "draft") { setStatus("paid"); } };
+export const d = (all: readonly Status[]): number => all.map((status, index) => ({ status, index })).filter(({ status }) => status === "draft").length;
+`,
+    },
+    expected: [
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+    ],
+  },
+  {
+    name: "the properties of a generic component written in JSX",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "tsconfig.json": `{ "compilerOptions": { "strict": true, "module": "nodenext", "target": "esnext", "allowImportingTsExtensions": true, "noEmit": true, "jsx": "react-jsx", "jsxImportSource": "rt" }, "include": ["src"] }`,
+      "node_modules/rt/package.json": `{ "name": "rt", "version": "1.0.0", "exports": { "./jsx-runtime": { "types": "./jsx-runtime.d.ts" } } }`,
+      "node_modules/rt/jsx-runtime.d.ts": `export declare namespace JSX { interface Element { readonly tag: string } interface IntrinsicElements { readonly div: { readonly title?: string; readonly children?: unknown } } interface ElementChildrenAttribute { readonly children: unknown } }
+export declare const jsx: (tag: unknown, props: unknown) => JSX.Element;
+export declare const jsxs: typeof jsx;
+`,
+      "src/use.tsx": `import type { Status } from "./owners.ts";
+import type { JSX } from "rt/jsx-runtime";
+type SelectProps<Value extends string> = { readonly value: Value; readonly onChange?: (next: Value) => void; readonly children?: (held: Value) => JSX.Element };
+declare function Select<Value extends string>(props: SelectProps<Value>): JSX.Element;
+interface Provider<Props> { (props: Props): JSX.Element; readonly displayName?: string }
+interface Context<Held> extends Provider<{ readonly value: Held; readonly children?: unknown }> { readonly initial: Held }
+declare const createContext: <Held>(initial: Held) => Context<Held>;
+const Current = createContext<Status>("shipped");
+export const a = (): JSX.Element => <Select<Status> value="draft" onChange={(next) => next === "paid"} />;
+export const b = (): JSX.Element => Select<Status>({ value: "draft", onChange: (next) => next === "paid" });
+export const c = (): JSX.Element => <Current value="paid"><div title="draft" /></Current>;
+export const d = (isPaid: boolean): JSX.Element => <Select<Status> value={isPaid ? "paid" : "draft"}>{(held) => <div title={held === "draft" ? "D" : "O"} />}</Select>;
+export const e = (status: Status): JSX.Element => <Select value={status} onChange={(next) => next === "paid"} />;
+`,
+    },
+    expected: [
+      "src/use.tsx:8 owned-literal",
+      "src/use.tsx:9 owned-literal",
+      "src/use.tsx:9 owned-literal",
+      "src/use.tsx:10 owned-literal",
+      "src/use.tsx:10 owned-literal",
+      "src/use.tsx:11 owned-literal",
+      "src/use.tsx:12 owned-literal",
+      "src/use.tsx:12 owned-literal",
+      "src/use.tsx:12 owned-literal",
+      "src/use.tsx:13 owned-literal",
+    ],
+  },
 ];

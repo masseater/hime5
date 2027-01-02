@@ -45,7 +45,3 @@ pub fn wrapping(mut node: P<Node>) -> P<Node> {
     }
     node
 }
-
-pub fn is_call(node: P<Node>) -> bool {
-    matches!(node.kind(), Kind::CallExpression | Kind::NewExpression)
-}
