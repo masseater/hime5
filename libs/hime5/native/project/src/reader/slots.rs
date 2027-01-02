@@ -3,7 +3,8 @@ use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
 use tsrs_checker::{ContextFlags, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
-use super::{Reader, literals_of, present_member_of, vocabulary_of};
+use super::Reader;
+use super::values::{literals_of, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";

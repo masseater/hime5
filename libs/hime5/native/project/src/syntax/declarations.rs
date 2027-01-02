@@ -2,7 +2,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, SourceFile};
 use tsrs_core::P;
 
 use super::jsdoc::blocks_of;
-use super::{is_type_declaration, source_file_of, unwrapped};
+use super::{source_file_of, unwrapped};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
@@ -106,4 +106,77 @@ pub fn has_split_blocks(declaration: P<Node>, file: P<SourceFile>) -> bool {
 
 pub fn enclosing_constant_of(node: P<Node>) -> Option<P<Node>> {
     tsrs_ast::find_ancestor(node, is_module_const)
+}
+
+pub fn is_type_declaration(node: P<Node>) -> bool {
+    matches!(
+        node.kind(),
+        Kind::TypeAliasDeclaration | Kind::InterfaceDeclaration | Kind::EnumDeclaration
+    )
+}
+
+pub fn declares_a_type(declarations: &[P<Node>]) -> bool {
+    declarations
+        .iter()
+        .any(|&node| is_type_declaration(node) || node.kind() == Kind::ClassDeclaration)
+}
+
+fn members_of(declaration: P<Node>) -> &'static [P<Node>] {
+    match declaration.kind() {
+        Kind::InterfaceDeclaration | Kind::ClassDeclaration => declaration.members(),
+        Kind::TypeAliasDeclaration => declaration
+            .type_node()
+            .filter(|node| node.kind() == Kind::TypeLiteral)
+            .map_or(&[], |node| node.members()),
+        _ => &[],
+    }
+}
+
+fn spells_name(member: P<Node>, name: &str) -> bool {
+    matches!(
+        member.kind(),
+        Kind::PropertySignature | Kind::PropertyDeclaration
+    ) && member.type_node().is_some_and(|node| {
+        node.kind() == Kind::LiteralType && {
+            let literal = node.as_literal_type_node().literal;
+            literal.kind() == Kind::StringLiteral && literal.text() == name
+        }
+    })
+}
+
+pub fn spells_its_name(declarations: &[P<Node>], name: &str) -> bool {
+    declarations
+        .iter()
+        .flat_map(|&declaration| members_of(declaration))
+        .any(|&member| spells_name(member, name))
+}
+
+pub fn is_generic(declaration: P<Node>) -> bool {
+    matches!(
+        declaration.kind(),
+        Kind::TypeAliasDeclaration | Kind::InterfaceDeclaration
+    ) && !declaration.type_parameters().is_empty()
+}
+
+pub fn enclosing_class_of(node: P<Node>) -> Option<P<Node>> {
+    let mut enclosing = node.parent();
+    while let Some(found) = enclosing {
+        match found.kind() {
+            Kind::ClassDeclaration => return Some(found),
+            Kind::ClassExpression
+            | Kind::FunctionDeclaration
+            | Kind::FunctionExpression
+            | Kind::ObjectLiteralExpression => return None,
+            _ => enclosing = found.parent(),
+        }
+    }
+    None
+}
+
+pub fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
+    variable
+        .parent()?
+        .parent()
+        .filter(|statement| statement.kind() == Kind::ForOfStatement)
+        .map(|statement| statement.as_for_in_or_of_statement().expression)
 }

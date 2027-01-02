@@ -7,8 +7,8 @@ use hime5_installed::ModuleFormat;
 use rustc_hash::FxHashSet;
 use tsrs_ast::Kind;
 
+use super::copies::list_candidates;
 use super::flows::{Flow, flows_in};
-use super::list_candidates;
 use super::sites::Site;
 use crate::concepts::{Holders, Lookup, Project, ProjectFile, tagged_type_holders_of};
 use crate::library::{Entry, Libraries, Library, NamedValues};

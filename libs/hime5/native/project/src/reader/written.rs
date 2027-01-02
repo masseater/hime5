@@ -5,8 +5,9 @@ use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
+use super::Reader;
 use super::slots::{alias_declaration_of, annotation_of};
-use super::{Reader, literals_of};
+use super::values::literals_of;
 use crate::syntax;
 
 const ITERATOR: &str = "iterator";
@@ -382,10 +383,10 @@ impl Reader<'_> {
         let Some(&element) = elements.get(index).or_else(|| elements.last()) else {
             return Vec::new();
         };
-        match rest_of(element) {
-            Some(rest) => self.parts_after(&tuple.beside(rest), &Step::Element(0)),
-            None => vec![tuple.beside(element)],
-        }
+        rest_of(element).map_or_else(
+            || vec![tuple.beside(element)],
+            |rest| self.parts_after(&tuple.beside(rest), &Step::Element(0)),
+        )
     }
 
     fn element_of_list(&mut self, list: &Written) -> Vec<Written> {

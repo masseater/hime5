@@ -4,8 +4,8 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
+use super::copies::{copy_of, list_candidates};
 use super::sites::enclosing_declaration_of;
-use super::{copy_of, list_candidates};
 use crate::concepts::{Project, ProjectFile};
 use crate::library::{Libraries, Library, Shape};
 use crate::reader::{Reader, alias_declaration_of, describe_slot};
@@ -185,17 +185,17 @@ fn library_matches<'library>(
     library: &'library Library,
 ) -> Vec<&'library Shape> {
     let names: Vec<&str> = locals.iter().map(|local| local.name.as_ref()).collect();
-    let mut named = library.shapes_named(&names, reader.module_format_of(source_file_of(node)));
-    if named.is_empty() {
-        return named;
+    let mut matches = library.shapes_named(&names, reader.module_format_of(source_file_of(node)));
+    if matches.is_empty() {
+        return matches;
     }
     let derived = reader.derived_declarations_of(node);
-    if named.iter().any(|shape| shape.is_among(&derived)) {
+    if matches.iter().any(|shape| shape.is_among(&derived)) {
         return Vec::new();
     }
-    named.retain(|shape| reader.matches_shape(locals, shape));
-    named.sort_by_key(|shape| shape.property_count());
-    named
+    matches.retain(|shape| reader.matches_shape(locals, shape));
+    matches.sort_by_key(|shape| shape.property_count());
+    matches
 }
 
 fn copy_message(

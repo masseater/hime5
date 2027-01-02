@@ -110,3 +110,16 @@ pub fn nodes_in(file: P<SourceFile>) -> Nodes {
     });
     collector.nodes
 }
+
+pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
+    node.for_each_child_static(&mut |child| {
+        visit(child);
+        walk(child, visit);
+        false
+    });
+}
+
+pub fn walk_from<F: FnMut(P<Node>)>(root: P<Node>, visit: &mut F) {
+    visit(root);
+    walk(root, visit);
+}

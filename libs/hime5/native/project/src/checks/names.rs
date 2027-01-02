@@ -4,7 +4,7 @@ use hime5_facts::{CopyProblem, Rule, Value, describe_values};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::Kind;
 
-use super::copy_of;
+use super::copies::copy_of;
 use super::sites::enclosing_declaration_of;
 use crate::concepts::{Project, ProjectFile};
 use crate::library::Libraries;

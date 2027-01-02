@@ -210,7 +210,9 @@ impl Workspace {
             },
             || self.library_of(config, dependencies, program, None),
         );
-        (read(&mut project, &files, scan, &libraries), faults)
+        let found = read(&mut project, &files, scan, &libraries);
+        drop(checker);
+        (found, faults)
     }
 
     fn each_project<Found: Send>(

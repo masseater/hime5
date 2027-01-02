@@ -185,4 +185,4 @@ If a finding persists after a fix, read its message again: it names the owner (`
 
 - [README](github:masseater/hime5/libs/hime5-rules/README.md)
 - [the rules](github:masseater/hime5/libs/hime5-rules/src/hime5-rules.ts)
-- [the task check](github:masseater/hime5/libs/hime5-rules/src/skill-tasks/fix-concept-findings.boundary.test.ts)
+- [the task check](github:masseater/hime5/libs/hime5-rules/src/fix-concept-findings.boundary.test.ts)

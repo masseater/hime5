@@ -55,7 +55,7 @@ const taskRepository = Effect.fn(function* taskRepository(
 });
 
 /** @hime5 hime5-rules.test.skill-tasks.command-file */
-const COMMAND_FILE = `${import.meta.dirname}/../../node_modules/.bin/hime5`;
+const COMMAND_FILE = `${import.meta.dirname}/../node_modules/.bin/hime5`;
 
 const entriesOf = (report: string): readonly string[] =>
   pipe(
