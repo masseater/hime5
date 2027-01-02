@@ -350,10 +350,9 @@ impl Reader<'_> {
     }
 
     fn written_by_access(&mut self, access: P<Node>) -> Vec<Written> {
-        let step = match stated_key_of(access) {
-            Some(name) => Some(Step::Property(name, None)),
-            None => position_step_of(access),
-        };
+        let step = stated_key_of(access)
+            .map(|name| Step::Property(name, None))
+            .or_else(|| position_step_of(access));
         let found = access
             .expression()
             .zip(step)

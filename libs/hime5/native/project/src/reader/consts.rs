@@ -3,7 +3,8 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::{SignatureKind, Type};
 use tsrs_core::P;
 
-use super::{Reader, Values, literal_union_of, set_of};
+use super::Reader;
+use super::values::{Values, literal_union_of, set_of};
 use crate::syntax::{self, collected, source_file_of, spelled_values_in, unwrapped};
 
 fn can_hold_value_set(declarations: &[P<Node>]) -> bool {

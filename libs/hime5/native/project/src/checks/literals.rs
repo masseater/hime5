@@ -4,7 +4,7 @@ use hime5_facts::{
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use super::copy_of;
+use super::copies::copy_of;
 use super::sites::{Site, enclosing_declaration_of};
 use crate::concepts::{Holder, Holders, Lookup, Project, ProjectFile, owner_spans_in};
 use crate::reader::{Reader, asserted_annotation_of};

@@ -3,12 +3,13 @@ use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
+use super::Reader;
 use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
+use super::values::{literal_union_of, literal_value_of, literals_of};
 use super::written::Written;
-use super::{Reader, literal_union_of, literal_value_of, literals_of};
 use crate::syntax;
 
 type Place = [Value<'static>];

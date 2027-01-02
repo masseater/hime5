@@ -6,29 +6,17 @@ use serde::{Serialize, Serializer};
 
 use crate::strings::is_name;
 
-const LARGEST_INTEGER: f64 = 9_007_199_254_740_991.0;
-
 #[derive(Clone, Copy, Debug)]
 pub enum Value<'text> {
     Text(&'text str),
     Number(f64),
 }
 
-fn bits(number: f64) -> u64 {
-    if number == 0.0 {
-        0
-    } else if number.is_nan() {
-        f64::NAN.to_bits()
-    } else {
-        number.to_bits()
-    }
-}
-
 impl PartialEq for Value<'_> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Value::Text(left), Value::Text(right)) => left == right,
-            (Value::Number(left), Value::Number(right)) => bits(*left) == bits(*right),
+            (Value::Number(left), Value::Number(right)) => left.to_bits() == right.to_bits(),
             _ => false,
         }
     }
@@ -46,7 +34,7 @@ impl Ord for Value<'_> {
     fn cmp(&self, other: &Self) -> Ordering {
         match (self, other) {
             (Value::Text(left), Value::Text(right)) => left.cmp(right),
-            (Value::Number(left), Value::Number(right)) => bits(*left).cmp(&bits(*right)),
+            (Value::Number(left), Value::Number(right)) => left.to_bits().cmp(&right.to_bits()),
             (Value::Text(_), Value::Number(_)) => Ordering::Less,
             (Value::Number(_), Value::Text(_)) => Ordering::Greater,
         }
@@ -57,7 +45,7 @@ impl Hash for Value<'_> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
             Value::Text(text) => text.hash(state),
-            Value::Number(number) => bits(*number).hash(state),
+            Value::Number(number) => number.to_bits().hash(state),
         }
     }
 }
@@ -65,7 +53,7 @@ impl Hash for Value<'_> {
 impl Value<'_> {
     #[must_use]
     pub fn finite(number: f64) -> Option<Self> {
-        number.is_finite().then_some(Self::Number(number))
+        number.is_finite().then_some(Self::Number(number + 0.0))
     }
 
     #[must_use]
@@ -126,9 +114,6 @@ impl Serialize for OwnedValue {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Self::Text(text) => serializer.serialize_str(text),
-            Self::Number(number) if number.fract() == 0.0 && number.abs() <= LARGEST_INTEGER => {
-                serializer.serialize_i64(*number as i64)
-            }
             Self::Number(number) => serializer.serialize_f64(*number),
         }
     }

@@ -106,10 +106,11 @@ fn similar_indices(shaped: &[&Definition<'_>]) -> Vec<(usize, usize)> {
             earlier.push(right);
         }
         for left in touched {
-            let shared = std::mem::take(&mut counts[left]);
+            let in_common = std::mem::take(&mut counts[left]);
             let earlier = shaped[left];
             let sizes = (earlier.properties.len(), definition.properties.len());
-            if earlier.member.id != definition.member.id && are_similar(sizes.0, sizes.1, shared) {
+            if earlier.member.id != definition.member.id && are_similar(sizes.0, sizes.1, in_common)
+            {
                 pairs.push((left, right));
             }
         }

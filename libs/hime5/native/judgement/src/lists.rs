@@ -127,10 +127,10 @@ impl<'facts> Lists<'facts> {
         ))
     }
 
-    fn imports(&self, importer: &str, imported: &str) -> bool {
+    fn imports(&self, importer: &str, wanted: &str) -> bool {
         self.imports
             .get(importer)
-            .is_some_and(|files| files.iter().any(|file| **file == *imported))
+            .is_some_and(|files| files.iter().any(|file| **file == *wanted))
     }
 
     fn are_connected(&self, left: &str, right: &str) -> bool {

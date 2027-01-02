@@ -217,8 +217,8 @@ catalogs:
       specifier: 0.11.3
       version: 0.11.3
     '@r_masseater/vpa-lintframe':
-      specifier: 0.18.1
-      version: 0.18.1
+      specifier: 0.18.2
+      version: 0.18.2
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
@@ -332,7 +332,7 @@ importers:
         version: 0.11.3(18ad8ef28f103883fa5b3870c11134f7)
       '@r_masseater/vpa-lintframe':
         specifier: 'catalog:'
-        version: 0.18.1(0c1e241666b7e7be374a0df2928c58ad)
+        version: 0.18.2(0c1e241666b7e7be374a0df2928c58ad)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -387,7 +387,7 @@ importers:
         version: 0.11.3(18ad8ef28f103883fa5b3870c11134f7)
       '@r_masseater/vpa-lintframe':
         specifier: 'catalog:'
-        version: 0.18.1(0c1e241666b7e7be374a0df2928c58ad)
+        version: 0.18.2(0c1e241666b7e7be374a0df2928c58ad)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1585,8 +1585,8 @@ packages:
       vite: '*'
       vite-plus: '>=1.10.0'
 
-  '@r_masseater/vpa-lintframe@0.18.1':
-    resolution: {integrity: sha512-8KhlnzYb/jWsUGm663R4FcocEe4gm4KNeRdYIb/TOoIH5yvQs6O0yozr7qe2XO7HsVySvJRzxYZc/luy8dIKeg==}
+  '@r_masseater/vpa-lintframe@0.18.2':
+    resolution: {integrity: sha512-LAmG6QhtaHJhfIZ5cTeNuqahCZJkfL4JRPIXNeKqPm/0Vxmu+CB2rrqx/Z6WHI0t/VQvLuZu/GOuO3whssAfVw==}
     engines: {node: '>=26.13.1'}
     hasBin: true
     peerDependencies:
@@ -5988,7 +5988,7 @@ snapshots:
       vite: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)'
       vite-plus: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)
 
-  '@r_masseater/vpa-lintframe@0.18.1(0c1e241666b7e7be374a0df2928c58ad)':
+  '@r_masseater/vpa-lintframe@0.18.2(0c1e241666b7e7be374a0df2928c58ad)':
     dependencies:
       '@effect/platform-node-shared': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
       '@effect/sql-sqlite-node': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))

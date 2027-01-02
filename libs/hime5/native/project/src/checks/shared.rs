@@ -4,7 +4,7 @@ use hime5_facts::{
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
 
-use super::copy_of;
+use super::copies::copy_of;
 use crate::concepts::{Project, ProjectFile};
 use crate::reader::names_text;
 use crate::syntax::{enclosing_constant_of, is_module_specifier, unwrapped};
