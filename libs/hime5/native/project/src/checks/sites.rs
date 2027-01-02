@@ -245,14 +245,25 @@ impl Reader<'_> {
     }
 
     fn types_a_property_of(&mut self, object: P<Node>) -> bool {
-        enclosing_declaration_of(object)
-            .is_none_or(|constant| !types_written_on(constant).is_empty())
-            && object
-                .properties()
-                .iter()
-                .filter(|property| property.kind() == Kind::PropertyAssignment)
-                .filter_map(|property| property.initializer())
-                .any(|value| self.has_finite_context(value))
+        let is_typed = enclosing_declaration_of(object)
+            .is_none_or(|constant| !types_written_on(constant).is_empty());
+        object
+            .properties()
+            .iter()
+            .filter(|property| property.kind() == Kind::PropertyAssignment)
+            .filter_map(|property| property.initializer())
+            .any(|value| {
+                self.asserts_a_finite_type(value)
+                    || is_typed
+                        && (self.has_finite_context(value) || self.handed_type_of(value).is_some())
+            })
+    }
+
+    fn asserts_a_finite_type(&mut self, element: P<Node>) -> bool {
+        syntax::asserted_type_of(element).is_some_and(|asserted| {
+            let t = self.type_from(asserted);
+            self.finite_values_of(t).is_some()
+        })
     }
 
     fn is_given_to_a_list(&mut self, array: P<Node>) -> bool {
@@ -285,6 +296,10 @@ impl Reader<'_> {
                     .is_none_or(|constant| !types_written_on(constant).is_empty());
                 let mut elements = node.elements().iter();
                 if !writes_a_value(node)
+                    || node
+                        .elements()
+                        .iter()
+                        .any(|&element| self.asserts_a_finite_type(element))
                     || is_given
                         && (elements.any(|&element| self.has_finite_context(element))
                             || self.is_given_to_a_list(node))

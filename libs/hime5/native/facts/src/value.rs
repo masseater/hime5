@@ -157,6 +157,10 @@ pub fn same_values<Item: Eq + Hash>(left: &[Item], right: &[Item]) -> bool {
     is_subset(left, right) && is_subset(right, left)
 }
 
+pub fn are_nested<Item: Eq + Hash>(left: &[Item], right: &[Item]) -> bool {
+    is_subset(left, right) || is_subset(right, left)
+}
+
 pub fn has_text<'text>(values: impl IntoIterator<Item: Into<Value<'text>>>) -> bool {
     values
         .into_iter()

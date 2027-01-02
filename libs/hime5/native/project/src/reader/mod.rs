@@ -2,6 +2,7 @@ mod consts;
 mod contracts;
 mod derivation;
 mod exposure;
+mod handed;
 mod slots;
 mod tags;
 mod traces;
@@ -19,7 +20,9 @@ use tsrs_checker::{
 use tsrs_compiler::Program;
 use tsrs_core::{P, RESOLUTION_MODE_COMMON_JS};
 
-pub use self::slots::{alias_declaration_of, describe_slot, is_value_position};
+pub use self::slots::{
+    alias_declaration_of, asserted_annotation_of, describe_slot, is_value_position,
+};
 pub use self::traces::Paths;
 use crate::syntax::{self, Tag};
 

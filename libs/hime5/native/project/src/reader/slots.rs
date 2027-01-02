@@ -1,6 +1,6 @@
 use hime5_facts::{is_subset, same_values};
-use tsrs_ast::{Kind, ModifierFlags, Node, Symbol};
-use tsrs_checker::{Type, TypeFlags};
+use tsrs_ast::{Kind, ModifierFlags, Node, Symbol, SymbolFlags};
+use tsrs_checker::{ContextFlags, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
 use super::{Reader, literals_of, present_member_of, vocabulary_of};
@@ -57,6 +57,12 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
         node = parent;
     }
     node
+}
+
+pub fn calling(argument: P<Node>) -> Option<P<Node>> {
+    argument
+        .parent()
+        .filter(|&call| syntax::is_call(call) && call.arguments().contains(&argument))
 }
 
 fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
@@ -233,7 +239,7 @@ pub fn alias_declaration_of(alias: P<Symbol>) -> Option<P<Node>> {
         .find(|declaration| declaration.kind() == Kind::TypeAliasDeclaration)
 }
 
-fn is_rest(parameter: P<Node>) -> bool {
+pub fn is_rest(parameter: P<Node>) -> bool {
     parameter
         .as_parameter_declaration()
         .dot_dot_dot_token()
@@ -350,7 +356,7 @@ impl Reader<'_> {
             .or_else(|| initialized_slot(expression))
     }
 
-    fn awaited_return_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
+    pub fn awaited_return_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
         let outer = without_choices(expression);
         let function = returning_function_of(outer)
             .filter(|function| function.modifier_flags().intersects(ModifierFlags::Async))?;
@@ -400,6 +406,30 @@ impl Reader<'_> {
         }
     }
 
+    pub fn contextual_function_of(&mut self, callback: P<Node>) -> Option<P<Node>> {
+        let t = if callback.kind() == Kind::MethodDeclaration {
+            self.checker
+                .get_contextual_type_for_object_literal_element_exported(
+                    callback,
+                    ContextFlags::None,
+                )
+        } else {
+            self.contextual_type(callback)
+        }?;
+        let members = if t.is_union() { t.types() } else { &[t] };
+        members.iter().find_map(|&member| {
+            self.signatures_of(member, SignatureKind::Call)
+                .first()?
+                .declaration()
+        })
+    }
+
+    pub fn is_open(&mut self, annotation: P<Node>) -> bool {
+        self.referenced_symbols(annotation)
+            .iter()
+            .any(|symbol| symbol.flags().intersects(SymbolFlags::TypeParameter))
+    }
+
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
         if let Some(peer) = comparison_peer_of(expression) {
             let t = self.type_at(peer);
@@ -407,6 +437,7 @@ impl Reader<'_> {
         }
         self.bound_of_slot(expression)
             .or_else(|| self.awaited_return_type_of(expression))
+            .or_else(|| self.handed_type_of(expression))
             .or_else(|| self.contextual_type(expression))
             .or_else(|| {
                 asserted_annotation_of(expression).map(|annotation| self.type_from(annotation))

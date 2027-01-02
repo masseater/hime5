@@ -1,10 +1,10 @@
-use hime5_facts::{Value, is_subset, same_values, unique};
-use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
+use hime5_facts::{Value, are_nested, same_values, unique};
+use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::slots::{
-    alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of,
+    alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
 use super::{Reader, literal_union_of, literal_value_of, literals_of};
@@ -28,7 +28,7 @@ fn alternatives_to(mut expression: P<Node>) -> Vec<P<Node>> {
 fn sources_of(call: P<Node>) -> Vec<P<Node>> {
     let callee = call.expression().and_then(|callee| match callee.kind() {
         Kind::PropertyAccessExpression => callee.expression(),
-        Kind::Identifier => Some(callee),
+        Kind::Identifier | Kind::CallExpression => Some(callee),
         _ => None,
     });
     let arguments = call.arguments().iter().copied();
@@ -43,12 +43,6 @@ fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
         .map(|statement| statement.as_for_in_or_of_statement().expression)
 }
 
-fn calling(argument: P<Node>) -> Option<P<Node>> {
-    argument
-        .parent()
-        .filter(|&call| syntax::is_call(call) && call.arguments().contains(&argument))
-}
-
 fn is_function_type(type_node: P<Node>) -> bool {
     matches!(type_node.kind(), Kind::FunctionType | Kind::ConstructorType)
 }
@@ -59,6 +53,15 @@ fn is_predicate(parameter: P<Node>) -> bool {
         .filter(|&annotation| is_function_type(annotation))
         .and_then(|annotation| annotation.type_node())
         .is_some_and(|returned| returned.kind() == Kind::TypePredicate)
+}
+
+fn call_given(mut held: P<Node>) -> Option<(P<Node>, P<Node>)> {
+    loop {
+        if let Some(call) = calling(held) {
+            return Some((call, held));
+        }
+        held = without_choices(container_of(held)?);
+    }
 }
 
 #[derive(Default)]
@@ -105,10 +108,6 @@ fn parts_of(node: P<Node>) -> Vec<P<Node>> {
         false
     });
     parts
-}
-
-fn is_nested(left: &Place, right: &Place) -> bool {
-    is_subset(left, right) || is_subset(right, left)
 }
 
 fn built_from(declaration: P<Node>) -> Option<P<Node>> {
@@ -175,6 +174,7 @@ impl Reader<'_> {
         }
         let mut is_found = false;
         match type_node.kind() {
+            Kind::TypeQuery if !self.values_named_by(type_node).is_empty() => {}
             Kind::TypeQuery => {
                 let named = type_node.as_type_query_node().expr_name;
                 is_found = trace.enters(named) && self.trace_queried(named, place, trace);
@@ -232,7 +232,7 @@ impl Reader<'_> {
         let values = self.values_named_by(part);
         if values.is_empty() {
             self.trace_type(part, place, trace);
-        } else if is_nested(&values, place) {
+        } else if are_nested(&values, place) {
             self.trace_matched(part, &values, trace);
         }
     }
@@ -403,11 +403,7 @@ impl Reader<'_> {
 
     fn trace_annotation(&mut self, annotation: P<Node>, place: &Place, trace: &mut Trace) -> bool {
         let annotation = self.bounding(annotation);
-        !self.trace_type(annotation, place, trace)
-            && self
-                .referenced_symbols(annotation)
-                .iter()
-                .any(|symbol| symbol.flags().intersects(SymbolFlags::TypeParameter))
+        !self.trace_type(annotation, place, trace) && self.is_open(annotation)
     }
 
     fn trace_call(
@@ -455,23 +451,6 @@ impl Reader<'_> {
         self.trace_call(call, None, place, trace);
     }
 
-    fn function_type_in(&mut self, type_node: P<Node>, trace: &mut Trace) -> Option<P<Node>> {
-        match type_node.kind() {
-            Kind::FunctionType => Some(type_node),
-            Kind::ParenthesizedType => self.function_type_in(type_node.type_node()?, trace),
-            Kind::UnionType => syntax::union_members_of(type_node)
-                .iter()
-                .find_map(|&member| self.function_type_in(member, trace)),
-            _ => {
-                let aliased = self.aliased_type_of(type_node)?;
-                trace
-                    .enters(aliased)
-                    .then(|| self.function_type_in(aliased, trace))
-                    .flatten()
-            }
-        }
-    }
-
     fn trace_parameter(&mut self, parameter: P<Node>, place: &Place, trace: &mut Trace) {
         let Some(callback) = parameter.parent() else {
             return;
@@ -482,19 +461,12 @@ impl Reader<'_> {
             .iter()
             .position(|&declared| declared == parameter);
         let declared = self
-            .slot_of(outer)
-            .and_then(|slot| {
-                if tsrs_ast::is_function_like(slot) {
-                    return Some(slot);
-                }
-                let annotation = annotation_of(slot)?;
-                self.function_type_in(annotation, trace)
-            })
+            .contextual_function_of(outer)
             .zip(index)
             .and_then(|(function, index)| function.parameters().get(index)?.type_node());
         let is_open = declared.is_none_or(|declared| self.trace_annotation(declared, place, trace));
-        if is_open && let Some(call) = calling(outer) {
-            self.trace_call(call, Some(outer), place, trace);
+        if is_open && let Some((call, argument)) = call_given(outer) {
+            self.trace_call(call, Some(argument), place, trace);
         }
     }
 
@@ -677,11 +649,13 @@ impl Reader<'_> {
                 asserted_annotation_of(outer),
                 returning_function_of(outer).and_then(|function| function.type_node()),
             ];
+            let mut handed = None;
             for annotation in annotations.into_iter().flatten() {
                 if self.trace_annotation(annotation, place, trace)
                     && let Some(call) = calling(outer)
                 {
                     self.trace_call(call, Some(outer), place, trace);
+                    handed = Some(call);
                 }
             }
             let checked = slot
@@ -696,7 +670,7 @@ impl Reader<'_> {
             }
             let returning =
                 returning_function_of(outer).filter(|function| function.type_node().is_none());
-            match container_of(outer).or(returning) {
+            match container_of(outer).or(returning).or(handed) {
                 Some(container) if trace.found == 0 => inner = container,
                 _ => return,
             }

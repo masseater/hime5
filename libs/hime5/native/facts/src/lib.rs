@@ -20,7 +20,7 @@ pub use rule::{ACROSS_PACKAGES, Rule, WIDER_SET};
 pub use shared::{SharedConstant, SharedConstants};
 pub use strings::is_name;
 pub use value::{
-    MINIMUM_SET_SIZE, OwnedValue, Value, describe_values, has_text, is_subset, owned, same_values,
-    unique,
+    MINIMUM_SET_SIZE, OwnedValue, Value, are_nested, describe_values, has_text, is_subset, owned,
+    same_values, unique,
 };
 pub use words::words_of;

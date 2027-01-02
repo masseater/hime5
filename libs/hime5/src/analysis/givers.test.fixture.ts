@@ -784,6 +784,169 @@ export const d = (names: readonly RecordName[]): boolean => names.includes("todo
       "src/use.ts:6 owned-literal",
     ],
   },
+  {
+    name: "one finding for a value that asserts the type of an owner",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "src/use.ts": `import type { Status } from "./owners.ts";
+/** @hime5 u.initial */
+export const initial = { status: "draft" as Status, items: 0 };
+/** @hime5 u.checked */
+export const checked = { status: "paid" satisfies Status, retries: 3 };
+/** @hime5 u.frozen */
+export const frozen = Object.freeze({ status: "draft" as Status, items: 0 });
+/** @hime5 u.held */
+export const held = { statuses: ["paid" as Status], count: 1 };
+/** @hime5 u.moved */
+export const moved = { from: "draft" as Status, to: "paid" as Status };
+/** @hime5 u.listed */
+export const listed = ["paid" as Status, "draft" as Status];
+export const open = (): readonly Status[] => { const shown = ["paid" as Status]; return shown; };
+`,
+    },
+    expected: [
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+    ],
+  },
+  {
+    name: "the parameter of a callback held in a map, a list or an option",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type Shade = "draft" | "paid";
+export declare function match<None, Item, Some = None>(items: readonly Item[], cases: { readonly onNone: () => None; readonly onSome: (item: Item) => Some }): None | Some;
+export declare function decoder<Item>(items: readonly Item[]): (input: unknown) => Item;
+export interface Work<Done, Failed = never> { readonly done: Done; readonly failed: Failed }
+export declare function succeed<Done>(done: Done): Work<Done>;
+export declare function gen<Step, Done>(run: () => Generator<Step, Done, never>): Work<Done>;
+export declare function all<Item>(...items: readonly Item[]): ReadonlySet<Item>;
+`,
+      "src/use.ts": `import { match } from "themer";
+import type { Kind, Status } from "./owners.ts";
+type Render = (status: Status) => string;
+export const a: Record<Kind, (status: Status) => string> = { card: (status) => (status === "paid" ? "P" : "O"), row: (status) => status };
+export const b = { card: (status) => (status === "paid" ? "P" : "O") } satisfies Partial<Record<Kind, Render>>;
+export const c: { readonly [Key in Kind]?: Render } = { card: (status) => (status === "paid" ? "P" : "O") };
+export const d: { readonly [key: string]: Render } = { card: (status) => (status === "paid" ? "P" : "O") };
+export const e: readonly Render[] = [(status) => (status === "paid" ? "P" : "O")];
+export const f: { card(status: Status): string } = { card(status) { return status === "paid" ? "P" : "O"; } };
+export const g = (given: readonly Status[]): string => match(given, { onNone: () => "draft", onSome: (status) => (status === "paid" ? "P" : "O") });
+`,
+    },
+    expected: [
+      "src/use.ts:3 concept-tag",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+    ],
+  },
+  {
+    name: "a value that a generic call hands on to an annotated place",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type Shade = "draft" | "paid";
+export declare function match<None, Item, Some = None>(items: readonly Item[], cases: { readonly onNone: () => None; readonly onSome: (item: Item) => Some }): None | Some;
+export declare function decoder<Item>(items: readonly Item[]): (input: unknown) => Item;
+export interface Work<Done, Failed = never> { readonly done: Done; readonly failed: Failed }
+export declare function succeed<Done>(done: Done): Work<Done>;
+export declare function gen<Step, Done>(run: () => Generator<Step, Done, never>): Work<Done>;
+export declare function all<Item>(...items: readonly Item[]): ReadonlySet<Item>;
+`,
+      "src/use.ts": `import { all, gen, match, succeed } from "themer";
+import type { Shade, Work } from "themer";
+import type { Kind, Status } from "./owners.ts";
+interface Row { readonly isOk: boolean }
+export const a: ReadonlySet<Status> = new Set(["paid", "shipped"]);
+export const b: ReadonlyMap<string, Status> = new Map([["draft", "paid"]]);
+export const c: readonly Status[] = Object.freeze(["paid", "draft"]);
+export const d: { readonly status: Status; readonly label: string } = Object.freeze({ status: "paid", label: "draft" });
+export const e = (rows: readonly Row[]): readonly Status[] => rows.map((row) => (row.isOk ? "paid" : "draft"));
+export const f = (rows: readonly Row[]): readonly Status[] => rows.flatMap((row) => (row.isOk ? ["paid"] : []));
+export const g = (): Promise<Status> => Promise.resolve("paid");
+export const h = (): Work<Status> => gen(function* () { yield* []; return "paid"; });
+export const i = (take: (kinds: ReadonlySet<Kind>) => void): void => { take(new Set(["card"])); take(all("row")); };
+export const j = (): Work<readonly Status[]> => succeed(Object.freeze(["paid"]));
+export const k = (given: readonly Status[]): Shade => match(given, { onNone: () => "draft", onSome: () => "paid" });
+`,
+    },
+    expected: [
+      "src/use.ts:4 concept-tag",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+    ],
+  },
+  {
+    name: "an owner given to the first call of a curried one",
+    files: {
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
+`,
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type Shade = "draft" | "paid";
+export declare function match<None, Item, Some = None>(items: readonly Item[], cases: { readonly onNone: () => None; readonly onSome: (item: Item) => Some }): None | Some;
+export declare function decoder<Item>(items: readonly Item[]): (input: unknown) => Item;
+export interface Work<Done, Failed = never> { readonly done: Done; readonly failed: Failed }
+export declare function succeed<Done>(done: Done): Work<Done>;
+export declare function gen<Step, Done>(run: () => Generator<Step, Done, never>): Work<Done>;
+export declare function all<Item>(...items: readonly Item[]): ReadonlySet<Item>;
+`,
+      "src/use.ts": `import { decoder } from "themer";
+import { STATUSES } from "./owners.ts";
+import type { Status } from "./owners.ts";
+const made = <Item>() => (item: Item): Item => item;
+export const a = (input: unknown): boolean => decoder(STATUSES)(input) === "paid";
+export const b = (): Status => made<Status>()("paid");
+`,
+    },
+    expected: ["src/use.ts:5 owned-literal", "src/use.ts:6 owned-literal"],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

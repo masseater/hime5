@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use hime5_facts::{Value, is_subset};
+use hime5_facts::{Value, are_nested};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
@@ -147,10 +147,6 @@ impl Lookup {
             readable
         }
     }
-}
-
-fn are_nested(left: &[Value<'_>], right: &[Value<'_>]) -> bool {
-    is_subset(left, right) || is_subset(right, left)
 }
 
 pub fn owner_spans_in(file: &ProjectFile, lookup: &Lookup) -> Spans {
