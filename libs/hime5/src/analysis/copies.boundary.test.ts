@@ -11,7 +11,6 @@ import { expect } from "vite-plus/test";
 import type { Problem } from "#/types.ts";
 
 import { ADVICE_CASES, COPY_CASES, TAG_MESSAGE_CASES } from "./copies.test.fixture.ts";
-import { GIVEN_CASES } from "./givers.test.fixture.ts";
 import { DEFAULT_FILES } from "./judgement.test.fixture.ts";
 import type { JudgementCase } from "./judgement.test.fixture.ts";
 import { readRepository } from "./reading.ts";
@@ -25,18 +24,6 @@ const repositoryOf = Effect.fn(function* repositoryOf(files: Readonly<Record<str
 
 const messageOf = ({ file, line, rule, message }: Problem): string =>
   `${file}:${String(line)} ${rule} ${message}`;
-
-const placeOf = ({ file, line, rule }: Problem): string => `${file}:${String(line)} ${rule}`;
-
-const reportsEveryPlace = Effect.fn(function* reportsEveryPlace({
-  files,
-  expected,
-}: JudgementCase) {
-  const root = yield* repositoryOf(files);
-  const { problems } = yield* readRepository(root);
-
-  expect(pipe(problems, Arr.map(placeOf))).toStrictEqual(expected);
-});
 
 const reportsEveryMessage = Effect.fn(function* reportsEveryMessage({
   files,
@@ -134,8 +121,6 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
     it.effect.each(COPY_CASES)("stops $name", reportsEveryMessage);
 
     it.effect.each(TAG_MESSAGE_CASES)("says how to tag $name", reportsEveryMessage);
-
-    it.effect.each(GIVEN_CASES)("judges $name", reportsEveryPlace);
 
     it.effect.each(ADVICE_CASES)("gives advice on $name", reportsEveryMessage);
 

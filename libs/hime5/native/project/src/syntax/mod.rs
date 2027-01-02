@@ -16,8 +16,8 @@ pub use self::calls::{
     position_within, value_given_by, values_given_in,
 };
 pub use self::collections::{
-    choices_of, collected, collecting, collection_types_of, held_type, holding_type, is_set_type,
-    present_type, types_written_on, union_members_of,
+    choices_of, collected, collecting, collection_types_of, held_type, holding_type, is_named,
+    is_set_type, present_type, types_written_on, union_members_of,
 };
 pub use self::declarations::{
     Key, declares_a_function, declares_a_type, enclosing_class_of, enclosing_constant_of,

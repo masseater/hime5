@@ -4,11 +4,12 @@ use tsrs_ast::{FunctionFlags, Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
+use super::parts::{Step, Written};
+use super::produced::is_async;
 use super::slots::{
     annotation_of, asserted_annotation_of, assigned_target_of, calling, returning_function_of,
     without_choices,
 };
-use super::written::{Step, Written};
 use super::{Reader, vocabulary_of};
 use crate::syntax;
 
@@ -32,10 +33,6 @@ fn element_step_of(element: P<Node>) -> Option<(P<Node>, Step)> {
 fn property_step_of(value: P<Node>) -> Option<(P<Node>, Step)> {
     let (object, name) = syntax::object_given(value)?;
     Some((object, Step::Property(name?, Some(object))))
-}
-
-fn is_async(function: P<Node>) -> bool {
-    tsrs_ast::get_function_flags(Some(function)).intersects(FunctionFlags::Async)
 }
 
 fn wrapped_step_of(returned: P<Node>, function: P<Node>) -> Option<Step> {
@@ -79,6 +76,12 @@ fn outward(outer: P<Node>, steps: &mut Vec<Step>) -> Option<P<Node>> {
     steps.extend(wrapped_step_of(outer, function));
     steps.push(Step::Returned);
     Some(function)
+}
+
+pub fn element_taken_by(slot: P<Node>, call: P<Node>, argument: P<Node>) -> Option<Step> {
+    let given = syntax::arguments_of(call).iter();
+    let index = given.take_while(|&&given| given != argument).count();
+    syntax::is_rest(slot).then(|| Step::Element(syntax::position_within(slot, index)))
 }
 
 impl Reader<'_> {
@@ -180,11 +183,7 @@ impl Reader<'_> {
         };
         let taken = self.inferred_by(call, function, annotation, Some(value));
         let mut inward = steps.to_vec();
-        if syntax::is_rest(slot) {
-            let given = syntax::arguments_of(call).iter();
-            let index = given.take_while(|&&given| given != argument).count();
-            inward.push(Step::Element(syntax::position_within(slot, index)));
-        }
+        inward.extend(element_taken_by(slot, call, argument));
         inward.reverse();
         let (parts, open) = self.reached_by(&taken, &inward);
         if !self.is_open(annotation) {

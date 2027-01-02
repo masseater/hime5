@@ -8,7 +8,7 @@ const SET: &str = "Set";
 const OBJECT: &str = "Object";
 const FREEZE: &str = "freeze";
 
-fn is_named(node: P<Node>, name: &str) -> bool {
+pub fn is_named(node: P<Node>, name: &str) -> bool {
     node.kind() == Kind::Identifier && node.text() == name
 }
 

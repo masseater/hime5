@@ -1,11 +1,13 @@
 use rustc_hash::FxHashSet;
-use tsrs_ast::{Node, Symbol, SymbolFlags};
+use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::{ObjectFlags, Signature, SignatureKind, Type, TypeFlags};
 use tsrs_core::P;
 
 use super::Reader;
+use super::parts::{Step, Written};
+use super::produced::promises_unwritten;
 use super::slots::alias_declaration_of;
-use super::written::{Step, Written};
+use super::written::iterated_type_in;
 use crate::syntax;
 
 const PASSING_ALIASES: [&str; 2] = ["Awaited", "Readonly"];
@@ -144,6 +146,20 @@ impl Reader<'_> {
             .collect()
     }
 
+    fn is_iterated_by_first(&mut self, named: P<Symbol>) -> bool {
+        named
+            .declarations()
+            .iter()
+            .filter(|declaration| declaration.kind() == Kind::InterfaceDeclaration)
+            .any(|&declaration| {
+                let first = declaration.type_parameters().first();
+                let first = first.and_then(|first| self.symbol_at(first.name()?));
+                let item = iterated_type_in(declaration);
+                let item = item.and_then(|item| self.referenced(item));
+                item.is_some() && item == first
+            })
+    }
+
     fn given_to_arguments(
         &mut self,
         wanted: P<Symbol>,
@@ -153,9 +169,22 @@ impl Reader<'_> {
         entered: &mut Entered,
     ) -> Vec<Written> {
         let held = self.arguments_of(returned);
-        let count = held.len();
-        self.references_to(named, count, given)
-            .iter()
+        let same = self.references_to(named, held.len(), given);
+        if let Some(&promised) = held.first()
+            && promises_unwritten(given.node)
+        {
+            return self.given_after(wanted, promised, given, &Step::Argument(0), entered);
+        }
+        if same.is_empty()
+            && let Some(&item) = held.first()
+            && self.is_iterated_by_first(named)
+        {
+            return self.given_after(wanted, item, given, &Step::Element(0), entered);
+        }
+        if same.is_empty() && given.node.kind() == Kind::ObjectLiteralExpression {
+            return self.given_to_parts(wanted, returned, given, entered);
+        }
+        same.iter()
             .flat_map(|same| {
                 let filled = same.arguments();
                 held.iter()
@@ -174,11 +203,20 @@ impl Reader<'_> {
         entered: &mut Entered,
     ) -> Vec<Written> {
         if returned.is_union() {
-            return returned
+            let (named, built): (Vec<_>, Vec<_>) = returned
                 .types()
                 .iter()
-                .flat_map(|&member| self.given_within(wanted, member, given, entered))
-                .collect();
+                .partition(|member| member.symbol() == Some(wanted));
+            return [built, named]
+                .into_iter()
+                .map(|members| {
+                    members
+                        .into_iter()
+                        .flat_map(|&member| self.given_within(wanted, member, given, entered))
+                        .collect::<Vec<_>>()
+                })
+                .find(|found| !found.is_empty())
+                .unwrap_or_default();
         }
         if returned.is_tuple_type() {
             return self

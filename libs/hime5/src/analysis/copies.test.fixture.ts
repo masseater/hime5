@@ -1110,4 +1110,34 @@ export const g = (): readonly unknown[] => [new Pair<Theme, Print>("dark", "ligh
       'src/use.ts:14 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
+  {
+    name: "the part that a method of a type alias or an iterable takes",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+type Pair<Left, Right> = { setLeft(next: Left): void; setRight(next: Right): void; right(): Right };
+class Box<Left, Right> { public constructor(public readonly left: Left, public readonly right: Right) {} }
+class Half<Item> extends Box<Theme, Item> {}
+declare const zip: <Left, Right>(left: Iterable<Left>, right: Iterable<Right>) => readonly { readonly left: Left; readonly right: Right }[];
+export const a = (pair: Pair<Theme, Print>): void => { pair.setRight("dark"); if (pair.right() === "light") { pair.setLeft("dark"); } };
+export const b = (themes: readonly Theme[], prints: ReadonlySet<Print>): unknown => zip(themes, prints).filter((pair) => pair.right === "dark" || pair.left === "light");
+export const c = (): unknown => new Half<Print>("dark", "light");
+`,
+    },
+    expected: [
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "light" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
 ];
