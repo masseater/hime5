@@ -199,8 +199,8 @@ catalogs:
       specifier: 0.3.1
       version: 0.3.1
     '@r_masseater/msch':
-      specifier: 0.228.0
-      version: 0.228.0
+      specifier: 0.228.2
+      version: 0.228.2
     '@r_masseater/node-repo':
       specifier: 0.21.4
       version: 0.21.4
@@ -217,8 +217,8 @@ catalogs:
       specifier: 0.11.4
       version: 0.11.4
     '@r_masseater/vpa-lintframe':
-      specifier: 0.18.3
-      version: 0.18.3
+      specifier: 0.18.4
+      version: 0.18.4
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
@@ -274,7 +274,7 @@ importers:
         version: 0.81.1(patch_hash=28995f7b120c2c9337f962a43e6a4637629948e5a2bf626bb4bccc05a26c02bd)
       '@r_masseater/msch':
         specifier: 'catalog:'
-        version: 0.228.0(bc0ef26089ce1962a9dc5010795b385f)
+        version: 0.228.2(bc0ef26089ce1962a9dc5010795b385f)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -332,7 +332,7 @@ importers:
         version: 0.11.4(90e0aaa8c851e019e21cc15f16d51fd7)
       '@r_masseater/vpa-lintframe':
         specifier: 'catalog:'
-        version: 0.18.3(92a3ad51cc705fb40bca489278917abb)
+        version: 0.18.4(92a3ad51cc705fb40bca489278917abb)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -387,7 +387,7 @@ importers:
         version: 0.11.4(90e0aaa8c851e019e21cc15f16d51fd7)
       '@r_masseater/vpa-lintframe':
         specifier: 'catalog:'
-        version: 0.18.3(92a3ad51cc705fb40bca489278917abb)
+        version: 0.18.4(92a3ad51cc705fb40bca489278917abb)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1346,8 +1346,8 @@ packages:
       string-width: ^9.0.0
       vite-plus: '>=1.10.0'
 
-  '@r_masseater/msch@0.228.0':
-    resolution: {integrity: sha512-S11GJ7Vo7RtfsgmHbKjutq4WxKAslsnjkCH0jIA3S0+I6KIXyLUr447mfqiEuvI33UNIreCzlGlym/N1mqm4Uw==}
+  '@r_masseater/msch@0.228.2':
+    resolution: {integrity: sha512-NJ/zOkugE8SOENc/tjLwP3U/VAM9xK1PYwtPRUxWDqk2Hs62NZMIMh0BkLNjJe9qUQxlxbv+9PJUieuxF6TLPg==}
     engines: {node: '>=26.13.1'}
     hasBin: true
     peerDependencies:
@@ -1560,23 +1560,6 @@ packages:
       '@r_masseater/quinvaro': ~0.5.6
       '@r_masseater/vpa': ~0.11.4
       effect: ^4.2.0
-      string-width: ^9.0.0
-      vite: '*'
-      vite-plus: '>=1.10.0'
-
-  '@r_masseater/vpa-lintframe@0.18.3':
-    resolution: {integrity: sha512-PVgQaQ1w8eVtX2ebyhWHaq1rvqLqyQ1i/tFiCthS2Ys4I5f9FeZN33oTbRUbuaHCgPFnCFuegJT5DvxGQ6mSfA==}
-    engines: {node: '>=26.13.1'}
-    hasBin: true
-    peerDependencies:
-      '@effect/platform-node-shared': ^4.1.0
-      '@effect/sql-sqlite-node': '>=4.1.5'
-      '@r_masseater/glossary': ~0.3.1
-      '@r_masseater/node-repo': ~0.21.4
-      '@r_masseater/pnpm-files': ~0.1.4
-      '@r_masseater/quinvaro': ~0.5.6
-      '@r_masseater/vpa': ~0.11.4
-      effect: ^4.1.0
       string-width: ^9.0.0
       vite: '*'
       vite-plus: '>=1.10.0'
@@ -5671,7 +5654,7 @@ snapshots:
       string-width: 9.0.0
       vite-plus: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)
 
-  '@r_masseater/msch@0.228.0(bc0ef26089ce1962a9dc5010795b385f)':
+  '@r_masseater/msch@0.228.2(bc0ef26089ce1962a9dc5010795b385f)':
     dependencies:
       '@commitlint/config-conventional': 21.3.0
       '@effect/platform-node-shared': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
@@ -5944,7 +5927,7 @@ snapshots:
       vite: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)'
       vite-plus: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)
 
-  '@r_masseater/vpa-lintframe@0.18.3(92a3ad51cc705fb40bca489278917abb)':
+  '@r_masseater/vpa-lintframe@0.18.4(92a3ad51cc705fb40bca489278917abb)':
     dependencies:
       '@effect/platform-node-shared': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
       '@effect/sql-sqlite-node': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
