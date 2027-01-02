@@ -3,6 +3,9 @@ import type { JudgementCase } from "./judgement.test.fixture.ts";
 /** @hime5 hime5.test.givers.sorter-package */
 const SORTER_PACKAGE = '{"name":"sorter","version":"1.0.0","types":"index.d.ts"}';
 
+/** @hime5 hime5.test.givers.themer-package */
+const THEMER_PACKAGE = '{"name":"themer","version":"1.0.0","types":"index.d.ts"}';
+
 /** @hime5 hime5.test.givers.given-cases */
 export const GIVEN_CASES: readonly JudgementCase[] = [
   {
@@ -637,6 +640,148 @@ export function* d9(): Generator<never, void> { const ref = yield* make<Size>("s
       "src/use.ts:15 owned-literal",
       "src/use.ts:16 owned-literal",
       "src/use.ts:16 owned-literal",
+    ],
+  },
+  {
+    name: "a name beside the one that gives the values",
+    files: {
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type PaletteMode = "light" | "dark";
+export type SetStateAction<S> = S | ((previous: S) => S);
+export type Dispatch<A> = (value: A) => void;
+export declare function useState<S>(initial: S | (() => S)): [S, Dispatch<SetStateAction<S>>];
+export type Message =
+  | { readonly type: "mode"; readonly value: "light" | "dark" }
+  | { readonly type: "text"; readonly value: string };
+export declare function send(message: Message): void;
+`,
+      "src/themes.ts": `/** @hime5 app.themes */
+export const THEMES = ["light", "dark", "contrast"] as const;
+export type Theme = (typeof THEMES)[number];
+`,
+      "src/use.ts": `import type { PaletteMode } from "themer";
+import type { Theme } from "./themes.ts";
+/** @hime5 app.settings */
+export type Settings = { readonly theme: Theme; readonly mode: PaletteMode };
+export const MODE_BY_THEME: Readonly<Record<Theme, PaletteMode>> = { light: "light", dark: "dark", contrast: "dark" };
+type Handler = (theme: Theme, mode: PaletteMode) => void;
+type Pair = readonly [Theme, PaletteMode];
+export const a = (mode: Settings["mode"]): boolean => mode === "dark";
+export const b = (): boolean => { const modes = Object.values(MODE_BY_THEME); return modes.includes("dark"); };
+export const c = (mode: (typeof MODE_BY_THEME)[Theme]): boolean => mode === "dark";
+export const d = (mode: ReturnType<(theme: Theme) => PaletteMode>): boolean => mode === "dark";
+export const e = (mode: Parameters<Handler>[1]): boolean => mode === "dark";
+export const f = (mode: Pair[1]): boolean => mode === "dark";
+export const g = (theme: Settings["theme"]): boolean => theme === "contrast";
+export const h = (theme: Parameters<Handler>[0]): boolean => theme === "contrast";
+export const i = (theme: Pair[0]): boolean => theme === "contrast";
+export const j = (theme: ReturnType<() => Theme>): boolean => theme === "contrast";
+`,
+    },
+    expected: [
+      "src/use.ts:6 concept-tag",
+      "src/use.ts:7 concept-tag",
+      "src/use.ts:14 owned-literal",
+      "src/use.ts:15 owned-literal",
+      "src/use.ts:16 owned-literal",
+      "src/use.ts:17 owned-literal",
+    ],
+  },
+  {
+    name: "a member of a union told apart by its tag",
+    files: {
+      "src/themes.ts": `/** @hime5 app.themes */
+export const THEMES = ["light", "dark", "contrast"] as const;
+export type Theme = (typeof THEMES)[number];
+`,
+      "src/use.ts": `import type { Theme } from "./themes.ts";
+/** @hime5 app.action */
+export type Action =
+  | { readonly type: "rename"; readonly value: string }
+  | { readonly type: "paint"; readonly value: Theme };
+/** @hime5 app.change */
+export type Change =
+  | { readonly kind: "paint"; readonly value: Theme }
+  | { readonly kind: "rename"; readonly value: string };
+declare const act: (action: Action) => void;
+declare const change: (given: Change) => void;
+export const a = (): void => { act({ type: "paint", value: "dark" }); act({ type: "rename", value: "dark" }); };
+export const b = (): void => { change({ kind: "paint", value: "dark" }); change({ kind: "rename", value: "dark" }); };
+`,
+    },
+    expected: ["src/use.ts:12 owned-literal", "src/use.ts:13 owned-literal"],
+  },
+  {
+    name: "a map whose keys come from another type",
+    files: {
+      "src/themes.ts": `/** @hime5 app.themes */
+export const THEMES = ["light", "dark", "contrast"] as const;
+export type Theme = (typeof THEMES)[number];
+`,
+      "src/use.ts": `import type { Theme } from "./themes.ts";
+/** @hime5 app.row */
+export interface Row { readonly id: string; readonly total: number }
+export const THEME_BY_COLUMN: { readonly [Key in keyof Row]?: Theme } = { id: "dark" };
+export const a = (): boolean => THEME_BY_COLUMN.id === "contrast";
+`,
+    },
+    expected: ["src/use.ts:4 owned-literal", "src/use.ts:5 owned-literal"],
+  },
+  {
+    name: "a generic alias of a dependency filled by the project",
+    files: {
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export type PaletteMode = "light" | "dark";
+export type SetStateAction<S> = S | ((previous: S) => S);
+export type Dispatch<A> = (value: A) => void;
+export declare function useState<S>(initial: S | (() => S)): [S, Dispatch<SetStateAction<S>>];
+export type Message =
+  | { readonly type: "mode"; readonly value: "light" | "dark" }
+  | { readonly type: "text"; readonly value: string };
+export declare function send(message: Message): void;
+`,
+      "src/use.ts": `import { send, useState } from "themer";
+export type Mode = "asc" | "desc";
+export const useMode = (): ((next: Mode) => void) => {
+  const [, setMode] = useState<Mode>("asc");
+  return (next) => { setMode(next); };
+};
+export const paint = (mode: "light" | "dark"): void => { send({ type: "mode", value: mode }); };
+`,
+    },
+    expected: ["src/use.ts:2 concept-tag", "src/use.ts:7 library-value-set"],
+  },
+  {
+    name: "the row of a table built from an owner",
+    files: {
+      "node_modules/themer/package.json": THEMER_PACKAGE,
+      "node_modules/themer/index.d.ts": `export interface Column<Data> { readonly data: Data; notNull(): this }
+export declare function text<const Values extends readonly string[]>(name: string, config: { readonly enum: Values }): Column<Values[number]>;
+type Row<Columns extends Record<string, Column<unknown>>> = { [Key in keyof Columns & string]: Columns[Key]["data"] };
+export declare function table<Columns extends Record<string, Column<unknown>>>(columns: Columns): { readonly columns: Columns; readonly $inferSelect: Row<Columns> };
+`,
+      "src/table.ts": `import { table, text } from "themer";
+/** @hime5 app.record */
+export const RECORD = { todo: "todo", goal: "goal", event: "event" } as const;
+export const RECORDS = [RECORD.todo, RECORD.goal, RECORD.event] as const;
+export const records = table({ record: text("record", { enum: RECORDS }).notNull() });
+export type RecordRow = typeof records.$inferSelect;
+export type RecordName = RecordRow["record"];
+`,
+      "src/use.ts": `import { records } from "./table.ts";
+import type { RecordName, RecordRow } from "./table.ts";
+export const a = (row: RecordRow): boolean => row.record === "todo";
+export const b = (name: RecordName): boolean => name === "goal";
+export const c = (row: typeof records.$inferSelect): boolean => row.record === "event";
+export const d = (names: readonly RecordName[]): boolean => names.includes("todo");
+`,
+    },
+    expected: [
+      "src/table.ts:5 concept-tag",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
     ],
   },
 ];

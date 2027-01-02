@@ -53,23 +53,12 @@ fn satisfied_type_of(node: P<Node>) -> Option<P<Node>> {
     (node.kind() == Kind::SatisfiesExpression).then(|| node.as_satisfies_expression().type_)
 }
 
-fn cast_type_of(node: P<Node>) -> Option<P<Node>> {
-    match node.kind() {
-        _ if tsrs_ast::is_const_assertion(node) => None,
-        Kind::AsExpression => Some(node.as_as_expression().type_),
-        Kind::TypeAssertionExpression => Some(node.as_type_assertion().type_),
-        _ => None,
-    }
-}
-
 pub fn collection_types_of(expression: P<Node>) -> Vec<P<Node>> {
     types_within(expression, satisfied_type_of)
 }
 
 fn written_types_of(expression: P<Node>) -> Vec<P<Node>> {
-    types_within(expression, |node| {
-        satisfied_type_of(node).or_else(|| cast_type_of(node))
-    })
+    types_within(expression, super::asserted_type_of)
 }
 
 pub fn types_written_on(constant: P<Node>) -> Vec<P<Node>> {

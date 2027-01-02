@@ -8,10 +8,9 @@ use tsrs_core::P;
 
 use super::owners::{Holder, Scan};
 use super::{Project, ProjectFile};
-use crate::reader::{Traced, is_value_position, vocabulary_of};
+use crate::reader::{Paths, is_value_position, vocabulary_of};
 use crate::syntax::{
-    Key, Spans, declares_a_function, enclosing_constant_of, key_of, literal_value_at,
-    source_file_of, without_const_assertions,
+    Key, Spans, enclosing_constant_of, key_of, literal_value_at, without_const_assertions,
 };
 
 pub type Holders = Vec<Rc<Holder>>;
@@ -25,7 +24,6 @@ pub struct LiteralUse {
 pub struct Lookup {
     known: FxHashMap<Key, Rc<Holder>>,
     outside: FxHashMap<P<SourceFile>, FxHashMap<Key, Rc<Holder>>>,
-    behind: FxHashMap<P<Symbol>, Rc<[Rc<Holder>]>>,
 }
 
 fn by_key(owners: &[Rc<Holder>]) -> FxHashMap<Key, Rc<Holder>> {
@@ -48,7 +46,6 @@ impl Lookup {
         Self {
             known: by_key(&scan.owners),
             outside: FxHashMap::default(),
-            behind: FxHashMap::default(),
         }
     }
 
@@ -74,70 +71,29 @@ impl Lookup {
             .map(Rc::clone)
     }
 
-    fn search(
+    fn collect_owners(
         &mut self,
         project: &mut Project<'_>,
-        symbol: P<Symbol>,
-        seen: &mut FxHashSet<P<Symbol>>,
+        paths: &Paths,
+        before: Option<P<Node>>,
+        seen: &mut FxHashSet<P<Node>>,
     ) -> Holders {
-        if !seen.insert(symbol) {
-            return Vec::new();
-        }
-        let direct: Vec<_> = symbol
-            .declarations()
-            .iter()
-            .filter_map(|&declaration| self.owner_of(project, declaration))
-            .collect();
-        if !direct.is_empty() {
-            return direct;
-        }
         let mut found = Vec::new();
-        for &declaration in symbol.declarations() {
-            if !is_followable(project, declaration) {
+        for reached in paths.after(before) {
+            if !seen.insert(reached) {
                 continue;
             }
-            for &referenced in project.reader.referenced_symbols(declaration).iter() {
-                found.extend(self.search(project, referenced, seen));
+            match self.owner_of(project, reached) {
+                Some(owner) => found.push(owner),
+                None => found.extend(self.collect_owners(project, paths, Some(reached), seen)),
             }
         }
-        unique_owners(found)
-    }
-
-    fn owners_behind(&mut self, project: &mut Project<'_>, symbol: P<Symbol>) -> Rc<[Rc<Holder>]> {
-        if let Some(found) = self.behind.get(&symbol) {
-            return Rc::clone(found);
-        }
-        let found: Rc<[_]> = self
-            .search(project, symbol, &mut FxHashSet::default())
-            .into();
-        self.behind.insert(symbol, Rc::clone(&found));
         found
     }
 
-    pub fn owners_behind_all(
-        &mut self,
-        project: &mut Project<'_>,
-        symbols: &[P<Symbol>],
-    ) -> Holders {
-        let mut found = Vec::new();
-        for &symbol in symbols {
-            found.extend(self.owners_behind(project, symbol).iter().map(Rc::clone));
-        }
+    pub fn owners_along(&mut self, project: &mut Project<'_>, paths: &Paths) -> Holders {
+        let found = self.collect_owners(project, paths, None, &mut FxHashSet::default());
         unique_owners(found)
-    }
-
-    fn owners_traced_to(
-        &mut self,
-        project: &mut Project<'_>,
-        node: P<Node>,
-        t: P<Type>,
-    ) -> Holders {
-        let Traced { named, lists } = project.reader.expected_symbols_of(node, t);
-        let mut owners = self.owners_behind_all(project, &named);
-        for declaration in lists.iter().flat_map(|list| list.declarations()) {
-            owners.extend(self.owner_of(project, *declaration));
-        }
-        unique_owners(owners)
     }
 
     pub fn literal_use_at(
@@ -174,7 +130,8 @@ impl Lookup {
         if project.reader.accepted_by(t).takes_any(value) {
             return Vec::new();
         }
-        let mut owners = self.owners_traced_to(project, node, t);
+        let paths = project.reader.paths_to(node, t);
+        let mut owners = self.owners_along(project, &paths);
         owners.retain(|owner| {
             owner.values.contains(&value) && are_nested(&owner.values, &vocabulary)
         });
@@ -204,20 +161,6 @@ pub fn owner_spans_in(file: &ProjectFile, lookup: &Lookup) -> Spans {
         }
     }
     spans
-}
-
-fn is_followable(project: &mut Project<'_>, declaration: P<Node>) -> bool {
-    if !matches!(
-        declaration.kind(),
-        Kind::TypeAliasDeclaration | Kind::VariableDeclaration
-    ) {
-        return false;
-    }
-    if declares_a_function(declaration) {
-        return false;
-    }
-    let file = source_file_of(declaration);
-    !file.is_declaration_file() || project.reader.is_marked(file)
 }
 
 pub fn tagged_type_holders_of(project: &mut Project<'_>, sources: &[P<Symbol>]) -> Holders {

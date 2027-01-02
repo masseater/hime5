@@ -1,4 +1,4 @@
-use hime5_facts::{Value, same_values, unique};
+use hime5_facts::{Value, is_subset, same_values, unique};
 use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::Type;
 use tsrs_core::P;
@@ -7,7 +7,7 @@ use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of,
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
-use super::{Reader, literal_union_of, literals_of};
+use super::{Reader, literal_union_of, literal_value_of, literals_of};
 use crate::syntax;
 
 type Place = [Value<'static>];
@@ -62,15 +62,25 @@ fn is_predicate(parameter: P<Node>) -> bool {
 }
 
 #[derive(Default)]
-pub struct Traced {
-    pub named: Vec<P<Symbol>>,
-    pub lists: Vec<P<Symbol>>,
+pub struct Paths {
+    steps: Vec<(Option<P<Node>>, P<Node>)>,
+}
+
+impl Paths {
+    pub fn after(&self, constant: Option<P<Node>>) -> impl Iterator<Item = P<Node>> {
+        self.steps
+            .iter()
+            .filter(move |(before, _)| *before == constant)
+            .map(|&(_, reached)| reached)
+    }
 }
 
 #[derive(Default)]
 struct Trace {
     passed: Vec<P<Node>>,
-    found: Traced,
+    within: Option<P<Node>>,
+    found: usize,
+    paths: Paths,
 }
 
 impl Trace {
@@ -81,6 +91,30 @@ impl Trace {
         }
         is_new
     }
+
+    fn reaches(&mut self, constant: P<Node>) {
+        self.paths.steps.push((self.within, constant));
+        self.found += 1;
+    }
+}
+
+fn parts_of(node: P<Node>) -> Vec<P<Node>> {
+    let mut parts = Vec::new();
+    node.for_each_child_static(&mut |part| {
+        parts.push(part);
+        false
+    });
+    parts
+}
+
+fn is_nested(left: &Place, right: &Place) -> bool {
+    is_subset(left, right) || is_subset(right, left)
+}
+
+fn built_from(declaration: P<Node>) -> Option<P<Node>> {
+    (declaration.kind() == Kind::VariableDeclaration)
+        .then(|| declaration.initializer())
+        .flatten()
 }
 
 impl Reader<'_> {
@@ -88,14 +122,32 @@ impl Reader<'_> {
         literals_of(self.bound_of(t).unwrap_or(t))
     }
 
+    fn values_held_by(&mut self, t: P<Type>) -> Vec<Value<'static>> {
+        if let Some(values) = self.finite_values_of(t) {
+            return values.to_vec();
+        }
+        if !self.has_own_shape(t) {
+            return Vec::new();
+        }
+        let mut held = Vec::new();
+        for &property in self.properties_of(t) {
+            let given = self.type_of(property);
+            let values = self.values_taken_by(given);
+            if values.is_empty() {
+                return values;
+            }
+            held.extend(values);
+        }
+        unique(held)
+    }
+
     fn values_named_by(&mut self, type_node: P<Node>) -> Vec<Value<'static>> {
         let t = self.type_from(type_node);
         if type_node.kind() == Kind::TypeQuery {
-            return self
-                .finite_values_of(t)
-                .map_or_else(Vec::new, |values| values.to_vec());
+            self.values_held_by(t)
+        } else {
+            self.values_taken_by(t)
         }
-        self.values_taken_by(t)
     }
 
     fn aliased_type_of(&mut self, type_node: P<Node>) -> Option<P<Node>> {
@@ -108,15 +160,10 @@ impl Reader<'_> {
     }
 
     fn trace_type(&mut self, type_node: P<Node>, place: &Place, trace: &mut Trace) -> bool {
-        if is_function_type(type_node) {
-            return type_node
-                .type_node()
-                .is_some_and(|returned| self.trace_type(returned, place, trace));
-        }
         if tsrs_ast::is_type_node(type_node) {
-            if same_values(&self.values_named_by(type_node), place) {
-                let named = self.referenced_symbols(type_node);
-                trace.found.named.extend(named.iter());
+            let values = self.values_named_by(type_node);
+            if same_values(&values, place) {
+                self.trace_matched(type_node, &values, trace);
                 return true;
             }
             if let Some(aliased) = self.aliased_type_of(type_node)
@@ -126,16 +173,232 @@ impl Reader<'_> {
                 return true;
             }
         }
-        let mut parts = Vec::new();
-        type_node.for_each_child_static(&mut |part| {
-            parts.push(part);
-            false
-        });
         let mut is_found = false;
-        for part in parts {
-            is_found |= self.trace_type(part, place, trace);
+        match type_node.kind() {
+            Kind::TypeQuery => {
+                let named = type_node.as_type_query_node().expr_name;
+                is_found = trace.enters(named) && self.trace_queried(named, place, trace);
+            }
+            Kind::FunctionType | Kind::ConstructorType => {
+                is_found = type_node
+                    .type_node()
+                    .is_some_and(|returned| self.trace_type(returned, place, trace));
+                if !is_found {
+                    for given in type_node.parameters() {
+                        is_found |= self.trace_type(*given, place, trace);
+                    }
+                }
+            }
+            _ => {
+                for part in parts_of(type_node) {
+                    is_found |= self.trace_type(part, place, trace);
+                }
+            }
         }
         is_found
+    }
+
+    fn trace_queried(&mut self, name: P<Node>, place: &Place, trace: &mut Trace) -> bool {
+        let before = trace.found;
+        let declarations = self
+            .symbol_at(name)
+            .map_or(&[][..], |symbol| symbol.declarations());
+        for &declaration in declarations {
+            self.trace_declaration(declaration, place, trace);
+        }
+        if trace.found == before {
+            let held = match name.kind() {
+                Kind::QualifiedName => Some(name.as_qualified_name().left),
+                _ => None,
+            };
+            if let Some(held) = held {
+                self.trace_queried(held, place, trace);
+            } else {
+                for built in declarations.iter().filter_map(|&built| built_from(built)) {
+                    self.trace_contents(built, trace);
+                }
+            }
+        }
+        trace.found > before
+    }
+
+    fn trace_part(&mut self, part: P<Node>, place: &Place, trace: &mut Trace) {
+        if !tsrs_ast::is_type_node(part) {
+            for inner in parts_of(part) {
+                self.trace_part(inner, place, trace);
+            }
+            return;
+        }
+        let values = self.values_named_by(part);
+        if values.is_empty() {
+            self.trace_type(part, place, trace);
+        } else if is_nested(&values, place) {
+            self.trace_matched(part, &values, trace);
+        }
+    }
+
+    fn trace_matched(&mut self, type_node: P<Node>, values: &Place, trace: &mut Trace) {
+        trace.found += 1;
+        match type_node.kind() {
+            Kind::TypeQuery => {
+                self.trace_entity(type_node.as_type_query_node().expr_name, values, trace);
+            }
+            Kind::TypeOperator => {
+                let operand = type_node.as_type_operator_node().type_;
+                if operand.kind() == Kind::TypeQuery {
+                    self.trace_matched(operand, values, trace);
+                } else {
+                    self.trace_part(operand, values, trace);
+                }
+            }
+            Kind::IndexedAccessType => self.trace_indexed(type_node, values, trace),
+            Kind::TypeReference => {
+                if let Some(aliased) = self.aliased_type_of(type_node)
+                    && trace.enters(aliased)
+                {
+                    self.trace_part(aliased, values, trace);
+                }
+                for &given in type_node.type_arguments() {
+                    self.trace_part(given, values, trace);
+                }
+            }
+            _ => {
+                for part in parts_of(type_node) {
+                    self.trace_part(part, values, trace);
+                }
+            }
+        }
+    }
+
+    fn trace_indexed(&mut self, type_node: P<Node>, values: &Place, trace: &mut Trace) {
+        let access = type_node.as_indexed_access_type_node();
+        let held = self.type_from(access.object_type);
+        let index = self.type_from(access.index_type);
+        let property = match literal_value_of(index) {
+            Some(Value::Text(name)) => self.property_of(held, name),
+            _ => None,
+        };
+        let declarations = property.map_or(&[][..], |property| property.declarations());
+        if declarations.is_empty() {
+            self.trace_part(access.object_type, values, trace);
+        }
+        for &declaration in declarations {
+            self.trace_declaration(declaration, values, trace);
+        }
+    }
+
+    fn trace_entity(&mut self, name: P<Node>, values: &Place, trace: &mut Trace) {
+        let Some(symbol) = self.symbol_at(name) else {
+            return;
+        };
+        let mut is_open = symbol.declarations().is_empty();
+        for &declaration in symbol.declarations() {
+            if declaration.kind() == Kind::VariableDeclaration {
+                self.trace_constant(declaration, values, trace);
+            } else {
+                is_open |= self.trace_declaration(declaration, values, trace)
+                    || self.is_outside(declaration);
+            }
+        }
+        if is_open && name.kind() == Kind::QualifiedName {
+            self.trace_entity(name.as_qualified_name().left, values, trace);
+        }
+    }
+
+    fn trace_constant(&mut self, constant: P<Node>, values: &Place, trace: &mut Trace) {
+        trace.reaches(constant);
+        let file = syntax::source_file_of(constant);
+        if !trace.enters(constant) || (file.is_declaration_file() && !self.is_marked(file)) {
+            return;
+        }
+        let before = trace.within.replace(constant);
+        if !self.trace_annotated(constant, values, trace)
+            && let Some(initializer) = constant.initializer()
+        {
+            if !self.is_computed_by_function(initializer) {
+                self.trace_contents(initializer, trace);
+            }
+            self.trace_expression(initializer, Some(values), trace);
+        }
+        trace.within = before;
+    }
+
+    fn trace_annotated(&mut self, constant: P<Node>, values: &Place, trace: &mut Trace) -> bool {
+        let Some(annotation) = constant.type_node() else {
+            return false;
+        };
+        if self.trace_type(annotation, values, trace) {
+            return true;
+        }
+        let t = self.type_from(annotation);
+        let held = self.values_held_by(t);
+        !held.is_empty() && self.trace_type(annotation, &held, trace)
+    }
+
+    fn trace_contents(&mut self, node: P<Node>, trace: &mut Trace) {
+        if tsrs_ast::is_type_node(node) || tsrs_ast::is_function_like(node) {
+            return;
+        }
+        let t = match node.kind() {
+            Kind::AsExpression | Kind::TypeAssertionExpression | Kind::Identifier => {
+                self.type_at(node)
+            }
+            Kind::PropertyAccessExpression => {
+                let t = self.type_at(node);
+                let given = self
+                    .symbol_at(node)
+                    .filter(|_| literal_value_of(t).is_none())
+                    .and_then(|symbol| symbol.value_declaration())
+                    .filter(|given| given.kind() == Kind::PropertyAssignment)
+                    .and_then(|given| given.initializer());
+                if let Some(next) = given.or_else(|| node.expression()) {
+                    self.trace_contents(next, trace);
+                }
+                return;
+            }
+            _ => {
+                for part in parts_of(node) {
+                    self.trace_contents(part, trace);
+                }
+                return;
+            }
+        };
+        if let Some(asserted) = syntax::asserted_type_of(node) {
+            let held = self.values_held_by(t);
+            self.trace_part(asserted, &held, trace);
+        } else if node.kind() != Kind::Identifier {
+            self.trace_contents(syntax::unwrapped(node), trace);
+        } else if let Some(constant) = self
+            .value_symbol_at(node)
+            .and_then(|symbol| symbol.value_declaration())
+            .filter(|declaration| declaration.kind() == Kind::VariableDeclaration)
+        {
+            let held = self.values_held_by(t);
+            self.trace_constant(constant, &held, trace);
+        }
+    }
+
+    fn trace_symbol(&mut self, symbol: P<Symbol>, trace: &mut Trace) {
+        for &declaration in symbol.declarations() {
+            match declaration.kind() {
+                Kind::VariableDeclaration => {
+                    let t = self.type_of(symbol);
+                    let held = self.values_held_by(t);
+                    self.trace_constant(declaration, &held, trace);
+                }
+                Kind::TypeAliasDeclaration => {
+                    let t = self.declared_type(symbol);
+                    let given = self.values_taken_by(t);
+                    if let Some(aliased) = declaration.type_node()
+                        && !given.is_empty()
+                        && trace.enters(aliased)
+                    {
+                        self.trace_matched(aliased, &given, trace);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     fn trace_annotation(&mut self, annotation: P<Node>, place: &Place, trace: &mut Trace) -> bool {
@@ -241,6 +504,14 @@ impl Reader<'_> {
         }
     }
 
+    fn trace_field(&mut self, initializer: P<Node>, place: &Place, trace: &mut Trace) {
+        let before = trace.found;
+        self.trace_expression(initializer, Some(place), trace);
+        if trace.found == before && !self.is_computed_by_function(initializer) {
+            self.trace_contents(initializer, trace);
+        }
+    }
+
     fn trace_declaration(&mut self, named: P<Node>, place: &Place, trace: &mut Trace) -> bool {
         let declaration = self.destructured_property_of(named).unwrap_or(named);
         if let Some(annotation) = annotation_of(declaration) {
@@ -251,7 +522,12 @@ impl Reader<'_> {
             return is_open;
         }
         match declaration.kind() {
-            Kind::PropertyAssignment | Kind::VariableDeclaration => {
+            Kind::PropertyAssignment => {
+                if let Some(initializer) = declaration.initializer() {
+                    self.trace_field(initializer, place, trace);
+                }
+            }
+            Kind::VariableDeclaration => {
                 let source = declaration.initializer().or_else(|| looped_list_of(named));
                 if let Some(source) = source {
                     self.trace_expression(source, Some(place), trace);
@@ -304,8 +580,7 @@ impl Reader<'_> {
             | Kind::TypeAssertionExpression => self.trace_source(expression, place, trace),
             Kind::NewExpression => self.trace_call(expression, None, &own, trace),
             Kind::CallExpression if self.is_schema_of(expression, &own) => {
-                let named = self.referenced_symbols(expression);
-                trace.found.named.extend(named.iter());
+                self.trace_contents(expression, trace);
             }
             Kind::CallExpression => self.trace_returned(expression, &own, trace),
             Kind::ArrowFunction | Kind::FunctionExpression => {
@@ -356,10 +631,7 @@ impl Reader<'_> {
         is_copy.then(|| declaration.initializer()).flatten()
     }
 
-    fn is_computed_by_function(&mut self, declaration: P<Node>) -> bool {
-        let Some(initializer) = declaration.initializer() else {
-            return false;
-        };
+    fn is_computed_by_function(&mut self, initializer: P<Node>) -> bool {
         let mut is_computed = false;
         syntax::walk_from(initializer, &mut |node| {
             is_computed |= tsrs_ast::is_function_like(node);
@@ -372,41 +644,25 @@ impl Reader<'_> {
             })
     }
 
-    fn trace_list(&mut self, symbol: P<Symbol>, place: &Place, trace: &mut Trace) {
-        let Some(declaration) = symbol
-            .value_declaration()
-            .filter(|declaration| declaration.kind() == Kind::VariableDeclaration)
-        else {
-            return;
-        };
-        let t = self.type_of(symbol);
-        if self.checks(t, place) {
-            trace.found.named.push(symbol);
-            return;
-        }
-        let held = self
-            .finite_values_of(t)
-            .or_else(|| self.object_values_of(t));
-        if !held.is_some_and(|values| same_values(&values, place)) {
-            return;
-        }
-        if self.is_computed_by_function(declaration) {
-            trace.found.lists.push(symbol);
-        } else {
-            trace.found.named.push(symbol);
-        }
-    }
-
     fn trace_name(&mut self, expression: P<Node>, place: &Place, trace: &mut Trace) {
         let Some(symbol) = self.symbol_at(expression) else {
             return;
         };
-        self.trace_list(symbol, place, trace);
-        let mut is_open = symbol.declarations().is_empty();
-        for &named in symbol.declarations() {
-            is_open |= self.trace_declaration(named, place, trace);
+        let constant = symbol
+            .value_declaration()
+            .filter(|declaration| declaration.kind() == Kind::VariableDeclaration);
+        if let Some(constant) = constant {
+            let t = self.type_of(symbol);
+            if literal_union_of(t).is_none() && same_values(&self.values_held_by(t), place) {
+                self.trace_constant(constant, place, trace);
+                return;
+            }
         }
-        if is_open && expression.kind() == Kind::PropertyAccessExpression {
+        let before = trace.found;
+        for &named in symbol.declarations() {
+            self.trace_declaration(named, place, trace);
+        }
+        if trace.found == before && expression.kind() == Kind::PropertyAccessExpression {
             self.trace_source(expression, Some(place), trace);
         }
     }
@@ -440,19 +696,18 @@ impl Reader<'_> {
             }
             let returning =
                 returning_function_of(outer).filter(|function| function.type_node().is_none());
-            let is_traced = !trace.found.named.is_empty() || !trace.found.lists.is_empty();
             match container_of(outer).or(returning) {
-                Some(container) if slot.is_none() && !is_traced => inner = container,
+                Some(container) if trace.found == 0 => inner = container,
                 _ => return,
             }
         }
     }
 
-    pub fn expected_symbols_of(&mut self, expression: P<Node>, t: P<Type>) -> Traced {
+    pub fn paths_to(&mut self, expression: P<Node>, t: P<Type>) -> Paths {
         let mut trace = Trace::default();
         let place = self.values_taken_by(t);
         if place.is_empty() {
-            return trace.found;
+            return trace.paths;
         }
         if let Some(peer) = comparison_peer_of(expression) {
             self.trace_expression(peer, None, &mut trace);
@@ -461,9 +716,17 @@ impl Reader<'_> {
         } else if let Some(annotation) = asserted_annotation_of(expression) {
             self.trace_annotation(annotation, &place, &mut trace);
         }
-        let mut found = trace.found;
-        found.named.extend(Self::alias_of(t));
-        found.named = unique(found.named);
-        found
+        if let Some(alias) = Self::alias_of(t) {
+            self.trace_symbol(alias, &mut trace);
+        }
+        trace.paths
+    }
+
+    pub fn paths_from(&mut self, sources: &[P<Symbol>]) -> Paths {
+        let mut trace = Trace::default();
+        for &source in sources {
+            self.trace_symbol(source, &mut trace);
+        }
+        trace.paths
     }
 }

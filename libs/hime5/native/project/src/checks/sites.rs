@@ -81,11 +81,7 @@ fn keyed_types_of(node: P<Node>) -> Vec<P<Node>> {
 }
 
 fn has_template_member(union: P<Node>) -> bool {
-    union
-        .as_union_type_node()
-        .union_or_intersection_type_node_base
-        .types
-        .nodes()
+    syntax::union_members_of(union)
         .iter()
         .any(|member| member.kind() == Kind::TemplateLiteralType)
 }
@@ -334,9 +330,9 @@ impl Reader<'_> {
             .copied()
             .filter(|&symbol| {
                 !symbol.declarations().contains(&node)
-                    && self.source_values_of(symbol).is_some_and(|held| {
-                        within.contains(&symbol) || held.iter().any(|value| values.contains(value))
-                    })
+                    && self
+                        .source_values_of(symbol)
+                        .is_some_and(|held| within.contains(&symbol) || is_subset(values, &held))
             })
             .collect()
     }

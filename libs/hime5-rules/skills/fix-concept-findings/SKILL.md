@@ -52,7 +52,7 @@ export const PAGE_SIZE = 25;
 - No tag goes on a function, a class (including `Schema.Class` and `Schema.TaggedError`), a generic type, or a type derived with `typeof`, `Pick`, `Omit`, `Exclude`, `Extract` or an indexed access, nor on an interface that extends one and adds no property. A tag on a derived constant or type, or on a constant that holds a function or a class, is itself a `concept-tag` finding.
 - A constant whose type annotation or `satisfies` names a type that the repository or a package declares, such as `const EMPTY_CART: readonly CartLine[] = []`, needs no tag but may carry one, unless it is a list or a set built from an owner. A type of the language such as `Date` does not count.
 - An `enum` is never an owner and takes no tag, but one whose values are texts is compared with the owners like any other set.
-- Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept, and its value written elsewhere is not reported.
+- Only a constant that spells two or more values becomes an owner. A tagged constant with one value, such as `Schema.Literal("paid")`, is a concept but not an owner, so its value written elsewhere is no `owned-literal`. Only a second constant that holds the same text as a text constant is reported, as `duplicate-text`.
 - A constant in a test file needs a tag, but it never becomes an owner, and literals in test files are never reported as owned literals.
 
 ### Derive a set from its owner
