@@ -558,7 +558,11 @@ impl Reader<'_> {
             Kind::Identifier => self
                 .symbol_at(expression)
                 .and_then(|symbol| symbol.value_declaration())
-                .is_some_and(|declaration| declaration.kind() == Kind::BindingElement),
+                .is_some_and(|declaration| {
+                    declaration.kind() == Kind::BindingElement
+                        || declaration.type_node().is_none()
+                            && syntax::looped_list_of(declaration).is_some()
+                }),
             _ => false,
         }
     }

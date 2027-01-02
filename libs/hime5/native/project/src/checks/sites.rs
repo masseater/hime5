@@ -41,6 +41,15 @@ fn writes_a_value(expression: P<Node>) -> bool {
     literal_value_at(expression).is_some() || parts.into_iter().any(writes_a_value)
 }
 
+fn chosen_from(element: P<Node>) -> Vec<P<Node>> {
+    let element = unwrapped(element);
+    let choices = choices_of(element);
+    if choices.is_empty() {
+        return vec![element];
+    }
+    choices.into_iter().flat_map(chosen_from).collect()
+}
+
 fn names_a_property(property: P<Node>) -> bool {
     match property.kind() {
         Kind::ShorthandPropertyAssignment => true,
@@ -274,7 +283,8 @@ impl Reader<'_> {
         lists.iter().any(|&list| {
             self.element_type_of(list).is_some_and(|element| {
                 let accepted = self.accepted_by(element);
-                array.elements().iter().any(|&element| {
+                let mut written = array.elements().iter().copied().flat_map(chosen_from);
+                written.any(|element| {
                     literal_value_at(element).is_some_and(|value| {
                         accepted.holds_all(&[value.into()]) && !accepted.takes_any(value)
                     })
@@ -294,14 +304,14 @@ impl Reader<'_> {
             Kind::ArrayLiteralExpression => {
                 let is_given = enclosing_declaration_of(node)
                     .is_none_or(|constant| !types_written_on(constant).is_empty());
-                let mut elements = node.elements().iter();
+                let mut elements = node.elements().iter().copied().flat_map(chosen_from);
                 if !writes_a_value(node)
                     || node
                         .elements()
                         .iter()
                         .any(|&element| self.asserts_a_finite_type(element))
                     || is_given
-                        && (elements.any(|&element| self.has_finite_context(element))
+                        && (elements.any(|element| self.has_finite_context(element))
                             || self.is_given_to_a_list(node))
                 {
                     return None;

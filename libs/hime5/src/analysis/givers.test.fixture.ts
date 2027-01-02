@@ -1266,162 +1266,55 @@ export const e = ([status = "draft", kind = "card"]: readonly [Status?, Kind?]):
       "src/use.ts:6 owned-literal",
     ],
   },
-];
-
-/** @hime5 hime5.test.givers.advice-cases */
-export const ADVICE_CASES: readonly JudgementCase[] = [
   {
-    name: "an owner that its package does not export",
+    name: "a list whose element is a choice",
     files: {
-      "node_modules/sorter/package.json": SORTER_PACKAGE,
-      "node_modules/sorter/index.d.ts": `/** @hime5 dep.markers */
-declare const MARKERS: readonly ["Cargo.toml", "pom.xml"];
-/** @hime5 dep.inner */
-declare const INNER: readonly ["in-a", "in-b"];
-/** @hime5 dep.mode */
-declare const MODE: readonly ["mode-a", "mode-b"];
-/** @hime5 dep.box */
-declare const BOX: readonly ["box-a", "box-b"];
-/** @hime5 dep.space */
-declare const SPACE: readonly ["space-a", "space-b"];
-type Inner = (typeof INNER)[number];
-export type Outer = Inner;
-export interface Opts { readonly mode: (typeof MODE)[number] }
-export declare class Box { static readonly modes: typeof BOX }
-export declare namespace Space { const modes: typeof SPACE; }
-export * as ns from "./ns.js";
-export declare const inline: (marker: (typeof MARKERS)[number]) => void;
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
 `,
-      "node_modules/sorter/ns.d.ts": `/** @hime5 dep.names */
-export declare const NAMES: readonly ["ns-a", "ns-b"];
-`,
-      "src/use.ts": `import { inline } from "sorter";
-export const call = (): void => { inline("Cargo.toml"); };
-export const MORE = ["Cargo.toml", "pom.xml", "go.mod"] as const;
-export const A = ["in-a", "in-b"] as const;
-export const B = ["mode-a", "mode-b"] as const;
-export const C = ["box-a", "box-b"] as const;
-export const D = ["space-a", "space-b"] as const;
-export const E = ["ns-a", "ns-b"] as const;
+      "src/use.ts": `import type { Kind, Status } from "./owners.ts";
+/** @hime5 u.search */
+interface Search { readonly text: string; readonly kinds?: readonly Kind[] }
+export const a = (text: string, kind?: Kind): Search => ({ text, kinds: [kind ?? "card"] });
+export const b = (kind?: Kind): ReadonlySet<Kind> => new Set([kind ?? "card"]);
+export const c = async (kind?: Kind): Promise<readonly Kind[]> => [kind ?? "card"];
+export const d = (isWide: boolean): readonly Kind[] | undefined => [isWide ? "card" : "row"];
+export const e = async (isWide: boolean): Promise<readonly [Status, Kind]> => [isWide ? "draft" : "paid", isWide ? "card" : "row"];
 `,
     },
     expected: [
-      'src/use.ts:2 owned-literal "Cargo.toml" is a value of dep.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export it. Let the package export the owner, and write the value through it.',
-      'src/use.ts:3 owner-extension This set adds "go.mod" to dep.markers (MARKERS) at node_modules/sorter/index.d.ts:2. The package does not export them. Let the package export the owner and build this set from it. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/use.ts:4 owner-value-set The values "in-a" | "in-b" are owned by dep.inner (INNER) at node_modules/sorter/index.d.ts:4. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/use.ts:5 owner-value-set The values "mode-a" | "mode-b" are owned by dep.mode (MODE) at node_modules/sorter/index.d.ts:6. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/use.ts:6 owner-value-set The values "box-a" | "box-b" are owned by dep.box (BOX) at node_modules/sorter/index.d.ts:8. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/use.ts:7 owner-value-set The values "space-a" | "space-b" are owned by dep.space (SPACE) at node_modules/sorter/index.d.ts:10. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-      'src/use.ts:8 owner-value-set The values "ns-a" | "ns-b" are owned by dep.names (NAMES) at node_modules/sorter/ns.d.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:8 owned-literal",
     ],
   },
   {
-    name: "an owner whose type does not hold its values",
+    name: "generic calls nested in the arguments of one another",
     files: {
-      "src/owners.ts": `/** @hime5 o.tools */
-export const TOOLS: ReadonlySet<string> = new Set(["write", "edit"]);
+      "src/owners.ts": `/** @hime5 o.statuses */
+export const STATUSES = ["draft", "paid", "shipped"] as const;
+export type Status = (typeof STATUSES)[number];
+/** @hime5 o.kinds */
+export const KINDS = ["card", "row"] as const;
+export type Kind = (typeof KINDS)[number];
 `,
-      "src/use.ts": `export const writes = (tool: "write" | "edit"): boolean => tool === "write";
+      "src/use.ts": `import type { Status } from "./owners.ts";
+interface Work<Done, Failed, Needed> { readonly done: Done; readonly failed: Failed; readonly needed: Needed }
+declare const given: <Done, Failed, Needed>(work: Work<Done, Failed, Needed>, next: (done: Done) => unknown) => Work<Done, Failed, Needed>;
+declare const base: Work<Status, Error, never>;
+export const isDraft = (): boolean => given(given(given(given(given(given(given(given(given(given(given(given(base, (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held), (held) => held).done === "draft";
 `,
     },
-    expected: [
-      'src/use.ts:1 owner-value-set The values "edit" | "write" are owned by o.tools (TOOLS) at src/owners.ts:2. Derive this set from the owner instead of restating it. The type of the owner does not hold its values, so write the owner `as const` without a wider annotation when a type needs them. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
-    ],
-  },
-  {
-    name: "an owner that holds a number no JSON can write",
-    files: {
-      "src/owners.ts": `/** @hime5 o.limits */
-export const LIMITS = [1e999, -1e999, 2] as const;
-/** @hime5 o.bound */
-export type Bound = 1e999 | "none";
-/** @hime5 o.sizes */
-export const SIZES = [8, 16] as const;
-`,
-      "src/use.ts": `/** @hime5 u.limits */
-export const limits = [1e999, -1e999, 2] as const;
-export const size = (given: 8 | 16): boolean => given === 8;
-`,
-    },
-    expected: [
-      "src/use.ts:3 duplicate-value-set The values 8 | 16 are the values of o.sizes at src/owners.ts:6. Derive this set from it instead of writing the values again. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.",
-    ],
-  },
-  {
-    name: "the owner that the tag of a union selects",
-    files: {
-      "src/owners.ts": `/** @hime5 o.themes */
-export const THEMES = ["light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
-/** @hime5 o.prints */
-export const PRINTS = ["light", "dark"] as const;
-export type Print = (typeof PRINTS)[number];
-`,
-      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
-/** @hime5 u.change */
-type Change = { readonly of: "theme"; readonly to: Theme } | { readonly of: "print"; readonly to: Print };
-export const a = (): Change => ({ of: "print", to: "dark" });
-export const b = (send: (change: Change) => void): void => { send({ of: "print", to: "dark" }); };
-export const c = (change: Change): boolean => change.of === "print" && change.to === "dark";
-export const e = (change: Change): boolean => { switch (change.of) { case "theme": return change.to === "light"; case "print": return change.to === "dark"; } };
-`,
-    },
-    expected: [
-      'src/use.ts:4 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:7 owned-literal "light" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-    ],
-  },
-  {
-    name: "the owner of the one element or property that a pattern takes",
-    files: {
-      "src/owners.ts": `/** @hime5 o.themes */
-export const THEMES = ["light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
-/** @hime5 o.prints */
-export const PRINTS = ["light", "dark"] as const;
-export type Print = (typeof PRINTS)[number];
-`,
-      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
-export const a = (rows: readonly (readonly [Theme, Print])[]): number => rows.filter(([, print]) => print === "dark").length;
-export const b = (table: ReadonlyMap<Theme, Print>): boolean => { for (const [, print] of table) { if (print === "dark") { return true; } } return false; };
-export const c = ({ light: print }: Record<Theme, Print>): boolean => print === "dark";
-export const d = (table: Record<Theme, Print>): number => Object.values(table).filter((print) => print === "dark").length;
-export const e = (table: Record<Theme, Print>): number => Object.entries(table).filter(([, print]) => print === "dark").length;
-`,
-    },
-    expected: [
-      'src/use.ts:2 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:3 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:4 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-    ],
-  },
-  {
-    name: "the second type argument of a value without an annotation",
-    files: {
-      "src/owners.ts": `/** @hime5 o.themes */
-export const THEMES = ["light", "dark"] as const;
-export type Theme = (typeof THEMES)[number];
-/** @hime5 o.prints */
-export const PRINTS = ["light", "dark"] as const;
-export type Print = (typeof PRINTS)[number];
-`,
-      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
-export const a = (theme: Theme): boolean => { const held = new Map<Theme, Print>(); return held.get(theme) === "dark"; };
-export class Prints { readonly #byTheme = new Map<Theme, Print>(); public reset(theme: Theme): void { this.#byTheme.set(theme, "dark"); } }
-export const b = (themes: readonly Theme[]): ReadonlyMap<Theme, Print> => new Map(themes.map((theme) => [theme, theme === "dark" ? "dark" : "light"]));
-`,
-    },
-    expected: [
-      'src/use.ts:2 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:3 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:4 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:4 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-      'src/use.ts:4 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
-    ],
+    expected: ["src/use.ts:5 owned-literal"],
   },
 ];

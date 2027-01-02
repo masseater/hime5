@@ -62,6 +62,13 @@ impl Reader<'_> {
         if !named.is_empty() || alias_declaration_of(symbol).is_some() {
             return named;
         }
+        let inherited: Vec<_> = unfolded
+            .iter()
+            .filter_map(|written| self.inherited_as(written, symbol))
+            .collect();
+        if !inherited.is_empty() {
+            return inherited;
+        }
         let others: Vec<_> = unfolded
             .into_iter()
             .filter(|written| {
