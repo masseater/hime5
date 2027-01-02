@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use tsrs_ast::{Kind, Node, Symbol};
@@ -7,7 +8,7 @@ use tsrs_core::P;
 #[derive(Clone)]
 pub enum Step {
     Property(Cow<'static, str>, Option<P<Node>>),
-    Element(usize),
+    Element(Option<usize>),
     Argument(usize),
     Parameter(usize),
     Parameters,
@@ -17,16 +18,47 @@ pub enum Step {
 pub type Bindings = Rc<[(P<Symbol>, Written)]>;
 
 #[derive(Clone)]
+pub enum Portion {
+    Whole,
+    After(usize),
+    Key(Cow<'static, str>),
+    AnyOf(Rc<[Written]>),
+}
+
+#[derive(Clone)]
 pub struct Written {
     pub node: P<Node>,
     pub bindings: Bindings,
-    pub skipped: usize,
+    pub portion: Portion,
+}
+
+fn are_same(left: &[Written], right: &[Written]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(left, right)| left.is_same_as(right))
+}
+
+impl Portion {
+    fn is_same_as(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Whole, Self::Whole) => true,
+            (Self::After(count), Self::After(other)) => count == other,
+            (Self::Key(name), Self::Key(other)) => name == other,
+            (Self::AnyOf(held), Self::AnyOf(other)) => are_same(held, other),
+            _ => false,
+        }
+    }
 }
 
 pub fn distinct(written: Vec<Written>) -> Vec<Written> {
-    let mut kept: Vec<Written> = Vec::new();
+    let mut kept: Vec<Written> = Vec::with_capacity(written.len());
+    let mut places: HashMap<P<Node>, Vec<usize>> = HashMap::new();
     for part in written {
-        if !kept.iter().any(|held| held.is_same_as(&part)) {
+        let same_node = places.entry(part.node).or_default();
+        if !same_node.iter().any(|&at| kept[at].is_same_as(&part)) {
+            same_node.push(kept.len());
             kept.push(part);
         }
     }
@@ -38,13 +70,13 @@ impl Written {
         Self {
             node,
             bindings: Rc::new([]),
-            skipped: 0,
+            portion: Portion::Whole,
         }
     }
 
-    fn is_same_as(&self, other: &Self) -> bool {
+    pub fn is_same_as(&self, other: &Self) -> bool {
         self.node == other.node
-            && self.skipped == other.skipped
+            && self.portion.is_same_as(&other.portion)
             && (Rc::ptr_eq(&self.bindings, &other.bindings)
                 || self.bindings.len() == other.bindings.len()
                     && self.bindings.iter().zip(other.bindings.iter()).all(
@@ -58,7 +90,38 @@ impl Written {
         Self {
             node,
             bindings,
-            skipped: 0,
+            portion: Portion::Whole,
+        }
+    }
+
+    pub fn any_of(held: Vec<Self>) -> Option<Self> {
+        let mut held = distinct(held);
+        if held.len() < 2 {
+            return held.pop();
+        }
+        Some(Self {
+            node: held[0].node,
+            bindings: Rc::clone(&held[0].bindings),
+            portion: Portion::AnyOf(Rc::from(held)),
+        })
+    }
+
+    pub fn after(mut self, count: usize) -> Self {
+        self.portion = Portion::After(self.skipped() + count);
+        self
+    }
+
+    pub const fn skipped(&self) -> usize {
+        match self.portion {
+            Portion::After(count) => count,
+            _ => 0,
+        }
+    }
+
+    pub fn held(&self) -> Option<&[Self]> {
+        match &self.portion {
+            Portion::AnyOf(held) => Some(held),
+            _ => None,
         }
     }
 
@@ -66,7 +129,7 @@ impl Written {
         Self {
             node,
             bindings: Rc::clone(&self.bindings),
-            skipped: 0,
+            portion: Portion::Whole,
         }
     }
 

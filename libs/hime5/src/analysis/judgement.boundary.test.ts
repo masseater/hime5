@@ -140,6 +140,20 @@ const readsLinkedOnce = Effect.gen(function* readsLinkedOnce() {
   expect(pipe(problems, Arr.map(placeOf))).toStrictEqual(["src/limits.ts:1 concept-tag"]);
 });
 
+/** @hime5 hime5.test.judgement.reads-unlisted-target */
+const readsUnlistedTarget = Effect.gen(function* readsUnlistedTarget() {
+  const files = yield* FileSystem.FileSystem;
+  const root = yield* repositoryOf({
+    ".gitignore": "kept/\n",
+    "kept/limits.ts": 'export const SIDES = ["left", "right"] as const;\n',
+  });
+  yield* files.makeDirectory(`${root}/src`, { recursive: true });
+  yield* files.symlink("../kept/limits.ts", `${root}/src/linked.ts`);
+  const { problems } = yield* readRepository(root);
+
+  expect(pipe(problems, Arr.map(placeOf))).toStrictEqual(["src/linked.ts:1 concept-tag"]);
+});
+
 /** @hime5 hime5.test.judgement.fails-outside-git */
 const failsOutsideGit = Effect.gen(function* failsOutsideGit() {
   const root = yield* directoryWith(DEFAULT_FILES);
@@ -164,6 +178,8 @@ layer(Layer.mergeAll(fixtureLayer, nodeServicesLayer), { excludeTestServices: tr
     it.effect("writes the quotes and line breaks of a value with escapes", () => escapesValues);
 
     it.effect("reads a source file once beside a link to it", () => readsLinkedOnce);
+
+    it.effect("reads a link to a source file that git leaves out", () => readsUnlistedTarget);
 
     it.effect("fails where git lists no files", () => failsOutsideGit);
   },

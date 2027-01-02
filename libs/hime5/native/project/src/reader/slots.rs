@@ -61,12 +61,18 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
 }
 
 pub fn calling(argument: P<Node>) -> Option<P<Node>> {
-    argument
-        .parent()
-        .filter(|&call| syntax::arguments_of(call).contains(&argument))
+    let parent = argument.parent()?;
+    let call = if parent.kind() == Kind::TemplateSpan {
+        parent.parent()?.parent()?
+    } else {
+        parent
+    };
+    syntax::arguments_of(call)
+        .contains(&argument)
+        .then_some(call)
 }
 
-fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
+pub fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
     let mut enclosing = Some(node);
     while let Some(found) = enclosing {
         if matches!(
@@ -143,6 +149,7 @@ pub fn is_value_position(node: P<Node>) -> bool {
         | Kind::JsxExpression
         | Kind::YieldExpression => true,
         Kind::CallExpression | Kind::NewExpression => parent.expression() != Some(node),
+        Kind::TemplateSpan => calling(node).is_some(),
         Kind::BindingElement
         | Kind::Parameter
         | Kind::PropertyAssignment
@@ -401,6 +408,7 @@ impl Reader<'_> {
         self.referenced_symbols(annotation)
             .iter()
             .any(|symbol| symbol.flags().intersects(SymbolFlags::TypeParameter))
+            || syntax::names_its_receiver(annotation)
     }
 
     pub fn expected_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {

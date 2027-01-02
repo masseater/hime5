@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::slice;
+use std::{iter, slice};
 
 use tsrs_ast::{Kind, Node};
 use tsrs_core::P;
@@ -16,21 +16,35 @@ pub fn is_call(node: P<Node>) -> bool {
 pub fn callee_of(call: P<Node>) -> Option<P<Node>> {
     match call.kind() {
         Kind::CallExpression | Kind::NewExpression => call.expression(),
+        Kind::TaggedTemplateExpression => Some(call.as_tagged_template_expression().tag),
         Kind::JsxOpeningElement => Some(call.as_jsx_opening_element().tag_name),
         Kind::JsxSelfClosingElement => Some(call.as_jsx_self_closing_element().tag_name),
         _ => None,
     }
 }
 
-pub fn arguments_of(call: P<Node>) -> &'static [P<Node>] {
-    match call.kind() {
+fn arguments_in(template: P<Node>) -> Vec<P<Node>> {
+    let spans = match template.kind() {
+        Kind::TemplateExpression => template.as_template_expression().template_spans.nodes(),
+        _ => &[],
+    };
+    iter::once(template)
+        .chain(spans.iter().filter_map(|span| span.expression()))
+        .collect()
+}
+
+pub fn arguments_of(call: P<Node>) -> Cow<'static, [P<Node>]> {
+    Cow::Borrowed(match call.kind() {
         Kind::CallExpression | Kind::NewExpression => call.arguments(),
         Kind::JsxOpeningElement => slice::from_ref(&call.as_jsx_opening_element().attributes),
         Kind::JsxSelfClosingElement => {
             slice::from_ref(&call.as_jsx_self_closing_element().attributes)
         }
+        Kind::TaggedTemplateExpression => {
+            return Cow::Owned(arguments_in(call.as_tagged_template_expression().template));
+        }
         _ => &[],
-    }
+    })
 }
 
 pub fn is_rest(parameter: P<Node>) -> bool {

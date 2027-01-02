@@ -27,6 +27,12 @@ const fn is_taggable(kind: Kind) -> bool {
             | Kind::InterfaceDeclaration
             | Kind::TypeAliasDeclaration
             | Kind::EnumDeclaration
+            | Kind::EnumMember
+            | Kind::Constructor
+            | Kind::GetAccessor
+            | Kind::SetAccessor
+            | Kind::MethodDeclaration
+            | Kind::MethodSignature
             | Kind::PropertySignature
             | Kind::PropertyAssignment
             | Kind::PropertyDeclaration
@@ -122,4 +128,12 @@ pub fn walk<F: FnMut(P<Node>)>(node: P<Node>, visit: &mut F) {
 pub fn walk_from<F: FnMut(P<Node>)>(root: P<Node>, visit: &mut F) {
     visit(root);
     walk(root, visit);
+}
+
+pub fn names_its_receiver(annotation: P<Node>) -> bool {
+    let mut is_named = false;
+    walk_from(annotation, &mut |node| {
+        is_named |= node.kind() == Kind::ThisType;
+    });
+    is_named
 }

@@ -1,10 +1,10 @@
 use hime5_facts::{Value, are_nested, is_subset, same_values, unique};
-use tsrs_ast::{Kind, Node, Symbol};
+use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
 use super::Reader;
-use super::parts::{Step, Written};
+use super::parts::Written;
 use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
@@ -28,31 +28,16 @@ fn alternatives_to(mut expression: P<Node>) -> Vec<P<Node>> {
 }
 
 fn sources_of(call: P<Node>) -> Vec<P<Node>> {
+    let arguments = syntax::arguments_of(call);
     let callee = syntax::callee_of(call).and_then(|callee| match callee.kind() {
         Kind::PropertyAccessExpression => callee.expression(),
         Kind::Identifier | Kind::CallExpression => Some(callee),
         _ => None,
     });
-    let arguments = syntax::arguments_of(call).iter().copied();
-    callee.into_iter().chain(arguments).collect()
-}
-
-fn add_sources_within(source: P<Node>, given: Option<P<Node>>, found: &mut Vec<P<Node>>) {
-    if syntax::is_object(source) {
-        for (_, held) in syntax::values_given_in(source) {
-            add_sources_within(held, given, found);
-        }
-    } else if given.is_none_or(|given| !syntax::is_within(given, source)) {
-        found.push(source);
-    }
-}
-
-fn sources_besides(call: P<Node>, given: Option<P<Node>>) -> Vec<P<Node>> {
-    let mut found = Vec::new();
-    for source in sources_of(call) {
-        add_sources_within(source, given, &mut found);
-    }
-    found
+    callee
+        .into_iter()
+        .chain(arguments.iter().copied())
+        .collect()
 }
 
 fn is_function_type(type_node: P<Node>) -> bool {
@@ -314,18 +299,16 @@ impl Reader<'_> {
     }
 
     fn trace_indexed(&mut self, type_node: P<Node>, values: &Place, trace: &mut Trace) {
+        let before = trace.paths.steps.len();
+        let parts = self.accessed_by(&Written::new(type_node));
+        if self.trace_written(&parts, values, trace) && trace.paths.steps.len() > before {
+            return;
+        }
         let access = type_node.as_indexed_access_type_node();
         let held = self.type_from(access.object_type);
         let index = self.type_from(access.index_type);
         let property = match literal_value_of(index) {
-            Some(Value::Text(name)) => {
-                let object = Written::new(access.object_type);
-                let parts = self.parts_after(&object, &Step::Property(name.into(), None));
-                if self.trace_written(&parts, values, trace) {
-                    return;
-                }
-                self.property_of(held, name)
-            }
+            Some(Value::Text(name)) => self.property_of(held, name),
             _ => None,
         };
         let declarations = property.map_or(&[][..], |property| property.declarations());
@@ -461,8 +444,10 @@ impl Reader<'_> {
         let mut nested = Vec::new();
         for part in parts {
             let whole = self.resolved_type(part);
-            let mut named = vec![whole.clone()];
-            named.extend(self.leaves_of(&whole));
+            let mut named = self.leaves_of(&whole);
+            if whole.held().is_none() {
+                named.insert(0, whole);
+            }
             for written in named {
                 let node = self.bounding(written.node);
                 let values = self.values_named_by(node);
@@ -482,6 +467,56 @@ impl Reader<'_> {
         !chosen.is_empty()
     }
 
+    fn parameters_filled_at(&mut self, value: P<Node>) -> Vec<P<Symbol>> {
+        let Some(annotation) = self.slot_of(value).and_then(annotation_of) else {
+            return Vec::new();
+        };
+        let named = self.referenced_symbols(annotation);
+        named
+            .iter()
+            .copied()
+            .filter(|symbol| symbol.flags().intersects(SymbolFlags::TypeParameter))
+            .collect()
+    }
+
+    fn add_sources_within(
+        &mut self,
+        source: P<Node>,
+        given: Option<P<Node>>,
+        found: &mut Vec<P<Node>>,
+    ) {
+        let holds_given = |held| given.is_some_and(|given| syntax::is_within(given, held));
+        if !syntax::is_object(source) {
+            if !holds_given(source) {
+                found.push(source);
+            }
+            return;
+        }
+        let values = syntax::values_given_in(source);
+        let holder = values.iter().find(|(_, held)| holds_given(*held));
+        let filled = holder.map(|&(_, held)| (held, self.parameters_filled_at(held)));
+        for &(_, held) in &values {
+            let is_related = filled.as_ref().is_none_or(|(holder, filled)| {
+                held == *holder
+                    || self
+                        .parameters_filled_at(held)
+                        .iter()
+                        .any(|parameter| filled.contains(parameter))
+            });
+            if is_related {
+                self.add_sources_within(held, given, found);
+            }
+        }
+    }
+
+    fn sources_besides(&mut self, call: P<Node>, given: Option<P<Node>>) -> Vec<P<Node>> {
+        let mut found = Vec::new();
+        for source in sources_of(call) {
+            self.add_sources_within(source, given, &mut found);
+        }
+        found
+    }
+
     fn trace_call(
         &mut self,
         call: P<Node>,
@@ -492,7 +527,7 @@ impl Reader<'_> {
         for &written in call.type_arguments() {
             self.trace_annotation(written, place, trace);
         }
-        for source in sources_besides(call, given) {
+        for source in self.sources_besides(call, given) {
             self.trace_expression(source, Some(place), trace);
         }
     }
@@ -609,7 +644,9 @@ impl Reader<'_> {
             Kind::AwaitExpression
             | Kind::CallExpression
             | Kind::ElementAccessExpression
-            | Kind::PropertyAccessExpression => true,
+            | Kind::PropertyAccessExpression
+            | Kind::TaggedTemplateExpression
+            | Kind::YieldExpression => true,
             Kind::Identifier => self
                 .value_symbol_at(expression)
                 .and_then(|symbol| symbol.value_declaration())
@@ -657,6 +694,7 @@ impl Reader<'_> {
             }
         }
         match expression.kind() {
+            Kind::YieldExpression if !syntax::is_delegating(expression) => {}
             Kind::AwaitExpression | Kind::YieldExpression => {
                 self.trace_source(expression, Some(&own), trace);
             }
@@ -669,7 +707,9 @@ impl Reader<'_> {
             Kind::CallExpression if self.is_schema_of(expression, &own) => {
                 self.trace_contents(expression, trace);
             }
-            Kind::CallExpression => self.trace_returned(expression, &own, trace),
+            Kind::CallExpression | Kind::TaggedTemplateExpression => {
+                self.trace_returned(expression, &own, trace);
+            }
             Kind::ArrowFunction | Kind::FunctionExpression => {
                 self.trace_body(expression, &own, trace);
             }

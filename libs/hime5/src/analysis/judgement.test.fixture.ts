@@ -856,6 +856,9 @@ export interface Renamed extends OrderRecord {}
 export interface Part extends Omit<OrderRecord, "id"> {}
 export interface Filled extends Box<number> {}
 export interface FilledPart extends Pick<Box<number>, "value"> {}
+interface Other { readonly note: string }
+export interface Both extends OrderRecord, Other {}
+export interface Mixed extends OrderRecord, Box<number> {}
 `,
     },
     expected: [
@@ -865,6 +868,9 @@ export interface FilledPart extends Pick<Box<number>, "value"> {}
       "src/use.ts:10 concept-tag",
       "src/use.ts:14 concept-tag",
       "src/use.ts:15 concept-tag",
+      "src/use.ts:16 concept-tag",
+      "src/use.ts:17 concept-tag",
+      "src/use.ts:18 concept-tag",
     ],
   },
   {

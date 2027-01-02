@@ -356,6 +356,38 @@ export const PAGE_SIZE = 20;
     ],
   },
   {
+    name: "rejects a tag on a member that no concept reads",
+    files: {
+      "src/members.ts": `export class Door {
+  /** @hime5 door.made */
+  constructor(readonly width: number) {}
+  /** @hime5 door.wide */
+  get wide() { return this.width; }
+  /** @hime5 door.open */
+  open() { return this.width; }
+}
+/** @hime5 door.side */
+export enum Side {
+  /** @hime5 door.side-left */
+  Left = "left",
+}
+/** @hime5 door.handle */
+export interface Handle {
+  /** @hime5 door.handle-turn */
+  turn(): void;
+}
+`,
+    },
+    expected: [
+      "src/members.ts:3 owner-annotation",
+      "src/members.ts:5 owner-annotation",
+      "src/members.ts:7 owner-annotation",
+      "src/members.ts:10 owner-annotation",
+      "src/members.ts:12 owner-annotation",
+      "src/members.ts:17 owner-annotation",
+    ],
+  },
+  {
     name: "accepts multi-tag single JSDoc blocks and rejects split blocks or descriptions",
     files: {
       "src/tags.ts": `/**

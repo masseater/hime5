@@ -27,7 +27,7 @@ fn element_step_of(element: P<Node>) -> Option<(P<Node>, Step)> {
         .parent()
         .filter(|parent| parent.kind() == Kind::ArrayLiteralExpression)?;
     let index = list.elements().iter().position(|&held| held == element)?;
-    Some((list, Step::Element(index)))
+    Some((list, Step::Element(Some(index))))
 }
 
 fn property_step_of(value: P<Node>) -> Option<(P<Node>, Step)> {
@@ -79,9 +79,9 @@ fn outward(outer: P<Node>, steps: &mut Vec<Step>) -> Option<P<Node>> {
 }
 
 pub fn element_taken_by(slot: P<Node>, call: P<Node>, argument: P<Node>) -> Option<Step> {
-    let given = syntax::arguments_of(call).iter();
-    let index = given.take_while(|&&given| given != argument).count();
-    syntax::is_rest(slot).then(|| Step::Element(syntax::position_within(slot, index)))
+    let given = syntax::arguments_of(call);
+    let index = given.iter().take_while(|&&given| given != argument).count();
+    syntax::is_rest(slot).then(|| Step::Element(Some(syntax::position_within(slot, index))))
 }
 
 impl Reader<'_> {

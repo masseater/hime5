@@ -127,7 +127,7 @@ impl Reader<'_> {
             .collect();
         for indexed in self.checker.get_index_infos_of_type_exported(returned) {
             let held = indexed.value_type();
-            found.extend(self.given_after(wanted, held, given, &Step::Element(0), entered));
+            found.extend(self.given_after(wanted, held, given, &Step::Element(None), entered));
         }
         found
     }
@@ -140,7 +140,11 @@ impl Reader<'_> {
         step: &Step,
         entered: &mut Entered,
     ) -> Vec<Written> {
-        self.parts_after(given, step)
+        let mut parts = self.parts_after(given, step);
+        if matches!(step, Step::Element(None)) || given.held().is_some() {
+            parts = Written::any_of(parts).into_iter().collect();
+        }
+        parts
             .iter()
             .flat_map(|part| self.given_within(wanted, returned, part, entered))
             .collect()
@@ -179,7 +183,7 @@ impl Reader<'_> {
             && let Some(&item) = held.first()
             && self.is_iterated_by_first(named)
         {
-            return self.given_after(wanted, item, given, &Step::Element(0), entered);
+            return self.given_after(wanted, item, given, &Step::Element(None), entered);
         }
         if same.is_empty() && given.node.kind() == Kind::ObjectLiteralExpression {
             return self.given_to_parts(wanted, returned, given, entered);
@@ -224,7 +228,7 @@ impl Reader<'_> {
                 .iter()
                 .enumerate()
                 .flat_map(|(index, &held)| {
-                    self.given_after(wanted, held, given, &Step::Element(index), entered)
+                    self.given_after(wanted, held, given, &Step::Element(Some(index)), entered)
                 })
                 .collect();
         }
@@ -232,7 +236,7 @@ impl Reader<'_> {
             let Some(&held) = self.arguments_of(returned).first() else {
                 return Vec::new();
             };
-            return self.given_after(wanted, held, given, &Step::Element(0), entered);
+            return self.given_after(wanted, held, given, &Step::Element(None), entered);
         }
         match returned.symbol() {
             Some(symbol)

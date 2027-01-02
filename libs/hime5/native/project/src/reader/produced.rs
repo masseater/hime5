@@ -47,15 +47,21 @@ pub fn promises_unwritten(function: P<Node>) -> bool {
 }
 
 fn is_in_scope(parameter: P<Symbol>, node: P<Node>) -> bool {
-    parameter.declarations().iter().any(|declaration| {
-        declaration
-            .parent()
-            .is_some_and(|scope| syntax::is_within(node, scope))
+    parameter.declarations().iter().any(|&declaration| {
+        let scope = match declaration.kind() {
+            Kind::TypeParameter => declaration.parent(),
+            _ => Some(declaration),
+        };
+        scope.is_some_and(|scope| syntax::is_within(node, scope))
     })
 }
 
 impl Reader<'_> {
     fn filled_within(&mut self, part: &Written, outer: &Bindings) -> Written {
+        if let Some(held) = part.held() {
+            let filled = held.iter().map(|held| self.filled_within(held, outer));
+            return Written::any_of(filled.collect()).unwrap_or_else(|| part.clone());
+        }
         let inner = part.bindings.iter();
         let mut bindings: Vec<_> = inner
             .map(|(parameter, given)| (*parameter, self.filled_within(given, outer)))
@@ -67,7 +73,7 @@ impl Reader<'_> {
         self.resolved_type(&Written {
             node: part.node,
             bindings: Rc::from(bindings),
-            skipped: part.skipped,
+            portion: part.portion.clone(),
         })
     }
 
@@ -151,38 +157,35 @@ impl Reader<'_> {
         found
     }
 
-    fn element_of_value(&mut self, list: &Written, element: P<Node>) -> Vec<Written> {
-        if element.kind() != Kind::SpreadElement {
-            return self.written_within(list, element);
+    fn elements_from(&mut self, list: &Written, elements: &[P<Node>]) -> Vec<Written> {
+        let mut found = Vec::new();
+        let mut spread = Vec::new();
+        for &element in elements {
+            if element.kind() != Kind::SpreadElement {
+                found.extend(self.written_within(list, element));
+            } else if let Some(held) = element.expression() {
+                spread.extend(self.written_within(list, held));
+            }
         }
-        let Some(spread) = element.expression() else {
-            return Vec::new();
-        };
-        self.written_within(list, spread)
-            .iter()
-            .flat_map(|held| self.parts_after(held, &Step::Element(0)))
-            .collect()
+        for held in distinct(spread) {
+            found.extend(self.parts_after(&held, &Step::Element(None)));
+        }
+        distinct(found)
     }
 
-    pub fn element_of_array(&mut self, list: &Written, index: usize) -> Vec<Written> {
-        let index = index + list.skipped;
+    pub fn element_of_array(&mut self, list: &Written, index: Option<usize>) -> Vec<Written> {
         let elements = list.node.elements();
-        let is_spread = |element: &&P<Node>| element.kind() == Kind::SpreadElement;
-        if index > 0
-            && !elements
-                .iter()
-                .take(index)
-                .any(|element| is_spread(&element))
-        {
-            return elements
-                .get(index)
-                .map_or_else(Vec::new, |&element| self.element_of_value(list, element));
-        }
-        elements
+        let first_spread = elements
             .iter()
-            .map(|&element| self.element_of_value(list, element))
-            .find(|found| !found.is_empty())
-            .unwrap_or_default()
+            .position(|element| element.kind() == Kind::SpreadElement)
+            .unwrap_or(elements.len());
+        let skipped = list.skipped();
+        let reached = match index.map(|index| index + skipped) {
+            Some(index) if index < first_spread => &elements[index..=index],
+            Some(_) => &elements[first_spread..],
+            None => &elements[skipped.min(first_spread)..],
+        };
+        self.elements_from(list, reached)
     }
 
     pub fn queried(&mut self, name: P<Node>) -> Vec<Written> {
