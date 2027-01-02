@@ -836,4 +836,175 @@ export const g3 = (): string => field({ options: themes, value: "dark", label: "
       'src/use.ts:15 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
+  {
+    name: "what a generator returns",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+export async function* a1(print: Print): AsyncGenerator<Theme, Print> { yield "dark"; return print; }
+export async function* a2(theme: Theme): AsyncGenerator<Theme, Print> { yield theme; return "light"; }
+export function* a3(theme: Theme): Generator<Theme, Print> { yield theme; return "light"; }
+export async function* a4(): AsyncGenerator<{ readonly theme: Theme }, { readonly theme: Print }> { return { theme: "light" }; }
+export const a5 = async (): Promise<Print> => "light";
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:3 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:4 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "light" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "a default whose parameter takes its type from the place",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+type Notice = (message: string, theme?: Theme) => void;
+export const b1: Notice = (message, theme = "dark") => { void message; void theme; };
+interface Api { paint(print?: Print): void }
+export const b2: Api = { paint(print = "dark") { void print; } };
+declare const on: (run: (print?: Print) => void) => void;
+on((print = "dark") => { void print; });
+declare const each: <V>(all: readonly V[], run: (value?: V) => void) => void;
+export const b3 = (all: readonly Print[]): void => { each(all, (print = "dark") => { void print; }); };
+`,
+    },
+    expected: [
+      "src/use.ts:2 concept-tag Notice is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:3 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      "src/use.ts:4 concept-tag Api is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "a default inside a destructured property",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+interface Props { readonly list?: { readonly print?: Print; readonly theme?: Theme; readonly name?: string } }
+export const c1 = ({ list: { print = "dark", name } = {} }: Props): unknown => [print, name];
+export const c2 = (props: Props): unknown => { const { list: { theme = "dark" } = {} } = props; return theme; };
+export const c3 = (all: readonly Props[]): unknown => all.map(({ list: { print = "dark" } = {} }) => print);
+export const c4 = (all: readonly Props[]): void => { for (const { list: { print = "dark" } = {} } of all) { void print; } };
+export const c5 = (all: readonly NonNullable<Props["list"]>[]): unknown => { const [{ print = "dark" } = {}] = all; return print; };
+export const c6 = ([{ print = "dark" }]: readonly [NonNullable<Props["list"]>]): unknown => print;
+export const c7 = ([print = "dark"]: readonly Print[]): unknown => print;
+export const c8 = (props: NonNullable<Props["list"]>): unknown => { let print: Print | undefined; ({ print = "dark" } = props); return print; };
+export const c9 = (props: NonNullable<Props["list"]>): unknown => { let held: Print | undefined; ({ print: held = "dark" } = props); return held; };
+export const c10 = (props: readonly Print[]): unknown => { let held: Print | undefined; [held = "dark"] = props; return held; };
+`,
+    },
+    expected: [
+      "src/use.ts:2 concept-tag Props is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/use.ts:3 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:4 owned-literal "dark" is a value of o.themes (THEMES) at src/owners.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:7 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:8 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:9 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:10 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:11 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:12 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "an assignment that is compared",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+export const e1 = (held: { print?: Print }, next: () => Print): boolean => { const print = (held.print ??= next()); return print === "dark"; };
+export const e2 = (memo: Partial<Record<Theme, Print>>, theme: Theme, run: (theme: Theme) => Print): boolean => (memo[theme] ??= run(theme)) === "dark";
+export const e3 = (memo: Record<string, Print>, id: string, run: () => Print): boolean => (memo[id] ??= run()) === "dark";
+export const e4 = (held: { print?: Print }, next: Print): boolean => (held.print = next) === "dark";
+export const e5 = (next: () => Print): boolean => { let held: string; return (held = next()) === "dark"; };
+`,
+    },
+    expected: [
+      'src/use.ts:2 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:3 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:4 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "a generator that hands over to another",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+declare const pages: () => Generator<Theme, Print, void>;
+declare const later: () => AsyncGenerator<Theme, Print, void>;
+export function* f1(): Generator<Theme, number, void> { const last = yield* pages(); return last === "dark" ? 1 : 2; }
+export async function* f2(): AsyncGenerator<Theme, number, void> { const last = yield* later(); return last === "dark" ? 1 : 2; }
+export async function* f3(): AsyncGenerator<Theme, number, void> { return (yield* later()) === "dark" ? 1 : 2; }
+`,
+    },
+    expected: [
+      'src/use.ts:4 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:5 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+      'src/use.ts:6 owned-literal "dark" is a value of o.prints (PRINTS) at src/owners.ts:5. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
+  {
+    name: "a choice given to a union whose members hold different sets",
+    files: {
+      "src/o.ts": `/** @hime5 o.levels */
+export const LEVELS = ["debug", "info", "warn"] as const;
+export type Level = (typeof LEVELS)[number];
+/** @hime5 o.sizes */
+export const SIZES = ["small", "large"] as const;
+export type Size = (typeof SIZES)[number];
+/** @hime5 o.clause */
+export type Clause = { readonly operator: Size; readonly parameters: readonly string[] } | { readonly operator: Level; readonly condition: string };
+`,
+      "src/u.ts": `import type { Clause } from "./o.ts";
+export const clause = (loud: boolean): Clause => ({ operator: loud ? "warn" : "info", condition: "x" });
+export const plain = (): Clause => ({ operator: "warn", condition: "x" });
+declare const put: (clause: Clause) => void;
+export const c = (loud: boolean): void => { put({ condition: "x", operator: loud ? "warn" : "info" }); };
+`,
+    },
+    expected: [
+      'src/u.ts:2 owned-literal "warn" is a value of o.levels (LEVELS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/u.ts:2 owned-literal "info" is a value of o.levels (LEVELS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/u.ts:3 owned-literal "warn" is a value of o.levels (LEVELS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/u.ts:5 owned-literal "warn" is a value of o.levels (LEVELS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/u.ts:5 owned-literal "info" is a value of o.levels (LEVELS) at src/o.ts:2. Write it through the owner\'s binding instead of as a literal.',
+    ],
+  },
 ];

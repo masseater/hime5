@@ -7,8 +7,8 @@ use tsrs_core::P;
 use super::parts::{Step, Written};
 use super::produced::is_async;
 use super::slots::{
-    annotation_of, asserted_annotation_of, assigned_target_of, calling, returning_function_of,
-    without_choices,
+    annotation_of, asserted_annotation_of, assigned_target_of, calling, defaulted_name_of,
+    returning_function_of, without_choices,
 };
 use super::{Reader, vocabulary_of};
 use crate::syntax;
@@ -36,15 +36,13 @@ fn property_step_of(value: P<Node>) -> Option<(P<Node>, Step)> {
 }
 
 fn wrapped_step_of(returned: P<Node>, function: P<Node>) -> Option<Step> {
-    if is_async(function) {
-        return Some(Step::Argument(0));
+    if !tsrs_ast::get_function_flags(Some(function)).intersects(FunctionFlags::Generator) {
+        return is_async(function).then_some(Step::Argument(0));
     }
     let is_yielded = returned
         .parent()
         .is_some_and(|parent| parent.kind() == Kind::YieldExpression);
-    tsrs_ast::get_function_flags(Some(function))
-        .intersects(FunctionFlags::Generator)
-        .then_some(Step::Argument(usize::from(!is_yielded)))
+    Some(Step::Argument(usize::from(!is_yielded)))
 }
 
 fn awaiting(operand: P<Node>) -> Option<P<Node>> {
@@ -62,6 +60,11 @@ fn defaulted_by(outer: P<Node>) -> Option<P<Node>> {
     outer.parent().filter(|parent| {
         parent.kind() == Kind::BindingElement && parent.initializer() == Some(outer)
     })
+}
+
+pub fn is_default(expression: P<Node>) -> bool {
+    let outer = without_choices(expression);
+    defaulted_by(outer).is_some() || defaulted_name_of(outer).is_some()
 }
 
 fn outward(outer: P<Node>, steps: &mut Vec<Step>) -> Option<P<Node>> {
@@ -255,11 +258,12 @@ impl Reader<'_> {
         } else if let Some(element) = defaulted_by(outer) {
             anchors = self.written_at_declaration(element);
         } else if property_step_of(outer).is_none() {
-            anchors.extend(
-                self.slot_of(outer)
-                    .and_then(annotation_of)
-                    .map(Written::new),
-            );
+            anchors = self.slot_of(outer).map_or_else(Vec::new, |slot| {
+                annotation_of(slot).map_or_else(
+                    || self.written_for_parameter(slot),
+                    |annotation| vec![Written::new(annotation)],
+                )
+            });
         }
         if anchors.is_empty() {
             return None;
@@ -344,6 +348,14 @@ impl Reader<'_> {
         let given = self.contextual_type(expression)?;
         let value = syntax::literal_value_at(expression)?;
         if vocabulary_of(given).is_some() && !self.accepted_by(given).takes_any(value) {
+            return None;
+        }
+        let places = self.places_of(expression);
+        self.vocabulary_type_in(&places.parts)
+    }
+
+    pub fn defaulted_type_of(&mut self, expression: P<Node>) -> Option<P<Type>> {
+        if !is_default(expression) {
             return None;
         }
         let places = self.places_of(expression);

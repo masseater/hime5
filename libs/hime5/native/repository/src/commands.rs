@@ -1,6 +1,5 @@
 use std::collections::HashSet;
-use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::{io, iter};
 
@@ -18,35 +17,29 @@ struct Repository {
     workspace: Workspace,
 }
 
-fn linked_source_of(root: &Path, path: &str) -> Option<String> {
-    if !paths::is_source_path(path) {
+fn linked_source_of(path: &Path) -> Option<PathBuf> {
+    if !path.symlink_metadata().ok()?.is_symlink() {
         return None;
     }
-    let linked = root.join(path);
-    if !linked.symlink_metadata().ok()?.is_symlink() {
-        return None;
-    }
-    let source = linked.canonicalize().ok()?;
-    let within = source.strip_prefix(root.canonicalize().ok()?).ok()?;
-    let names: Option<Vec<_>> = within.iter().map(OsStr::to_str).collect();
-    Some(names?.join("/"))
+    path.canonicalize().ok()
 }
 
-fn read_once(root: &str, listed: Vec<String>) -> Vec<String> {
-    let root = Path::new(root);
-    let named: HashSet<&str> = listed.iter().map(String::as_str).collect();
-    let is_read_elsewhere = |path: &String| {
-        linked_source_of(root, path).is_some_and(|source| named.contains(source.as_str()))
-    };
-    let linked: HashSet<String> = listed
+fn read_once(root: &str, listed: Vec<String>) -> io::Result<Vec<String>> {
+    let named = Path::new(root).canonicalize()?;
+    let mut read: HashSet<PathBuf> = listed
         .iter()
-        .filter(|path| is_read_elsewhere(path))
-        .cloned()
+        .map(|path| {
+            path.split('/')
+                .fold(named.clone(), |held, part| held.join(part))
+        })
         .collect();
-    listed
-        .into_iter()
-        .filter(|path| !linked.contains(path))
-        .collect()
+    let mut kept = listed;
+    kept.retain(|path| {
+        !paths::is_source_path(path)
+            || linked_source_of(&Path::new(root).join(path))
+                .is_none_or(|source| read.insert(source))
+    });
+    Ok(kept)
 }
 
 impl Repository {
@@ -56,7 +49,7 @@ impl Repository {
         } else {
             root
         };
-        let listed = read_once(&root, git::files_in(&root)?);
+        let listed = read_once(&root, git::files_in(&root)?)?;
         let generated = git::generated_among(&root, &listed)?;
         let workspace = Workspace::new(&root, &listed, &generated);
         let sources = listed

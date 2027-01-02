@@ -14,6 +14,8 @@ use super::values::literal_value_of;
 use super::written::steps_named_by;
 use crate::syntax;
 
+const GENERATORS: [&str; 2] = ["AsyncGenerator", "Generator"];
+const RETURNED_BY_GENERATOR: usize = 1;
 const TAKEN_BY_YIELD: usize = 2;
 
 fn receiver_of(call: P<Node>, function: P<Node>) -> Option<P<Node>> {
@@ -422,8 +424,11 @@ impl Reader<'_> {
             .map_or_else(|| written.clone(), |called| called.beside(written.node))
     }
 
-    fn written_for_parameter(&mut self, parameter: P<Node>) -> Vec<Written> {
-        let Some(callback) = parameter.parent() else {
+    pub fn written_for_parameter(&mut self, parameter: P<Node>) -> Vec<Written> {
+        let Some(callback) = parameter
+            .parent()
+            .filter(|_| parameter.kind() == Kind::Parameter)
+        else {
             return Vec::new();
         };
         let outer = without_choices(callback);
@@ -479,7 +484,28 @@ impl Reader<'_> {
         vec![self.inferred_by(call, function, returned, None)]
     }
 
+    fn written_by_delegate(&mut self, operand: P<Node>) -> Vec<Written> {
+        let written = self.written_at(operand);
+        let mut iterated: Vec<_> = written
+            .iter()
+            .flat_map(|held| self.branches_of(held))
+            .collect();
+        iterated.retain(|held| {
+            self.referenced(held.node)
+                .is_some_and(|named| GENERATORS.contains(&named.name()))
+        });
+        iterated
+            .iter()
+            .flat_map(|held| self.parts_after(held, &Step::Argument(RETURNED_BY_GENERATOR)))
+            .collect()
+    }
+
     fn written_by_yield(&mut self, expression: P<Node>) -> Vec<Written> {
+        if syntax::is_delegating(expression) {
+            return expression
+                .expression()
+                .map_or_else(Vec::new, |operand| self.written_by_delegate(operand));
+        }
         enclosing_function_of(expression)
             .and_then(|generator| generator.type_node())
             .map_or_else(Vec::new, |returned| {
@@ -505,9 +531,7 @@ impl Reader<'_> {
             Kind::CallExpression | Kind::TaggedTemplateExpression => {
                 self.written_once(expression, Self::written_by_call)
             }
-            Kind::YieldExpression if !syntax::is_delegating(expression) => {
-                self.written_by_yield(expression)
-            }
+            Kind::YieldExpression => self.written_by_yield(expression),
             Kind::ThisKeyword => syntax::enclosing_class_of(expression)
                 .map(Written::new)
                 .into_iter()

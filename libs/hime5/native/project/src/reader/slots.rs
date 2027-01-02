@@ -110,11 +110,22 @@ pub fn container_of(outer: P<Node>) -> Option<P<Node>> {
     }
 }
 
-pub fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
-    outer
+pub fn defaulted_name_of(given: P<Node>) -> Option<P<Node>> {
+    let shorthand = given
         .parent()
-        .and_then(syntax::assigned_by)
+        .filter(|parent| parent.kind() == Kind::ShorthandPropertyAssignment)?;
+    let default = shorthand
+        .as_shorthand_property_assignment()
+        .object_assignment_initializer
+        .get();
+    (default == Some(given)).then(|| shorthand.name()).flatten()
+}
+
+pub fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
+    let assigned = outer.parent().and_then(syntax::assigned_by);
+    assigned
         .filter(|&target| target != outer)
+        .or_else(|| defaulted_name_of(outer))
 }
 
 pub fn asserted_annotation_of(expression: P<Node>) -> Option<P<Node>> {
@@ -150,6 +161,7 @@ pub fn is_value_position(node: P<Node>) -> bool {
         | Kind::YieldExpression => true,
         Kind::CallExpression | Kind::NewExpression => parent.expression() != Some(node),
         Kind::TemplateSpan => calling(node).is_some(),
+        Kind::ShorthandPropertyAssignment => defaulted_name_of(node).is_some(),
         Kind::BindingElement
         | Kind::Parameter
         | Kind::PropertyAssignment
@@ -420,6 +432,7 @@ impl Reader<'_> {
             .or_else(|| self.awaited_return_type_of(expression))
             .or_else(|| self.handed_type_of(expression))
             .or_else(|| self.listed_type_of(expression))
+            .or_else(|| self.defaulted_type_of(expression))
             .or_else(|| self.contextual_type(expression))
             .or_else(|| {
                 asserted_annotation_of(expression).map(|annotation| self.type_from(annotation))

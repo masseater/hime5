@@ -434,10 +434,18 @@ impl Reader<'_> {
         }
     }
 
+    fn wrapping_schema_of(&mut self, node: P<Node>, values: &[Value<'_>]) -> Option<P<Node>> {
+        let constant = enclosing_constant_of(node).filter(|_| syntax::is_call(node))?;
+        self.declared_const_values_of(constant)
+            .is_some_and(|held| is_subset(values, &held))
+            .then_some(constant)
+    }
+
     fn site_at(&mut self, node: P<Node>, values: Values) -> Site {
         let file = source_file_of(node);
         let sources = self.site_sources_of(node, &values);
-        let holder = enclosing_declaration_of(node);
+        let holder =
+            enclosing_declaration_of(node).or_else(|| self.wrapping_schema_of(node, &values));
         let typed = if holder.is_none() {
             self.typed_by(node, &values)
         } else {

@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use hime5_facts::paths::{self, NODE_MODULES};
 use hime5_facts::{Concept, Owner, OwnerScan, Problem, Rule, Text, owned};
+use rustc_hash::FxHashSet;
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
@@ -106,9 +107,12 @@ impl Project<'_> {
     }
 
     fn scan_local(&mut self, taggable: &[P<Node>], scan: &mut Scan) {
+        let mut read = FxHashSet::default();
         for &node in taggable {
             for tag in self.reader.tags_of(node).iter() {
-                self.scan_tagged(node, &tag.concept, scan);
+                if read.insert(tag.start) || node.kind() == Kind::VariableDeclaration {
+                    self.scan_tagged(node, &tag.concept, scan);
+                }
             }
         }
     }
