@@ -2,7 +2,6 @@ mod consts;
 mod contracts;
 mod derivation;
 mod exposure;
-mod givers;
 mod slots;
 mod tags;
 
@@ -299,7 +298,7 @@ impl<'checker> Reader<'checker> {
             .map(|property| self.type_of(property))
     }
 
-    fn element_type_of(&mut self, t: P<Type>) -> Option<P<Type>> {
+    pub fn element_type_of(&mut self, t: P<Type>) -> Option<P<Type>> {
         if !self.checker.is_array_like_type_exported(t) {
             return None;
         }

@@ -65,16 +65,18 @@ const local = definePlugin({
   },
 });
 
-const reportsOnly = (name: NonNullable<Rule["reports"]>): ReturnType<typeof defineRule> =>
+const problemsOf = (name: NonNullable<Rule["reports"]>): ReturnType<typeof defineRule> =>
   defineRule({
-    meta: { description: `Reports every ${name} problem` },
-    reports: name,
+    meta: { description: `Lists every ${name} problem` },
     check: ({ problems }) =>
       pipe(
         problems,
         Arr.filter(({ rule }) => rule === name),
       ),
   });
+
+const reportsOnly = (name: NonNullable<Rule["reports"]>): ReturnType<typeof defineRule> =>
+  defineRule({ ...problemsOf(name), reports: name });
 
 const linted = (
   input: Parameters<typeof lintFiles<Hime5Settings>>[1],
@@ -154,31 +156,31 @@ export const NAMED = "manifest.json";
         tags: reportsOnly("concept-tag"),
         copies: reportsOnly("owner-value-set"),
         texts: reportsOnly("shared-literal"),
+        silent: problemsOf("shared-literal"),
       },
     }),
   };
   const sharedConstants = { words: { MANIFEST_FILE: "manifest.json" } };
-  const both = yield* linted({
-    files: copied,
-    settings: {
-      plugins,
-      sharedConstants,
-      rules: { "local/tags": "error", "local/copies": "error", "local/texts": "error" },
-    },
+  const foundUnder = (
+    rules: NonNullable<Hime5Settings["rules"]>,
+  ): Effect.Effect<
+    readonly string[],
+    Effect.Error<ReturnType<typeof linted>>,
+    Effect.Services<ReturnType<typeof linted>>
+  > =>
+    pipe(
+      linted({ files: copied, settings: { plugins, sharedConstants, rules } }),
+      Effect.map((findings) => pairsOf(inCopy(findings))),
+    );
+  const both = yield* foundUnder({
+    "local/tags": "error",
+    "local/copies": "error",
+    "local/texts": "error",
   });
-  const tags = yield* linted({
-    files: copied,
-    settings: {
-      plugins,
-      sharedConstants,
-      rules: { "local/tags": "error", "local/copies": "off", "local/texts": "off" },
-    },
-  });
-  assert.deepStrictEqual(pairsOf(inCopy(both)), [
-    "local/copies src/copy.ts:1",
-    "local/texts src/copy.ts:2",
-  ]);
-  assert.deepStrictEqual(pairsOf(inCopy(tags)), [
+  assert.deepStrictEqual(both, ["local/copies src/copy.ts:1", "local/texts src/copy.ts:2"]);
+  const silent = yield* foundUnder({ "local/tags": "error", "local/silent": "error" });
+  assert.deepStrictEqual(silent, [
+    "local/silent src/copy.ts:2",
     "local/tags src/copy.ts:1",
     "local/tags src/copy.ts:2",
   ]);

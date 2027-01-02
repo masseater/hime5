@@ -52,10 +52,6 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
             Kind::AsExpression | Kind::TypeAssertionExpression => {
                 tsrs_ast::is_const_assertion(parent)
             }
-            Kind::BinaryExpression => {
-                parent.as_binary_expression().right() == node
-                    && !syntax::choices_of(parent).is_empty()
-            }
             _ => syntax::choices_of(parent).contains(&node),
         };
         if !chooses {
@@ -64,23 +60,6 @@ pub fn without_choices(mut node: P<Node>) -> P<Node> {
         node = parent;
     }
     node
-}
-
-pub fn alternatives_to(expression: P<Node>) -> Vec<P<Node>> {
-    let outer = without_choices(expression);
-    let mut found = Vec::new();
-    let mut inner = expression;
-    while inner != outer
-        && let Some(parent) = inner.parent()
-    {
-        found.extend(
-            syntax::choices_of(parent)
-                .into_iter()
-                .filter(|&choice| choice != inner),
-        );
-        inner = parent;
-    }
-    found
 }
 
 fn enclosing_function_of(node: P<Node>) -> Option<P<Node>> {
@@ -372,9 +351,6 @@ impl Reader<'_> {
             }
             return;
         }
-        for choice in syntax::choices_of(expression) {
-            self.annotated_symbols_of(choice, passed, found);
-        }
         let Some(symbol) = self.symbol_at(expression) else {
             return;
         };
@@ -398,8 +374,7 @@ impl Reader<'_> {
     }
 
     fn slot_symbols_of(&mut self, expression: P<Node>) -> Expected {
-        let mut inner = expression;
-        let mut outer = without_choices(inner);
+        let mut outer = without_choices(expression);
         let mut is_nested = false;
         loop {
             let slot = self.slot_of(outer);
@@ -415,15 +390,9 @@ impl Reader<'_> {
             if let Some(target) = assigned_target_of(outer) {
                 self.annotated_symbols_of(target, &mut Vec::new(), &mut found);
             }
-            if found.is_empty() {
-                for alternative in alternatives_to(inner) {
-                    self.annotated_symbols_of(alternative, &mut Vec::new(), &mut found);
-                }
-            }
             match container_of(outer) {
                 Some(container) if slot.is_none() && found.is_empty() => {
-                    inner = container;
-                    outer = without_choices(inner);
+                    outer = without_choices(container);
                     is_nested = true;
                 }
                 _ => {
@@ -535,6 +504,28 @@ impl Reader<'_> {
             without_module_prefix(&name),
             syntax::package_of(source_file_of(declaration))
         ))
+    }
+
+    pub fn is_declared_outside(&mut self, expression: P<Node>, t: P<Type>) -> bool {
+        let peer = comparison_peer_of(expression).map(syntax::unwrapped);
+        if peer.is_some_and(|peer| peer.kind() == Kind::TypeOfExpression) {
+            return true;
+        }
+        let place = match peer {
+            Some(peer) => self
+                .value_symbol_at(peer)
+                .and_then(|symbol| symbol.value_declaration()),
+            None => self.slot_of(without_choices(expression)),
+        };
+        let is_typed = place.is_some_and(|place| {
+            let t = self.type_at(place);
+            self.is_outside(place) && vocabulary_of(t).is_some()
+        });
+        let named = Self::alias_of(t).into_iter();
+        is_typed
+            || named
+                .flat_map(|alias| alias.declarations())
+                .any(|&alias| self.is_outside(alias) && !syntax::is_generic(alias))
     }
 
     pub fn external_slot_of(&mut self, expression: P<Node>) -> Option<P<Node>> {

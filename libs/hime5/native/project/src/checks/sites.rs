@@ -259,6 +259,23 @@ impl Reader<'_> {
                 .any(|value| self.has_finite_context(value))
     }
 
+    fn is_given_to_a_list(&mut self, array: P<Node>) -> bool {
+        let Some(t) = self.contextual_type(array) else {
+            return false;
+        };
+        let lists = if t.is_union() { t.types() } else { &[t] };
+        lists.iter().any(|&list| {
+            self.element_type_of(list).is_some_and(|element| {
+                let accepted = self.accepted_by(element);
+                array.elements().iter().any(|&element| {
+                    literal_value_at(element).is_some_and(|value| {
+                        accepted.holds_all(&[value.into()]) && !accepted.takes_any(value)
+                    })
+                })
+            })
+        })
+    }
+
     fn site_values_of(&mut self, node: P<Node>) -> Option<Values> {
         match node.kind() {
             Kind::UnionType => self.union_values_of(node),
@@ -272,7 +289,9 @@ impl Reader<'_> {
                     .is_none_or(|constant| !types_written_on(constant).is_empty());
                 let mut elements = node.elements().iter();
                 if !writes_a_value(node)
-                    || is_given && elements.any(|&element| self.has_finite_context(element))
+                    || is_given
+                        && (elements.any(|&element| self.has_finite_context(element))
+                            || self.is_given_to_a_list(node))
                 {
                     return None;
                 }

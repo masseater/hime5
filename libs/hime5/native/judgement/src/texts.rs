@@ -4,15 +4,18 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::finding::Finding;
 use super::settled::Settled;
 
-fn constants_by_text(facts: &[ProjectFacts]) -> FxHashMap<&str, Vec<&TextConstant>> {
+fn constants_by_text<'facts>(
+    facts: &'facts [ProjectFacts],
+    settled: &Settled<'facts>,
+) -> FxHashMap<&'facts str, Vec<&'facts TextConstant>> {
     let mut seen = FxHashSet::default();
-    let mut constants: Vec<&TextConstant> = facts
+    let mut constants: Vec<&'facts TextConstant> = facts
         .iter()
         .flat_map(|project| &project.texts)
-        .filter(|constant| seen.insert(&constant.place))
+        .filter(|constant| !settled.is_copy(&constant.place) && seen.insert(&constant.place))
         .collect();
     constants.sort_by_key(|constant| (constant.concept.is_none(), &constant.place));
-    let mut by_text: FxHashMap<&str, Vec<&TextConstant>> = FxHashMap::default();
+    let mut by_text: FxHashMap<&str, Vec<&'facts TextConstant>> = FxHashMap::default();
     for constant in constants {
         by_text.entry(&constant.text).or_default().push(constant);
     }
@@ -44,7 +47,7 @@ fn finding<'facts>(copy: &'facts TextConstant, first: &TextConstant) -> Finding<
 }
 
 pub fn settle_texts<'facts>(facts: &'facts [ProjectFacts], settled: &mut Settled<'facts>) {
-    for group in constants_by_text(facts).into_values() {
+    for group in constants_by_text(facts, settled).into_values() {
         let Some((first, copies)) = group.split_first() else {
             continue;
         };

@@ -79,14 +79,7 @@ export const asserted = ({ mode }: Options): boolean => mode === ("asc" as const
 export const cast = (): Options["mode"] => "asc" as Options["mode"];
 `,
     },
-    expected: [
-      "src/use.ts:2 owner-value-set",
-      "src/use.ts:2 owner-value-set",
-      "src/use.ts:3 owned-literal",
-      "src/use.ts:4 owned-literal",
-      "src/use.ts:5 owned-literal",
-      "src/use.ts:6 owned-literal",
-    ],
+    expected: ["src/use.ts:2 owner-value-set", "src/use.ts:2 owner-value-set"],
   },
   {
     name: "no keys, no numbers, no tagged type and no package that the file cannot import",
@@ -295,12 +288,8 @@ export const box = (by: Map<Element, Mine>): boolean => by.get(document.body) ==
     },
     expected: [
       "src/css.ts:34 owner-value-set",
-      "src/css.ts:34 owned-literal",
       "src/css.ts:35 owner-value-set",
-      "src/css.ts:36 owned-literal",
       "src/css.ts:37 concept-tag",
-      "src/css.ts:38 owned-literal",
-      "src/css.ts:39 owned-literal",
     ],
   },
   {
@@ -430,6 +419,97 @@ export const kept = (): unknown => entry(BY, "sm");
 `,
     },
     expected: ["src/use.ts:17 owned-literal"],
+  },
+  {
+    name: "no owner that holds more values than the place takes",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export declare function useState<S>(i: S | (() => S)): [S, (v: S | ((p: S) => S)) => void];
+export interface Page { readonly mode: "draft" | "paid"; readonly url: string } export declare function pages(): readonly Page[]; export declare function useMemo<T>(f: () => T, d: unknown[]): T;
+`,
+      "src/owners.ts": `/** @hime5 o.status */
+export const ORDER_STATUS = ["draft", "paid", "void"] as const;
+/** @hime5 o.invoice-state */
+export type InvoiceState = "draft" | "paid";
+/** @hime5 o.invoice */
+export interface Invoice { readonly state: InvoiceState; readonly history: readonly InvoiceState[] }
+`,
+      "src/use.ts": `import { pages, useMemo, useState, type Page } from "sorter";
+import type { Invoice, InvoiceState } from "./owners.ts";
+export const b = (): void => { const [open, setOpen] = useState<InvoiceState | null>(null); void open; setOpen((now) => now === "paid" ? null : "paid"); };
+const update = (change: (now?: InvoiceState) => InvoiceState | undefined): void => { void change; };
+export const d = (): void => { update((now) => now === "draft" ? "paid" : undefined); };
+export const f: (now: InvoiceState) => InvoiceState | undefined = (now) => now === "draft" ? "paid" : undefined;
+export const w = (on: boolean): Promise<InvoiceState> => Promise.resolve(on ? "paid" : "draft");
+export const g = (on: boolean): InvoiceState | undefined => (on && "paid") || undefined;
+export const a2 = (invoice: Invoice): boolean => [...invoice.history].at(-1) === "paid";
+export const c2 = (invoices: readonly Invoice[]): boolean => { const states = invoices.map((invoice) => invoice.state); return states.at(-1) === "paid"; };
+export const p1 = (): boolean => pages().map((page) => page.mode).includes("paid");
+export const p2 = (page: Page): boolean => useMemo(() => page.mode, [page]) === "paid";
+export const p3 = (page: Page): boolean => { const state = { mode: page.mode, url: page.url }; return state.mode === "paid"; };
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "the owner that holds exactly the values that the place takes",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export declare function useState<S>(i: S | (() => S)): [S, (v: S | ((p: S) => S)) => void];
+export declare function useRef<T>(i: T): { current: T };
+`,
+      "src/owners.ts": `/** @hime5 o.sizes */
+export const SIZES = ["small", "big"] as const; export type Size = (typeof SIZES)[number];
+`,
+      "src/use.ts": `import { useRef, useState } from "sorter"; import type { Size } from "./owners.ts";
+export const a1 = (): boolean => { const [size] = useState<Size>(() => "small"); return size === "big"; };
+export const a2 = (): boolean => { const size = useRef<Size>("small"); return size.current === "big"; };
+export const a3 = (): boolean => { const by = new Map<string, Size>(); by.set("a", "big"); return by.get("a") === "big"; };
+export const a5 = (): boolean => new Set<Size>().has("big");
+export const a6 = (size: Size): boolean => size === "big";
+`,
+    },
+    expected: [
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+    ],
+  },
+  {
+    name: "no list given to a dependency that also takes other kinds of elements",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export type Io = "pipe" | "ignore" | "inherit";
+export declare function run(o: { stdio?: Io | (Io | "ipc" | object | number | null | undefined)[] }): void;
+`,
+      "src/a.ts": `import { run } from "sorter";
+export const a = (): void => run({ stdio: ["ignore", "pipe", "pipe"] });
+`,
+      "src/b.ts": `import { run } from "sorter";
+export const b = (): void => run({ stdio: ["ignore", "pipe", "pipe"] });
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "no value that a tagged type of the same values may give",
+    files: {
+      "src/owners.ts": `/** @hime5 shop.order */
+export const ORDER = ["draft", "paid"] as const;
+/** @hime5 shop.invoice */
+export type Invoice = "draft" | "paid";
+`,
+      "src/use.ts": `import type { Invoice, ORDER } from "./owners.ts";
+export const settled = (invoices: readonly Invoice[]): boolean => invoices.map((invoice) => invoice).includes("paid");
+export const ordered = (order: (typeof ORDER)[number]): boolean => order === "paid";
+`,
+    },
+    expected: ["src/use.ts:3 owned-literal"],
   },
 ];
 

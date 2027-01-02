@@ -1,9 +1,8 @@
-use hime5_facts::{NewTag, SharedConstants, TagFix, TagProblem};
+use hime5_facts::{NewTag, TagFix, TagProblem};
 use tsrs_ast::{Kind, Node, SourceFile};
 use tsrs_core::P;
 
 use super::edits;
-use super::shared::constants_of;
 use crate::concepts::{Project, ProjectFile};
 use crate::reader::Reader;
 use crate::syntax::{has_split_blocks, module_declarations_in, source_file_of};
@@ -152,29 +151,13 @@ fn fix_of(
     }
 }
 
-pub fn tag_problems_in(
-    project: &mut Project<'_>,
-    file: &ProjectFile,
-    shared: &SharedConstants,
-) -> Vec<TagProblem> {
-    let ProjectFile {
-        source: file,
-        is_test,
-        ..
-    } = *file;
-    let scope = project.scope_of(file);
+pub fn tag_problems_in(project: &mut Project<'_>, file: &ProjectFile) -> Vec<TagProblem> {
+    let file = file.source;
     let mut found = Vec::new();
     for declaration in module_declarations_in(file) {
         if let Some(fault) = project.reader.tag_fault_of(declaration)
             && let Some(name) = declaration.name()
         {
-            let text = project.reader.constant_text_of(declaration);
-            if matches!(fault, TagFault::Missing(_))
-                && !is_test
-                && text.is_some_and(|text| !constants_of(shared, text, &scope).is_empty())
-            {
-                continue;
-            }
             let is_const = declaration.kind() == Kind::VariableDeclaration;
             found.push(TagProblem {
                 place: project.place_of(declaration),

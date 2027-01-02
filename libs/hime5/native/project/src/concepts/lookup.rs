@@ -6,9 +6,9 @@ use tsrs_ast::{Kind, Node, SourceFile, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
 
-use super::owners::Holder;
+use super::owners::{Holder, Scan};
 use super::{Project, ProjectFile};
-use crate::reader::{is_value_position, vocabulary_of};
+use crate::reader::{Values, is_value_position, vocabulary_of};
 use crate::syntax::{
     Key, Spans, enclosing_constant_of, key_of, literal_value_at, source_file_of,
     without_const_assertions,
@@ -24,6 +24,7 @@ pub struct LiteralUse {
 
 pub struct Lookup {
     known: FxHashMap<Key, Rc<Holder>>,
+    type_sets: Vec<Values>,
     outside: FxHashMap<P<SourceFile>, FxHashMap<Key, Rc<Holder>>>,
     behind: FxHashMap<P<Symbol>, Rc<[Rc<Holder>]>>,
 }
@@ -44,9 +45,10 @@ fn unique_owners(owners: Holders) -> Holders {
 }
 
 impl Lookup {
-    pub fn new(owners: &[Rc<Holder>]) -> Self {
+    pub fn new(scan: &Scan) -> Self {
         Self {
-            known: by_key(owners),
+            known: by_key(&scan.owners),
+            type_sets: scan.type_sets.clone(),
             outside: FxHashMap::default(),
             behind: FxHashMap::default(),
         }
@@ -132,6 +134,13 @@ impl Lookup {
         node: P<Node>,
         values: &[Value<'_>],
     ) -> Holders {
+        if self
+            .type_sets
+            .iter()
+            .any(|held| hold_the_same(values, held))
+        {
+            return Vec::new();
+        }
         let scope = project.scope_of(source_file_of(node));
         let mut found: Holders = self
             .known
@@ -140,7 +149,7 @@ impl Lookup {
                 let concept = &owner.concept;
                 !owner.is_widened
                     && (!concept.upstream || scope.can_import(concept.package.as_deref()))
-                    && is_subset(values, &owner.values)
+                    && hold_the_same(values, &owner.values)
             })
             .map(Rc::clone)
             .collect();
@@ -188,7 +197,7 @@ impl Lookup {
         });
         if owners.is_empty()
             && has_text(vocabulary.values.iter().copied())
-            && !project.reader.is_given_elsewhere(node, t)
+            && !project.reader.is_declared_outside(node, t)
         {
             owners = self.owners_holding(project, node, &vocabulary.values);
         }
@@ -204,6 +213,10 @@ impl Lookup {
             readable
         }
     }
+}
+
+fn hold_the_same(left: &[Value<'_>], right: &[Value<'_>]) -> bool {
+    is_subset(left, right) && is_subset(right, left)
 }
 
 fn are_nested(left: &[Value<'_>], right: &[Value<'_>]) -> bool {
