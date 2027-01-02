@@ -2,7 +2,7 @@ use tsrs_ast::{Kind, ModifierFlags, Node, SourceFile};
 use tsrs_core::P;
 
 use super::jsdoc::blocks_of;
-use super::{is_type_declaration, source_file_of};
+use super::{is_type_declaration, source_file_of, unwrapped};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
@@ -38,6 +38,15 @@ fn module_list_of(declaration: P<Node>) -> Option<P<Node>> {
         .parent()
         .filter(|parent| parent.kind() == Kind::SourceFile)?;
     tsrs_ast::is_var_const(list).then_some(statement)
+}
+
+pub fn declares_a_function(declaration: P<Node>) -> bool {
+    let declared = if declaration.kind() == Kind::VariableDeclaration {
+        declaration.initializer().map(unwrapped)
+    } else {
+        Some(declaration)
+    };
+    declared.is_some_and(tsrs_ast::is_function_like)
 }
 
 pub fn is_module_const(node: P<Node>) -> bool {

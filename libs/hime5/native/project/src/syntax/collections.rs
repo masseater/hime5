@@ -132,15 +132,19 @@ fn is_absent(type_node: P<Node>) -> bool {
     }
 }
 
+pub fn union_members_of(union: P<Node>) -> &'static [P<Node>] {
+    union
+        .as_union_type_node()
+        .union_or_intersection_type_node_base
+        .types
+        .nodes()
+}
+
 pub fn present_type(type_node: P<Node>) -> P<Node> {
     if type_node.kind() != Kind::UnionType {
         return type_node;
     }
-    let members = type_node
-        .as_union_type_node()
-        .union_or_intersection_type_node_base
-        .types
-        .nodes();
+    let members = union_members_of(type_node);
     let mut present = members.iter().copied().filter(|&member| !is_absent(member));
     match (present.next(), present.next()) {
         (Some(only), None) => only,

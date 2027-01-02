@@ -544,6 +544,101 @@ export const a9 = (x: unknown): boolean => typeof x === "string";
     },
     expected: [],
   },
+  {
+    name: "no owner named by another part of the type that leads to a place",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export type Mode = "light" | "dark";
+`,
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark", "contrast"] as const; export type Theme = (typeof THEMES)[number];
+`,
+      "src/use.ts": `import type { Mode } from "sorter"; import { THEMES } from "./owners.ts"; import type { Theme } from "./owners.ts";
+export const byTheme: Readonly<Record<Theme, Mode>> = { light: "light", dark: "dark", contrast: "dark" };
+export const b1 = (theme: Theme): boolean => byTheme[theme] === "dark";
+export const b2 = (modes: ReadonlyMap<Theme, Mode>, theme: Theme): boolean => modes.get(theme) === "dark";
+export const b3: (theme: Theme) => Mode = (theme) => (theme === THEMES[0] ? "light" : "dark");
+export const b4 = (read: () => readonly [Theme, Mode]): boolean => { const [theme, mode] = read(); return theme === THEMES[0] && mode === "dark"; };
+export const modeOf = (theme: Theme): Mode => (theme === THEMES[0] ? "light" : "dark");
+export const b5 = (theme: Theme): boolean => { const mode = modeOf(theme); const held = { mode: modeOf(theme) }; return mode === "dark" || held.mode === "dark"; };
+export const b6 = (themes: readonly Theme[]): number => themes.map(modeOf).filter((mode) => mode === "dark").length;
+export const b7 = (): boolean => THEMES.map(modeOf).includes("dark");
+export const watch = (theme: Theme, listen: (mode: Mode) => void): void => { listen(modeOf(theme)); };
+export const b8 = (theme: Theme, dim: () => void): void => { watch(theme, (mode) => { if (mode === "dark") dim(); }); };
+`,
+    },
+    expected: [],
+  },
+  {
+    name: "one owner where the type that leads to a place names two",
+    files: {
+      "src/owners.ts": `/** @hime5 o.checks */
+export const CHECKS = ["queued", "passed", "failed"] as const; export type Check = (typeof CHECKS)[number];
+/** @hime5 o.reviews */
+export const REVIEWS = ["passed", "failed"] as const; export type Review = (typeof REVIEWS)[number];
+export const reviewOf = (check: Check): Review => (check === CHECKS[0] ? REVIEWS[0] : REVIEWS[1]);
+`,
+      "src/use.ts": `import { reviewOf } from "./owners.ts"; import type { Check, Review } from "./owners.ts";
+export const c1 = (check: Check): boolean => { const review = reviewOf(check); return review === "failed"; };
+export const c2 = (checks: readonly Check[]): number => checks.map(reviewOf).filter((review) => review === "failed").length;
+export const c3 = (by: Partial<Record<Check, Review>>): boolean => by.queued === "failed";
+export const c4 = (by: ReadonlyMap<Check, Review>): void => { for (const [check, review] of by) if (check === "failed" || review === "passed") return; };
+`,
+    },
+    expected: [
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:5 owned-literal",
+    ],
+  },
+  {
+    name: "an owner that accessors, setters, assertions and wider unions name",
+    files: {
+      "node_modules/sorter/package.json": SORTER_PACKAGE,
+      "node_modules/sorter/index.d.ts": `export declare function useState<S>(i: S | (() => S)): [S, (v: S | ((p: S) => S)) => void];
+export interface Ref<A> { readonly held: A } export interface Made<A> { [Symbol.iterator](): Generator<never, A> }
+export declare function make<A>(held: A): Made<Ref<A>>; export declare function put<A>(ref: Ref<A>, next: A): Made<void>;
+`,
+      "src/owners.ts": `/** @hime5 o.sizes */
+export const SIZES = ["small", "medium", "big"] as const; export type Size = (typeof SIZES)[number];
+`,
+      "src/use.ts": `import { make, put, useState } from "sorter"; import { SIZES } from "./owners.ts"; import type { Size } from "./owners.ts";
+export const d1 = (): void => { const [, setSize] = useState<Size>("small"); setSize("big"); };
+export const d2 = (size: Size | number): boolean => size === "small";
+export const d3 = (size: Size | false): boolean => size !== "small";
+export const d4 = (gap: Size | readonly Size[]): boolean => gap === "small";
+export class Box { #size: Size | undefined;
+  get size(): Size { return this.#size ?? "small"; }
+  set size(next: Size) { this.#size = next; }
+  reset(): void { this.size = "small"; }
+  load(): void { this.#size ??= "small"; }
+}
+export const d5 = (box: Box): boolean => box.size === "big";
+export const d6 = (read: () => unknown): boolean => (read() as Size | null) === "big";
+export const d7 = (on: (listen: (size: Size) => void) => void): void => { on((size) => { if (size === "big") return; }); };
+export const d8 = (sizes: readonly Size[]): boolean => sizes.filter((size) => size !== SIZES[0]).some((size) => size === "big");
+export function* d9(): Generator<never, void> { const ref = yield* make<Size>("small"); yield* put(ref, "big"); }
+`,
+    },
+    expected: [
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:2 owned-literal",
+      "src/use.ts:3 owned-literal",
+      "src/use.ts:4 owned-literal",
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+      "src/use.ts:15 owned-literal",
+      "src/use.ts:16 owned-literal",
+      "src/use.ts:16 owned-literal",
+    ],
+  },
 ];
 
 /** @hime5 hime5.test.givers.advice-cases */

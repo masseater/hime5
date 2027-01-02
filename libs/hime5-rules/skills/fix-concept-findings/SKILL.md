@@ -147,7 +147,7 @@ Two concepts may hold the same values by chance. When a change to one set must n
 export type CssMediaScheme = "light" | "dark" | "no-preference";
 ```
 
-It passes `owner-value-set`, `owner-extension`, `duplicate-value-set`, `library-value-set` and `duplicate-text`. `vp run hime5 report` lists it under `Equal value sets` when its values equal the set of another concept of the repository, and under `Values that another declaration holds` otherwise. Read both lists after every change that adds a tag, and derive each entry that turns out to be the same concept. Inside an object type or a constant that has an id, a set of its own still restates the owner: the id names the whole, not the set.
+It passes `owner-value-set`, `owner-extension`, `duplicate-value-set`, `library-value-set` and `duplicate-text`. `vp run hime5 report` lists it under `Equal value sets` when its values equal the set of another concept of the repository, and under `Values that another declaration holds` otherwise. The report leaves out test files, so derive a set in a test file from its owner instead of giving it an id. Read both lists after every change that adds a tag, and derive each entry that turns out to be the same concept. Inside an object type or a constant that has an id, a set of its own still restates the owner: the id names the whole, not the set.
 
 ### Dependency types and hand-written name lists
 

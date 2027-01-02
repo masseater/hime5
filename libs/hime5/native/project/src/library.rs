@@ -322,7 +322,7 @@ impl Library {
                             let type_name = export.type_name(form);
                             found.push(NamedValues {
                                 type_name,
-                                values: vocabulary.values,
+                                values: vocabulary,
                                 declaration: counterpart_in(self.main, declaration),
                             });
                         }
