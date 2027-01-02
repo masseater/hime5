@@ -396,4 +396,195 @@ export const h = (other: View<Theme, Print>, first: boolean): boolean => { const
       "src/use.ts:16 owned-literal",
     ],
   },
+  {
+    name: "the rest of a list, a tuple or an object that a pattern takes",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+interface View<L, R> { readonly left: L; readonly right: R; readonly list: readonly R[] }
+declare const entries: readonly (readonly [Theme, Print])[];
+declare const trio: readonly [Theme, Theme, Print];
+declare const view: View<Theme, Print>;
+interface State { readonly theme: Theme; readonly print: Print }
+declare const state: State;
+export const a1 = (): boolean => { const [first, ...others] = entries; void first; return others.some(([, print]) => print === "dark"); };
+export const a2 = (view: View<Theme, Print>): boolean => { const { left, ...rest } = view; void left; return rest.right === "dark"; };
+export const a4 = ([, ...rest]: readonly View<Theme, Print>[]): boolean => rest[0]?.right === "dark";
+export const a5 = (): boolean => { const [, ...rest] = trio; return rest[1] === "dark"; };
+export const a6 = (): boolean => { const [, ...rest] = trio; return rest[0] === "dark"; };
+export const a7 = (): boolean => { const [, ...[, third]] = trio; return third === "dark"; };
+export const a8 = ({ left, ...rest }: View<Theme, Print>): boolean => rest.list.includes("dark");
+export const a9 = (): boolean => { const [, ...rest] = [view.left, view.right]; return rest[0] === "dark"; };
+export const e1 = (rows: State[]): boolean => rows.map(({ print, ...rest }) => rest)[0]?.theme === "dark";
+export const e2 = (): boolean => { const { theme, ...rest } = state; const next = { ...rest, count: 2 }; return next.print === "dark"; };
+`,
+    },
+    expected: [
+      "src/use.ts:6 concept-tag",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+      "src/use.ts:15 owned-literal",
+      "src/use.ts:16 owned-literal",
+      "src/use.ts:17 owned-literal",
+    ],
+  },
+  {
+    name: "the member of a union that holds the value",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+declare const take: (mode: Theme | { readonly kind: Print }) => void;
+/** @hime5 z.label */
+type Label = "dark" | "light";
+type Mode = Theme | { readonly kind: Print };
+export const h = (mode: Theme | { readonly kind: Print }): boolean => typeof mode === "string" && mode === "dark";
+export const j: Theme | { readonly kind: Print } = "dark";
+export const k: Theme | ((was: Print) => void) = "dark";
+export const l = (): void => { take("dark"); };
+export const m = (o: { readonly mode?: Theme | readonly Print[] }): boolean => o.mode === "dark";
+export const n = (x: Label | { readonly kind: Print }): boolean => x === "dark";
+export const o = (x: Mode): boolean => x === "dark";
+`,
+    },
+    expected: [
+      "src/use.ts:5 concept-tag",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:12 owned-literal",
+    ],
+  },
+  {
+    name: "the property that a key among the arguments names",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+interface State { readonly theme: Theme; readonly print: Print; readonly count: number; readonly items: readonly Print[] }
+interface Pages<Id, Row> { readonly where: <Key extends keyof Row>(key: Key, value: Row[Key]) => readonly Row[] }
+interface Page { readonly id: Theme; readonly kind: Print }
+declare const state: State;
+declare const given: Print;
+declare const set: <K extends keyof State>(key: K, value: State[K]) => void;
+declare class Store { set<K extends keyof State>(key: K, value: State[K]): void; get<K extends keyof State>(key: K): State[K]; on<K extends keyof State>(key: K, run: (value: State[K]) => unknown): void }
+declare const store: Store;
+declare const pick: <T, K extends keyof T>(given: T, key: K) => T[K];
+/** @hime5 z.key */
+const KEY = "theme";
+export const p = (): void => { set("theme", "dark"); };
+export const q = (): void => { set("print", "dark"); };
+export const r = (): void => { store.set("print", "dark"); };
+export const s = (): boolean => store.get("theme") === "dark";
+export const t = (): boolean => pick(state, "theme") === "dark";
+export const u = (): number => { switch (store.get("print")) { case "dark": return 1; case "light": return 2; default: return 0; } };
+export const v = (): boolean => state[KEY] === "dark";
+export const w = (): void => { store.on("theme", (value) => value === "dark"); };
+export const x = (): boolean => store.get("items").includes("dark");
+export const x2 = (): void => { set(KEY, "dark"); };
+export const y = (pages: Pages<Theme, Page>): unknown => pages.where("kind", "dark");
+export const z = (pages: Pages<Theme, Page>): unknown => pages.where("kind", given)[0]?.id === "dark";
+export const d4 = (row: { theme: Theme; print: Print }, key: "theme"): boolean => row[key] === "dark";
+`,
+    },
+    expected: [
+      "src/use.ts:2 concept-tag",
+      "src/use.ts:4 concept-tag",
+      "src/use.ts:13 owned-literal",
+      "src/use.ts:14 owned-literal",
+      "src/use.ts:15 owned-literal",
+      "src/use.ts:16 owned-literal",
+      "src/use.ts:17 owned-literal",
+      "src/use.ts:18 owned-literal",
+      "src/use.ts:18 owned-literal",
+      "src/use.ts:19 owned-literal",
+      "src/use.ts:20 owned-literal",
+      "src/use.ts:21 owned-literal",
+      "src/use.ts:22 owned-literal",
+      "src/use.ts:23 owned-literal",
+      "src/use.ts:24 owned-literal",
+      "src/use.ts:25 owned-literal",
+    ],
+  },
+  {
+    name: "a callback whose call gets its type from the place, and an assignment that gives its value back",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+declare const box: <V>(run: (set: (value: V) => void) => void) => { readonly value: V };
+declare const given: Print;
+const ask = () => new Promise<Print>((resolve) => { resolve(given); });
+export const b1 = async (): Promise<Print> => { return await new Promise((resolve, reject) => { setTimeout(() => { if (given) { reject(new Error("x")); } else { resolve("dark"); } }); }); };
+export const b2 = (): Promise<Theme> => new Promise((resolve) => { resolve("dark"); });
+export const b3: { readonly value: Print } = box((set) => { set("dark"); });
+export const c1 = async (): Promise<boolean> => (await ask()) === "dark";
+export const c2 = (): Promise<boolean> => ask().then((print) => print === "dark");
+export const d1 = (by: Partial<Record<Theme, Print[]>>, id: Theme): void => { (by[id] ??= []).push("dark"); };
+export const d2 = (by: Partial<Record<Theme, Print[]>>, id: Theme): void => { (by[id] = by[id] ?? []).push("dark"); };
+export const d3 = (by: Partial<Record<Theme, Print[]>>, id: Theme): boolean => { const held = (by[id] ??= []); held.push("dark"); return held[0] === "dark"; };
+`,
+    },
+    expected: [
+      "src/use.ts:5 owned-literal",
+      "src/use.ts:6 owned-literal",
+      "src/use.ts:7 owned-literal",
+      "src/use.ts:8 owned-literal",
+      "src/use.ts:9 owned-literal",
+      "src/use.ts:10 owned-literal",
+      "src/use.ts:11 owned-literal",
+      "src/use.ts:12 owned-literal",
+      "src/use.ts:12 owned-literal",
+    ],
+  },
+  {
+    name: "types that name a property of themselves",
+    files: {
+      "src/owners.ts": `/** @hime5 o.themes */
+export const THEMES = ["light", "dark"] as const;
+export type Theme = (typeof THEMES)[number];
+/** @hime5 o.prints */
+export const PRINTS = ["light", "dark"] as const;
+export type Print = (typeof PRINTS)[number];
+`,
+      "src/use.ts": `import type { Print, Theme } from "./owners.ts";
+interface Loop<T, U> { readonly next: Partial<Loop<U, string>> | Loop<T, string>["next"]; readonly value: T }
+type Turn<T, U> = Loop<Loop<Partial<Turn<T, Theme>>, readonly U[]>["next"], readonly (Print | T)[]>;
+type Same<T> = { readonly next: Same<T>["next"]; readonly value: T };
+declare const take: <X, Y>(given: X, loop: Partial<Loop<Loop<Y, Y>, readonly [string, ...Theme[]]>>) => readonly Promise<Print>[];
+export const a = take(Promise.resolve(1), { next: { value: "dark" } });
+export const b = (turn: Turn<Theme, Print>): boolean => turn.next.value === "dark";
+export const c = (same: Same<Theme>): boolean => same.next === "dark" || same.value === "dark";
+`,
+    },
+    expected: ["src/use.ts:6 concept-tag", "src/use.ts:8 owned-literal"],
+  },
 ];

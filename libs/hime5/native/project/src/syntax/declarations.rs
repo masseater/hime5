@@ -180,3 +180,17 @@ pub fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
         .filter(|statement| statement.kind() == Kind::ForOfStatement)
         .map(|statement| statement.as_for_in_or_of_statement().expression)
 }
+
+fn lists_keys(type_node: P<Node>) -> bool {
+    type_node.kind() == Kind::TypeOperator
+        && type_node.as_type_operator_node().operator == Kind::KeyOfKeyword
+        || type_node.for_each_child_static(&mut lists_keys)
+}
+
+pub fn is_key(parameter: P<Node>) -> bool {
+    parameter.kind() == Kind::TypeParameter
+        && parameter
+            .as_type_parameter_declaration()
+            .constraint
+            .is_some_and(lists_keys)
+}

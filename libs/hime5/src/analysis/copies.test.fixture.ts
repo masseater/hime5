@@ -442,6 +442,8 @@ export const SPELLED: Record<string, "debug" | "info"> = { dev: "debug", prod: "
 /** @hime5 a.noises */
 export const NOISES: Record<string, "debug" | "info" | "warn"> = { dev: "debug" };
 export const SPREAD: Record<string, Level> = { ...TYPED, test: "warn" };
+interface Setting { readonly at: Level | { readonly dev: Level; readonly prod: Level } }
+export const SETTING: Setting = { at: { dev: "debug", prod: "info" } };
 `,
     },
     expected: [
@@ -449,6 +451,9 @@ export const SPREAD: Record<string, Level> = { ...TYPED, test: "warn" };
       'src/a.ts:2 owned-literal "info" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
       'src/a.ts:3 owner-value-set The values "debug" | "info" are owned by o.levels (LEVELS) at src/levels.ts:2. Derive this set from the owner instead of restating it. If the packages involved do not depend on each other, move the owner into a package that all of them depend on instead of adding a dependency between them. When it is another concept that holds the same values by chance, declare it as a constant or a type with an @hime5 id of its own.',
       'src/a.ts:6 owned-literal "warn" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      "src/a.ts:7 concept-tag Setting is a type that no value derives, so it names a concept of its own. Write /** @hime5 <concept-id> */ on the line above it.",
+      'src/a.ts:8 owned-literal "debug" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
+      'src/a.ts:8 owned-literal "info" is a value of o.levels (LEVELS) at src/levels.ts:2. Write it through the owner\'s binding instead of as a literal.',
     ],
   },
   {

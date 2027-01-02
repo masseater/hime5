@@ -20,6 +20,7 @@ pub type Bindings = Rc<[(P<Symbol>, Written)]>;
 pub struct Written {
     pub node: P<Node>,
     pub bindings: Bindings,
+    pub skipped: usize,
 }
 
 pub fn distinct(written: Vec<Written>) -> Vec<Written> {
@@ -37,30 +38,27 @@ impl Written {
         Self {
             node,
             bindings: Rc::new([]),
+            skipped: 0,
         }
     }
 
     fn is_same_as(&self, other: &Self) -> bool {
         self.node == other.node
-            && self.bindings.len() == other.bindings.len()
-            && self.bindings.iter().zip(other.bindings.iter()).all(
-                |((parameter, given), (other_parameter, other_given))| {
-                    parameter == other_parameter
-                        && given.node == other_given.node
-                        && (given.bindings.is_empty() && other_given.bindings.is_empty()
-                            || Rc::ptr_eq(&given.bindings, &other_given.bindings))
-                },
-            )
+            && self.skipped == other.skipped
+            && (Rc::ptr_eq(&self.bindings, &other.bindings)
+                || self.bindings.len() == other.bindings.len()
+                    && self.bindings.iter().zip(other.bindings.iter()).all(
+                        |((parameter, given), (other_parameter, other_given))| {
+                            parameter == other_parameter && given.is_same_as(other_given)
+                        },
+                    ))
     }
 
-    pub fn filled_from(&self, outer: &Bindings) -> Self {
-        let inner = self
-            .bindings
-            .iter()
-            .map(|(parameter, given)| (*parameter, given.filled_from(outer)));
+    pub const fn bound_by(node: P<Node>, bindings: Bindings) -> Self {
         Self {
-            node: self.node,
-            bindings: inner.chain(outer.iter().cloned()).collect(),
+            node,
+            bindings,
+            skipped: 0,
         }
     }
 
@@ -68,6 +66,7 @@ impl Written {
         Self {
             node,
             bindings: Rc::clone(&self.bindings),
+            skipped: 0,
         }
     }
 

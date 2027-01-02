@@ -1,4 +1,4 @@
-use hime5_facts::{Value, are_nested, same_values, unique};
+use hime5_facts::{Value, are_nested, is_subset, same_values, unique};
 use tsrs_ast::{Kind, Node, Symbol};
 use tsrs_checker::Type;
 use tsrs_core::P;
@@ -249,6 +249,24 @@ impl Reader<'_> {
         }
     }
 
+    fn members_holding(&mut self, union: P<Node>, place: &Place) -> Vec<P<Node>> {
+        let members = syntax::union_members_of(union);
+        let mut held = Vec::new();
+        let mut holding = Vec::new();
+        for &member in members {
+            let values = self.values_named_by(member);
+            if !values.is_empty() {
+                held.extend(values);
+                holding.push(member);
+            }
+        }
+        if is_subset(place, &held) {
+            holding
+        } else {
+            members.to_vec()
+        }
+    }
+
     fn trace_matched(&mut self, type_node: P<Node>, values: &Place, trace: &mut Trace) {
         trace.found += 1;
         match type_node.kind() {
@@ -272,6 +290,11 @@ impl Reader<'_> {
                 }
             }
             Kind::IndexedAccessType => self.trace_indexed(type_node, values, trace),
+            Kind::UnionType => {
+                for member in self.members_holding(type_node, values) {
+                    self.trace_part(member, values, trace);
+                }
+            }
             Kind::TypeReference => {
                 if let Some(aliased) = self.aliased_type_of(type_node)
                     && trace.enters(aliased)

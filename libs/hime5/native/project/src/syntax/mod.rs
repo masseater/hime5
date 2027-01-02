@@ -13,7 +13,7 @@ mod spaces;
 
 pub use self::calls::{
     arguments_of, callee_of, is_call, is_object, is_rest, object_given, parameter_at,
-    position_within, value_given_by, values_given_in,
+    parameters_filled_by, position_within, value_given_by, values_given_in,
 };
 pub use self::collections::{
     choices_of, collected, collecting, collection_types_of, held_type, holding_type, is_named,
@@ -21,11 +21,12 @@ pub use self::collections::{
 };
 pub use self::declarations::{
     Key, declares_a_function, declares_a_type, enclosing_class_of, enclosing_constant_of,
-    has_split_blocks, host_of, is_declaration_const, is_generic, is_module_const, is_module_type,
-    is_type_declaration, key_of, looped_list_of, module_declarations_in, spells_its_name,
+    has_split_blocks, host_of, is_declaration_const, is_generic, is_key, is_module_const,
+    is_module_type, is_type_declaration, key_of, looped_list_of, module_declarations_in,
+    spells_its_name,
 };
 pub use self::expressions::{
-    asserted_type_of, is_wrapper, unwrapped, without_const_assertions, wrapping,
+    asserted_type_of, assigned_by, is_wrapper, unwrapped, without_const_assertions, wrapping,
 };
 pub use self::ids::concept_id_of;
 pub use self::imports::{imports_of, is_alias_symbol, module_specifier_of};

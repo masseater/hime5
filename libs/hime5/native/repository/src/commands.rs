@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::thread;
 use std::{io, iter};
 
@@ -15,6 +16,14 @@ struct Repository {
     workspace: Workspace,
 }
 
+fn is_linked_source(root: &str, path: &str) -> bool {
+    paths::is_source_path(path)
+        && Path::new(root)
+            .join(path)
+            .symlink_metadata()
+            .is_ok_and(|found| found.is_symlink())
+}
+
 impl Repository {
     fn at(root: String) -> io::Result<Self> {
         let root = if cfg!(windows) {
@@ -22,7 +31,8 @@ impl Repository {
         } else {
             root
         };
-        let listed = git::files_in(&root)?;
+        let mut listed = git::files_in(&root)?;
+        listed.retain(|path| !is_linked_source(&root, path));
         let generated = git::generated_among(&root, &listed)?;
         let workspace = Workspace::new(&root, &listed, &generated);
         let sources = listed

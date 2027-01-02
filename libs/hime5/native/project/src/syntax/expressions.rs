@@ -45,3 +45,21 @@ pub fn wrapping(mut node: P<Node>) -> P<Node> {
     }
     node
 }
+
+const fn is_assignment(operator: Kind) -> bool {
+    matches!(
+        operator,
+        Kind::EqualsToken
+            | Kind::QuestionQuestionEqualsToken
+            | Kind::BarBarEqualsToken
+            | Kind::AmpersandAmpersandEqualsToken
+    )
+}
+
+pub fn assigned_by(expression: P<Node>) -> Option<P<Node>> {
+    if expression.kind() != Kind::BinaryExpression {
+        return None;
+    }
+    let binary = expression.as_binary_expression();
+    is_assignment(binary.operator_token.kind()).then_some(binary.left)
+}

@@ -104,22 +104,11 @@ pub fn container_of(outer: P<Node>) -> Option<P<Node>> {
     }
 }
 
-const fn is_assignment(operator: Kind) -> bool {
-    matches!(
-        operator,
-        Kind::EqualsToken
-            | Kind::QuestionQuestionEqualsToken
-            | Kind::BarBarEqualsToken
-            | Kind::AmpersandAmpersandEqualsToken
-    )
-}
-
 pub fn assigned_target_of(outer: P<Node>) -> Option<P<Node>> {
-    let parent = outer
+    outer
         .parent()
-        .filter(|parent| parent.kind() == Kind::BinaryExpression)?;
-    let binary = parent.as_binary_expression();
-    (is_assignment(binary.operator_token.kind()) && binary.right() == outer).then_some(binary.left)
+        .and_then(syntax::assigned_by)
+        .filter(|&target| target != outer)
 }
 
 pub fn asserted_annotation_of(expression: P<Node>) -> Option<P<Node>> {
