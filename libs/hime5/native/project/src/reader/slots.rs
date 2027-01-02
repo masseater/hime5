@@ -7,6 +7,7 @@ use super::{Reader, literals_of, present_member_of, vocabulary_of};
 use crate::syntax::{self, source_file_of};
 
 const MODULE_PREFIX: &str = "\".";
+const RECEIVER: &str = "this";
 
 pub fn annotation_of(declaration: P<Node>) -> Option<P<Node>> {
     matches!(
@@ -246,8 +247,14 @@ pub fn is_rest(parameter: P<Node>) -> bool {
         .is_some()
 }
 
+pub fn states_its_receiver(parameter: P<Node>) -> bool {
+    parameter
+        .name()
+        .is_some_and(|name| name.kind() == Kind::Identifier && name.text() == RECEIVER)
+}
+
 impl Reader<'_> {
-    fn argument_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
+    pub fn argument_slot(&mut self, expression: P<Node>) -> Option<P<Node>> {
         let call = expression
             .parent()
             .filter(|&parent| syntax::is_call(parent))?;
@@ -259,6 +266,10 @@ impl Reader<'_> {
             .signature_declaration(call)
             .filter(|&declaration| tsrs_ast::is_function_like(declaration))?;
         let parameters = declaration.parameters();
+        let parameters = match parameters.split_first() {
+            Some((first, rest)) if states_its_receiver(*first) => rest,
+            _ => parameters,
+        };
         parameters
             .get(index)
             .or_else(|| parameters.last().filter(|&&last| is_rest(last)))
@@ -274,7 +285,7 @@ impl Reader<'_> {
             .parent()
             .filter(|parent| parent.kind() == Kind::JsxAttribute)?;
         let contextual = self.contextual_type(attribute.parent()?)?;
-        let name = tsrs_scanner::get_text_of_node(attribute.as_jsx_attribute().name);
+        let name = syntax::stated_name_of(attribute.as_jsx_attribute().name)?;
         let wanted = self.contextual_type(expression);
         self.property_declaration_of(contextual, &name, wanted)
     }
@@ -294,7 +305,7 @@ impl Reader<'_> {
             .parent()
             .filter(|parent| parent.kind() == Kind::ObjectBindingPattern)?;
         let held = self.type_at(pattern);
-        let name = tsrs_scanner::get_text_of_node(element.property_name_or_name()?);
+        let name = syntax::stated_name_of(element.property_name_or_name()?)?;
         let wanted = Some(self.type_at(element));
         self.property_declaration_of(held, &name, wanted)
     }
@@ -343,7 +354,7 @@ impl Reader<'_> {
             .parent()
             .filter(|parent| parent.kind() == Kind::ObjectLiteralExpression)?;
         let contextual = self.contextual_type(object)?;
-        let name = tsrs_scanner::get_text_of_node(assignment.name()?);
+        let name = syntax::stated_name_of(assignment.name()?)?;
         let wanted = self.contextual_type(expression);
         self.property_declaration_of(contextual, &name, wanted)
     }

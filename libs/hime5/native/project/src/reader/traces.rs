@@ -7,6 +7,7 @@ use super::slots::{
     alias_declaration_of, annotation_of, asserted_annotation_of, assigned_target_of, calling,
     comparison_peer_of, container_of, returning_function_of, without_choices,
 };
+use super::written::Written;
 use super::{Reader, literal_union_of, literal_value_of, literals_of};
 use crate::syntax;
 
@@ -33,14 +34,6 @@ fn sources_of(call: P<Node>) -> Vec<P<Node>> {
     });
     let arguments = call.arguments().iter().copied();
     callee.into_iter().chain(arguments).collect()
-}
-
-fn looped_list_of(variable: P<Node>) -> Option<P<Node>> {
-    variable
-        .parent()?
-        .parent()
-        .filter(|statement| statement.kind() == Kind::ForOfStatement)
-        .map(|statement| statement.as_for_in_or_of_statement().expression)
 }
 
 fn is_function_type(type_node: P<Node>) -> bool {
@@ -406,6 +399,32 @@ impl Reader<'_> {
         !self.trace_type(annotation, place, trace) && self.is_open(annotation)
     }
 
+    fn trace_written(&mut self, parts: &[Written], place: &Place, trace: &mut Trace) -> bool {
+        let mut exact = Vec::new();
+        let mut nested = Vec::new();
+        for part in parts {
+            let whole = self.resolved_type(part);
+            let mut named = vec![whole.clone()];
+            named.extend(self.leaves_of(&whole));
+            for written in named {
+                let node = self.bounding(written.node);
+                let values = self.values_named_by(node);
+                if same_values(&values, place) {
+                    exact.push(node);
+                    break;
+                }
+                if !values.is_empty() && are_nested(&values, place) {
+                    nested.push(node);
+                }
+            }
+        }
+        let chosen = if exact.is_empty() { nested } else { exact };
+        for &node in &chosen {
+            self.trace_part(node, place, trace);
+        }
+        !chosen.is_empty()
+    }
+
     fn trace_call(
         &mut self,
         call: P<Node>,
@@ -464,6 +483,10 @@ impl Reader<'_> {
             .contextual_function_of(outer)
             .zip(index)
             .and_then(|(function, index)| function.parameters().get(index)?.type_node());
+        let written = self.written_at_declaration(parameter);
+        if self.trace_written(&written, place, trace) {
+            return;
+        }
         let is_open = declared.is_none_or(|declared| self.trace_annotation(declared, place, trace));
         if is_open && let Some((call, argument)) = call_given(outer) {
             self.trace_call(call, Some(argument), place, trace);
@@ -500,7 +523,9 @@ impl Reader<'_> {
                 }
             }
             Kind::VariableDeclaration => {
-                let source = declaration.initializer().or_else(|| looped_list_of(named));
+                let source = declaration
+                    .initializer()
+                    .or_else(|| syntax::looped_list_of(named));
                 if let Some(source) = source {
                     self.trace_expression(source, Some(place), trace);
                 }
@@ -538,6 +563,18 @@ impl Reader<'_> {
         if let Some(asserted) = syntax::asserted_type_of(expression) {
             self.trace_annotation(asserted, &own, trace);
             if expression.kind() != Kind::SatisfiesExpression {
+                return;
+            }
+        }
+        if matches!(
+            expression.kind(),
+            Kind::AwaitExpression
+                | Kind::CallExpression
+                | Kind::ElementAccessExpression
+                | Kind::PropertyAccessExpression
+        ) {
+            let written = self.written_at(expression);
+            if self.trace_written(&written, &own, trace) {
                 return;
             }
         }
@@ -639,7 +676,30 @@ impl Reader<'_> {
         }
     }
 
+    fn is_stated_at(&mut self, outer: P<Node>) -> bool {
+        self.slot_of(outer)
+            .and_then(annotation_of)
+            .is_some_and(|annotation| !self.is_open(annotation))
+    }
+
+    fn trace_place(&mut self, expression: P<Node>, place: &Place, trace: &mut Trace) -> bool {
+        if self.is_stated_at(without_choices(expression)) {
+            return false;
+        }
+        let places = self.places_of(expression);
+        if !self.trace_written(&places.parts, place, trace) {
+            return false;
+        }
+        for source in alternatives_to(expression) {
+            self.trace_expression(source, Some(place), trace);
+        }
+        true
+    }
+
     fn trace_slot(&mut self, expression: P<Node>, place: &Place, trace: &mut Trace) {
+        if self.trace_place(expression, place, trace) {
+            return;
+        }
         let mut inner = expression;
         loop {
             let outer = without_choices(inner);

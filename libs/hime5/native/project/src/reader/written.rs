@@ -1,0 +1,424 @@
+use std::borrow::Cow;
+use std::rc::Rc;
+
+use tsrs_ast::{Kind, Node, Symbol, SymbolFlags};
+use tsrs_checker::Type;
+use tsrs_core::P;
+
+use super::slots::{alias_declaration_of, annotation_of};
+use super::{Reader, literals_of};
+use crate::syntax;
+
+const MAXIMUM_NESTING: usize = 4;
+const PASSING_TYPES: [&str; 3] = ["Awaited", "NoInfer", "Readonly"];
+
+#[derive(Clone)]
+pub enum Step {
+    Property(Cow<'static, str>, Option<P<Node>>),
+    Element(usize),
+    Argument(usize),
+    Returned,
+}
+
+pub type Bindings = Rc<[(P<Symbol>, Written)]>;
+
+#[derive(Clone)]
+pub struct Written {
+    pub node: P<Node>,
+    pub bindings: Bindings,
+}
+
+impl Written {
+    pub fn new(node: P<Node>) -> Self {
+        Self {
+            node,
+            bindings: Rc::new([]),
+        }
+    }
+
+    pub fn beside(&self, node: P<Node>) -> Self {
+        Self {
+            node,
+            bindings: Rc::clone(&self.bindings),
+        }
+    }
+
+    pub fn arguments(&self) -> Vec<Self> {
+        if self.node.kind() == Kind::ArrayType {
+            return vec![self.beside(self.node.as_array_type_node().element_type)];
+        }
+        let arguments = match self.node.kind() {
+            Kind::TypeReference | Kind::NewExpression => self.node.type_arguments(),
+            _ => &[],
+        };
+        arguments
+            .iter()
+            .map(|&argument| self.beside(argument))
+            .collect()
+    }
+}
+
+fn members_of(type_node: P<Node>) -> Option<&'static [P<Node>]> {
+    match type_node.kind() {
+        Kind::UnionType => Some(syntax::union_members_of(type_node)),
+        Kind::IntersectionType => Some(
+            type_node
+                .as_intersection_type_node()
+                .union_or_intersection_type_node_base
+                .types
+                .nodes(),
+        ),
+        _ => None,
+    }
+}
+
+fn inner_of(type_node: P<Node>) -> Option<P<Node>> {
+    match type_node.kind() {
+        Kind::ParenthesizedType | Kind::OptionalType | Kind::NamedTupleMember => {
+            type_node.type_node()
+        }
+        Kind::TypeOperator => {
+            let operator = type_node.as_type_operator_node();
+            (operator.operator == Kind::ReadonlyKeyword).then_some(operator.type_)
+        }
+        _ => None,
+    }
+}
+
+fn rest_of(element: P<Node>) -> Option<P<Node>> {
+    let is_rest = match element.kind() {
+        Kind::RestType => true,
+        Kind::NamedTupleMember => element.as_named_tuple_member().dot_dot_dot_token.is_some(),
+        _ => false,
+    };
+    is_rest.then(|| element.type_node()).flatten()
+}
+
+fn mapped_over(mapped: P<Node>) -> Option<P<Node>> {
+    let template = mapped.as_mapped_type_node().type_?;
+    (template.kind() == Kind::IndexedAccessType)
+        .then(|| template.as_indexed_access_type_node().object_type)
+}
+
+fn indexed_type_in(declaration: P<Node>) -> Option<P<Node>> {
+    declaration
+        .members()
+        .iter()
+        .find(|member| member.kind() == Kind::IndexSignature)?
+        .type_node()
+}
+
+fn called_type_in(declaration: P<Node>) -> Option<P<Node>> {
+    declaration
+        .members()
+        .iter()
+        .copied()
+        .find(|member| member.kind() == Kind::CallSignature)
+}
+
+fn literal_key_of(access: P<Node>) -> Option<Cow<'static, str>> {
+    let index = access.as_indexed_access_type_node().index_type;
+    (index.kind() == Kind::LiteralType)
+        .then(|| index.as_literal_type_node().literal)
+        .filter(|literal| tsrs_ast::is_string_literal_like(*literal))
+        .map(|literal| Cow::Borrowed(literal.text()))
+}
+
+impl Reader<'_> {
+    pub fn referenced(&mut self, type_node: P<Node>) -> Option<P<Symbol>> {
+        match type_node.kind() {
+            Kind::TypeReference => self.symbol_at(type_node.as_type_reference_node().type_name),
+            Kind::NewExpression => self.symbol_at(type_node.expression()?),
+            _ => None,
+        }
+    }
+
+    pub fn bound(&mut self, parameters: &[P<Node>], given: &Written) -> Bindings {
+        let arguments = given.arguments();
+        parameters
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &parameter)| {
+                let symbol = self.symbol_at(parameter.name()?)?;
+                let filled = match arguments.get(index) {
+                    Some(argument) => argument.clone(),
+                    None => Written::new(parameter.as_type_parameter_declaration().default_type?),
+                };
+                Some((symbol, filled))
+            })
+            .collect()
+    }
+
+    pub fn resolved_type(&mut self, written: &Written) -> Written {
+        if let Some(inner) = inner_of(written.node) {
+            return self.resolved_type(&written.beside(inner));
+        }
+        let Some(symbol) = self.referenced(written.node) else {
+            return written.clone();
+        };
+        let bound = written.bindings.iter().find(|(name, _)| *name == symbol);
+        if let Some((_, given)) = bound {
+            return self.resolved_type(given);
+        }
+        match written.node.type_arguments() {
+            &[passed] if PASSING_TYPES.contains(&symbol.name()) => {
+                self.resolved_type(&written.beside(passed))
+            }
+            _ => written.clone(),
+        }
+    }
+
+    pub fn unaliased(&mut self, written: &Written) -> Option<Written> {
+        let alias = self
+            .referenced(written.node)
+            .and_then(alias_declaration_of)?;
+        Some(Written {
+            node: alias.type_node()?,
+            bindings: self.bound(alias.type_parameters(), written),
+        })
+    }
+
+    fn unfold(&mut self, written: &Written, within: &mut Vec<P<Node>>, found: &mut Vec<Written>) {
+        let written = self.resolved_type(written);
+        if within.contains(&written.node) {
+            return;
+        }
+        within.push(written.node);
+        if let Some(members) = members_of(written.node) {
+            for &member in members {
+                self.unfold(&written.beside(member), within, found);
+            }
+        } else {
+            found.push(written.clone());
+            if let Some(body) = self.unaliased(&written) {
+                self.unfold(&body, within, found);
+            }
+        }
+        within.pop();
+    }
+
+    pub fn unfolded(&mut self, written: &Written) -> Vec<Written> {
+        let mut found = Vec::new();
+        self.unfold(written, &mut Vec::new(), &mut found);
+        found
+    }
+
+    pub fn leaves_of(&mut self, written: &Written) -> Vec<Written> {
+        let written = self.resolved_type(written);
+        if written.node.kind() != Kind::UnionType {
+            return vec![written];
+        }
+        syntax::union_members_of(written.node)
+            .iter()
+            .flat_map(|&member| self.leaves_of(&written.beside(member)))
+            .collect()
+    }
+
+    fn members_named(&mut self, written: &Written, name: &str) -> Vec<Written> {
+        let t = self.type_from(written.node);
+        let holder = self.referenced(written.node);
+        let declarations = self
+            .property_of(t, name)
+            .map_or(&[][..], |property| property.declarations());
+        if declarations.is_empty() {
+            return self.types_within(written, indexed_type_in);
+        }
+        declarations
+            .iter()
+            .filter_map(|&declaration| {
+                let node = match declaration.kind() {
+                    Kind::MethodSignature | Kind::MethodDeclaration => declaration,
+                    _ => annotation_of(declaration)?,
+                };
+                let owner = declaration.parent()?;
+                let is_own = holder.is_some_and(|holder| holder.declarations().contains(&owner));
+                Some(if is_own {
+                    Written {
+                        node,
+                        bindings: self.bound(owner.type_parameters(), written),
+                    }
+                } else {
+                    written.beside(node)
+                })
+            })
+            .collect()
+    }
+
+    fn types_within(
+        &mut self,
+        written: &Written,
+        find: fn(P<Node>) -> Option<P<Node>>,
+    ) -> Vec<Written> {
+        if written.node.kind() == Kind::TypeLiteral {
+            return find(written.node)
+                .map(|node| written.beside(node))
+                .into_iter()
+                .collect();
+        }
+        let Some(holder) = self.referenced(written.node) else {
+            return Vec::new();
+        };
+        holder
+            .declarations()
+            .iter()
+            .filter(|declaration| declaration.kind() == Kind::InterfaceDeclaration)
+            .filter_map(|&declaration| {
+                Some(Written {
+                    node: find(declaration)?,
+                    bindings: self.bound(declaration.type_parameters(), written),
+                })
+            })
+            .collect()
+    }
+
+    fn mapped_types(&mut self, mapped: &Written, step: &Step) -> Vec<Written> {
+        if let Some(source) = mapped_over(mapped.node) {
+            return self.parts_after(&mapped.beside(source), step);
+        }
+        let template = mapped.node.as_mapped_type_node().type_;
+        template
+            .map(|template| mapped.beside(template))
+            .into_iter()
+            .collect()
+    }
+
+    fn element_of_tuple(&mut self, tuple: &Written, index: usize) -> Vec<Written> {
+        let elements = tuple.node.as_tuple_type_node().elements().nodes();
+        let Some(&element) = elements.get(index).or_else(|| elements.last()) else {
+            return Vec::new();
+        };
+        match rest_of(element) {
+            Some(rest) => self.parts_after(&tuple.beside(rest), &Step::Element(0)),
+            None => vec![tuple.beside(element)],
+        }
+    }
+
+    fn element_of_list(&mut self, list: &Written) -> Vec<Written> {
+        let held = self.types_within(list, indexed_type_in);
+        if held.is_empty() {
+            return list.arguments().into_iter().take(1).collect();
+        }
+        held
+    }
+
+    fn returned_by(&mut self, function: &Written) -> Vec<Written> {
+        let called = if tsrs_ast::is_function_like(function.node) {
+            vec![function.clone()]
+        } else {
+            self.types_within(function, called_type_in)
+        };
+        called
+            .iter()
+            .filter_map(|called| Some(called.beside(called.node.type_node()?)))
+            .collect()
+    }
+
+    fn indexed_parts(&mut self, access: &Written, step: &Step) -> Vec<Written> {
+        let Some(key) = literal_key_of(access.node) else {
+            return Vec::new();
+        };
+        let object = access.node.as_indexed_access_type_node().object_type;
+        self.parts_after(&access.beside(object), &Step::Property(key, None))
+            .iter()
+            .flat_map(|held| self.parts_after(held, step))
+            .collect()
+    }
+
+    fn parts_of_one(&mut self, written: &Written, step: &Step) -> Vec<Written> {
+        match (written.node.kind(), step) {
+            (Kind::MappedType, Step::Property(..) | Step::Element(_)) => {
+                self.mapped_types(written, step)
+            }
+            (Kind::IndexedAccessType, _) => self.indexed_parts(written, step),
+            (Kind::TupleType, Step::Element(index)) => self.element_of_tuple(written, *index),
+            (
+                Kind::ArrayType | Kind::TypeReference | Kind::NewExpression | Kind::TypeLiteral,
+                Step::Element(_),
+            ) => self.element_of_list(written),
+            (Kind::TypeReference, Step::Argument(index)) => written
+                .arguments()
+                .into_iter()
+                .skip(*index)
+                .take(1)
+                .collect(),
+            (Kind::TypeReference | Kind::TypeLiteral, Step::Property(name, _)) => {
+                self.members_named(written, name)
+            }
+            (_, Step::Returned) => self.returned_by(written),
+            _ => Vec::new(),
+        }
+    }
+
+    fn parts_once_entered(&mut self, written: &Written, step: &Step) -> Vec<Written> {
+        let passed = self.entered.iter().filter(|&&node| node == written.node);
+        if passed.count() >= MAXIMUM_NESTING {
+            return Vec::new();
+        }
+        self.entered.push(written.node);
+        let parts = self.parts_of_one(written, step);
+        self.entered.pop();
+        parts
+    }
+
+    fn admits(&mut self, written: &Written, object: P<Node>, wanted: &str) -> bool {
+        object
+            .properties()
+            .iter()
+            .filter(|property| property.kind() == Kind::PropertyAssignment)
+            .filter_map(|property| {
+                let name = syntax::stated_name_of(property.name()?)?;
+                let value = syntax::literal_value_at(property.initializer()?)?;
+                (name != wanted).then_some((name, value))
+            })
+            .all(|(name, value)| {
+                let step = Step::Property(name, None);
+                self.parts_once_entered(written, &step).iter().all(|part| {
+                    let t = self.type_written(part);
+                    let taken = literals_of(t);
+                    taken.is_empty() || taken.contains(&value)
+                })
+            })
+    }
+
+    pub fn parts_after(&mut self, written: &Written, step: &Step) -> Vec<Written> {
+        let mut branches: Vec<_> = self
+            .unfolded(written)
+            .into_iter()
+            .filter(|branch| {
+                self.referenced(branch.node)
+                    .and_then(alias_declaration_of)
+                    .is_none()
+            })
+            .collect();
+        if let Step::Property(name, Some(object)) = step
+            && branches.len() > 1
+        {
+            branches.retain(|branch| self.admits(branch, *object, name));
+        }
+        branches
+            .iter()
+            .flat_map(|branch| self.parts_once_entered(branch, step))
+            .collect()
+    }
+
+    pub fn parts_along(&mut self, written: &Written, steps: &[Step]) -> Vec<Written> {
+        let mut parts = vec![written.clone()];
+        for step in steps {
+            parts = parts
+                .iter()
+                .flat_map(|part| self.parts_after(part, step))
+                .collect();
+        }
+        parts
+    }
+
+    pub fn unfilled_in(&mut self, written: &Written) -> Option<P<Symbol>> {
+        self.referenced(written.node)
+            .filter(|symbol| symbol.flags().intersects(SymbolFlags::TypeParameter))
+    }
+
+    pub fn type_written(&mut self, written: &Written) -> P<Type> {
+        let written = self.resolved_type(written);
+        self.type_from(written.node)
+    }
+}

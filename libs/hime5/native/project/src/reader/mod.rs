@@ -2,10 +2,12 @@ mod consts;
 mod contracts;
 mod derivation;
 mod exposure;
-mod handed;
+mod given;
+mod places;
 mod slots;
 mod tags;
 mod traces;
+mod written;
 
 use std::rc::Rc;
 
@@ -51,6 +53,7 @@ pub struct Reader<'checker> {
     values_held: FxHashMap<P<Node>, bool>,
     marked: FxHashMap<P<SourceFile>, bool>,
     tags: FxHashMap<P<Node>, Rc<[Tag]>>,
+    entered: Vec<P<Node>>,
 }
 
 pub fn literal_value_of(t: P<Type>) -> Option<Value<'static>> {
@@ -145,6 +148,7 @@ impl<'checker> Reader<'checker> {
             values_held: FxHashMap::default(),
             marked: FxHashMap::default(),
             tags: FxHashMap::default(),
+            entered: Vec::new(),
         }
     }
 
