@@ -144,26 +144,44 @@ const inCopy = (findings: Findings): Findings =>
 const asksForTagsOfUnreportedCopies = Effect.gen(function* asksForTagsOfUnreportedCopies() {
   const copied = {
     ...FILES,
-    "src/copy.ts": 'export const COPIED = ["draft", "paid"] as const;\n',
+    "src/copy.ts": `export const COPIED = ["draft", "paid"] as const;
+export const NAMED = "manifest.json";
+`,
   };
   const plugins = {
     local: definePlugin({
       rules: {
         tags: reportsOnly("concept-tag"),
         copies: reportsOnly("owner-value-set"),
+        texts: reportsOnly("shared-literal"),
       },
     }),
   };
+  const sharedConstants = { words: { MANIFEST_FILE: "manifest.json" } };
   const both = yield* linted({
     files: copied,
-    settings: { plugins, rules: { "local/tags": "error", "local/copies": "error" } },
+    settings: {
+      plugins,
+      sharedConstants,
+      rules: { "local/tags": "error", "local/copies": "error", "local/texts": "error" },
+    },
   });
   const tags = yield* linted({
     files: copied,
-    settings: { plugins, rules: { "local/tags": "error", "local/copies": "off" } },
+    settings: {
+      plugins,
+      sharedConstants,
+      rules: { "local/tags": "error", "local/copies": "off", "local/texts": "off" },
+    },
   });
-  assert.deepStrictEqual(pairsOf(inCopy(both)), ["local/copies src/copy.ts:1"]);
-  assert.deepStrictEqual(pairsOf(inCopy(tags)), ["local/tags src/copy.ts:1"]);
+  assert.deepStrictEqual(pairsOf(inCopy(both)), [
+    "local/copies src/copy.ts:1",
+    "local/texts src/copy.ts:2",
+  ]);
+  assert.deepStrictEqual(pairsOf(inCopy(tags)), [
+    "local/tags src/copy.ts:1",
+    "local/tags src/copy.ts:2",
+  ]);
 });
 
 /** @hime5 hime5.test.boundary.ignores-and-arguments */

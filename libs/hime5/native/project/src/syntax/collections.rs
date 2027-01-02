@@ -154,3 +154,23 @@ pub fn holding_type(type_node: P<Node>) -> P<Node> {
         .filter(|&parent| held_type_of(parent) == Some(type_node))
         .map_or(type_node, holding_type)
 }
+
+pub fn choices_of(expression: P<Node>) -> Vec<P<Node>> {
+    match expression.kind() {
+        Kind::ConditionalExpression => {
+            let conditional = expression.as_conditional_expression();
+            vec![conditional.when_true, conditional.when_false]
+        }
+        Kind::BinaryExpression => {
+            let binary = expression.as_binary_expression();
+            match binary.operator_token.kind() {
+                Kind::QuestionQuestionToken | Kind::BarBarToken => {
+                    vec![binary.left, binary.right()]
+                }
+                Kind::AmpersandAmpersandToken => vec![binary.right()],
+                _ => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    }
+}

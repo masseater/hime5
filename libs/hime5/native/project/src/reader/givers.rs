@@ -4,8 +4,8 @@ use tsrs_checker::{Type, TypeFlags};
 use tsrs_core::P;
 
 use super::slots::{
-    annotation_of, asserted_annotation_of, assigned_target_of, comparison_peer_of, container_of,
-    returning_function_of, without_choices,
+    alternatives_to, annotation_of, asserted_annotation_of, assigned_target_of, comparison_peer_of,
+    container_of, returning_function_of, without_choices,
 };
 use super::{Reader, literal_union_of};
 use crate::syntax::{self, spelled_values_in};
@@ -51,7 +51,31 @@ enum Source {
     Holder,
 }
 
+fn is_key_type(annotation: P<Node>) -> bool {
+    annotation.kind() == Kind::TypeOperator
+        && annotation.as_type_operator_node().operator == Kind::KeyOfKeyword
+}
+
+fn parts_of(annotation: P<Node>) -> Vec<P<Node>> {
+    match annotation.kind() {
+        Kind::ParenthesizedType => annotation.type_node().into_iter().collect(),
+        Kind::ArrayType => vec![annotation.as_array_type_node().element_type],
+        Kind::TypeOperator if !is_key_type(annotation) => {
+            vec![annotation.as_type_operator_node().type_]
+        }
+        Kind::UnionType => annotation
+            .as_union_type_node()
+            .union_or_intersection_type_node_base
+            .types
+            .nodes()
+            .to_vec(),
+        Kind::TypeReference => annotation.type_arguments().to_vec(),
+        _ => Vec::new(),
+    }
+}
+
 struct Givers<'run, 'checker> {
+    reads_keys: bool,
     reader: &'run mut Reader<'checker>,
     passed: Vec<P<Node>>,
 }
@@ -68,6 +92,7 @@ impl Givers<'_, '_> {
 
     fn template_of(&mut self, declaration: P<Node>) -> Option<Template> {
         let annotation = self.given_annotation_of(declaration)?;
+        self.reads_keys |= self.names_keys_of_a_parameter(annotation);
         let named = self.reader.referenced_symbols(annotation);
         let (signed, held): (Vec<_>, Vec<_>) = named
             .iter()
@@ -83,29 +108,39 @@ impl Givers<'_, '_> {
     }
 
     fn holds_keys(&mut self, annotation: P<Node>, values: &[Value<'static>]) -> bool {
-        match annotation.kind() {
-            Kind::ParenthesizedType => annotation
-                .type_node()
-                .is_some_and(|inner| self.holds_keys(inner, values)),
-            Kind::UnionType => annotation
-                .as_union_type_node()
-                .union_or_intersection_type_node_base
-                .types
-                .nodes()
-                .iter()
-                .any(|&member| self.holds_keys(member, values)),
-            Kind::TypeReference => annotation
-                .type_arguments()
-                .iter()
-                .any(|&argument| self.holds_keys(argument, values)),
-            Kind::TypeOperator
-                if annotation.as_type_operator_node().operator == Kind::KeyOfKeyword =>
-            {
-                literal_union_of(self.reader.type_from(annotation))
-                    .is_some_and(|keys| is_subset(values, &keys))
-            }
-            _ => false,
+        if is_key_type(annotation) {
+            return literal_union_of(self.reader.type_from(annotation))
+                .is_some_and(|keys| is_subset(values, &keys));
         }
+        parts_of(annotation)
+            .into_iter()
+            .any(|part| self.holds_keys(part, values))
+    }
+
+    fn names_keys_of_a_parameter(&mut self, annotation: P<Node>) -> bool {
+        if is_key_type(annotation) {
+            return self
+                .reader
+                .referenced_symbols(annotation)
+                .iter()
+                .any(|&symbol| is_type_parameter(symbol));
+        }
+        parts_of(annotation)
+            .into_iter()
+            .any(|part| self.names_keys_of_a_parameter(part))
+    }
+
+    fn declares_keys(&mut self, t: P<Type>, values: P<Type>) -> bool {
+        literal_union_of(values).is_some_and(|values| {
+            values.iter().all(|value| match value {
+                Value::Text(name) => self.reader.property_declaration_of(t, name).is_some(),
+                Value::Number(_) => false,
+            })
+        })
+    }
+
+    fn type_gives_keys(&mut self, t: P<Type>, values: P<Type>) -> bool {
+        self.reads_keys && self.declares_keys(t, values)
     }
 
     fn holds_values(&mut self, alias: P<Node>, values: &[Value<'static>]) -> bool {
@@ -195,12 +230,25 @@ impl Givers<'_, '_> {
         if values.iter().any(|value| spelled.contains(value)) {
             return Some(Source::Repository);
         }
-        let named = self.reader.referenced_symbols(annotation);
-        named
+        let parts = parts_of(annotation);
+        let named = match annotation.kind() {
+            Kind::TypeReference if !parts.is_empty() => self
+                .reader
+                .referenced_symbols(annotation.as_type_reference_node().type_name),
+            _ if !parts.is_empty() => Vec::new().into(),
+            _ => self.reader.referenced_symbols(annotation),
+        };
+        let sources: Vec<_> = named
             .iter()
             .flat_map(|symbol| symbol.declarations())
-            .filter_map(|&declaration| self.named_source_of(declaration, values))
+            .map(|&declaration| self.named_source_of(declaration, values))
+            .collect();
+        parts
+            .into_iter()
+            .map(|part| self.source_of(part, values))
+            .chain(sources)
             .max()
+            .flatten()
     }
 
     fn annotates_outside(&mut self, annotation: P<Node>, values: P<Type>) -> bool {
@@ -216,10 +264,10 @@ impl Givers<'_, '_> {
         template: Template,
         values: P<Type>,
     ) -> bool {
-        let is_written = call
-            .type_arguments()
-            .iter()
-            .any(|&written| self.annotates_outside(written, values));
+        let is_written = call.type_arguments().iter().any(|&written| {
+            let t = self.reader.type_from(written);
+            self.annotates_outside(written, values) || self.declares_keys(t, values)
+        });
         if is_written {
             return true;
         }
@@ -235,7 +283,10 @@ impl Givers<'_, '_> {
             .into_iter()
             .chain(arguments.iter().copied())
             .filter(|&source| Some(source) != given)
-            .any(|source| self.expression_gives(source, values))
+            .any(|source| {
+                let t = self.reader.type_at(source);
+                self.type_gives_keys(t, values) || self.expression_gives(source, values)
+            })
     }
 
     fn declaration_gives(&mut self, declaration: P<Node>, values: P<Type>) -> bool {
@@ -246,8 +297,19 @@ impl Givers<'_, '_> {
             .is_some_and(|annotation| self.annotates_outside(annotation, values))
     }
 
+    fn fills_declared_keys(&mut self, slot: P<Node>, values: P<Type>) -> bool {
+        let Some(keyed) = (slot.kind() == Kind::PropertyAssignment)
+            .then(|| slot.initializer())
+            .flatten()
+        else {
+            return false;
+        };
+        let t = self.reader.type_at(keyed);
+        self.declares_keys(t, values)
+    }
+
     fn slot_gives(&mut self, expression: P<Node>, slot: P<Node>, values: P<Type>) -> bool {
-        if self.declaration_gives(slot, values) {
+        if self.declaration_gives(slot, values) || self.fills_declared_keys(slot, values) {
             return true;
         }
         let call = expression.parent().filter(|&call| syntax::is_call(call));
@@ -309,6 +371,9 @@ impl Givers<'_, '_> {
         self.passed.push(expression);
         match expression.kind() {
             Kind::TypeOfExpression => true,
+            Kind::ConditionalExpression | Kind::BinaryExpression => syntax::choices_of(expression)
+                .into_iter()
+                .any(|choice| self.expression_gives(choice, values)),
             Kind::ElementAccessExpression => self.element_gives(expression, values),
             Kind::AwaitExpression | Kind::NonNullExpression => expression
                 .expression()
@@ -343,8 +408,15 @@ impl Givers<'_, '_> {
     }
 
     fn place_gives(&mut self, expression: P<Node>, values: P<Type>) -> bool {
-        let mut outer = without_choices(expression);
+        let mut inner = expression;
         loop {
+            let outer = without_choices(inner);
+            if alternatives_to(inner)
+                .into_iter()
+                .any(|alternative| self.expression_gives(alternative, values))
+            {
+                return true;
+            }
             let slot = self.reader.slot_of(outer);
             if slot.is_some_and(|slot| self.slot_gives(outer, slot, values)) {
                 return true;
@@ -364,7 +436,7 @@ impl Givers<'_, '_> {
                 return self.expression_gives(target, values);
             }
             match container_of(outer).filter(|_| slot.is_none()) {
-                Some(container) => outer = without_choices(container),
+                Some(container) => inner = container,
                 None => return false,
             }
         }
@@ -400,6 +472,7 @@ impl Reader<'_> {
         let mut givers = Givers {
             reader: self,
             passed: Vec::new(),
+            reads_keys: false,
         };
         match peer {
             Some(peer) => givers.expression_gives(peer, t),
