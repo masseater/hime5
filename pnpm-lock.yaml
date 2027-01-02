@@ -211,8 +211,8 @@ catalogs:
       specifier: 0.5.6
       version: 0.5.6
     '@r_masseater/repo-kit':
-      specifier: 0.7.4
-      version: 0.7.4
+      specifier: 0.7.5
+      version: 0.7.5
     '@r_masseater/vpa':
       specifier: 0.11.3
       version: 0.11.3
@@ -326,7 +326,7 @@ importers:
         version: 0.5.6(@r_masseater/glossary@0.3.1)(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(minimatch@11.0.31)
       '@r_masseater/repo-kit':
         specifier: 'catalog:'
-        version: 0.7.4(40bb2689ddece3847739c68e31b5c41a)
+        version: 0.7.5(40bb2689ddece3847739c68e31b5c41a)
       '@r_masseater/vpa':
         specifier: 'catalog:'
         version: 0.11.3(90e0aaa8c851e019e21cc15f16d51fd7)
@@ -381,7 +381,7 @@ importers:
         version: 0.21.4(@effect/platform-node-shared@4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1)))(@effect/sql-sqlite-node@4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1)))(@r_masseater/quinvaro@0.5.6(@r_masseater/glossary@0.3.1)(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(minimatch@11.0.31))(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))(string-width@9.0.0)
       '@r_masseater/repo-kit':
         specifier: 'catalog:'
-        version: 0.7.4(40bb2689ddece3847739c68e31b5c41a)
+        version: 0.7.5(40bb2689ddece3847739c68e31b5c41a)
       '@r_masseater/vpa':
         specifier: 'catalog:'
         version: 0.11.3(90e0aaa8c851e019e21cc15f16d51fd7)
@@ -1459,8 +1459,8 @@ packages:
       minimatch:
         optional: true
 
-  '@r_masseater/repo-kit@0.7.4':
-    resolution: {integrity: sha512-r4w5TOkk5CIWx7u2306YcqmsN6pW8/vKzmx3jt7y6tDT3w6Ow1SCipwQKX3GVqDBdh6YvT9N7DJJuLScMgy/Kw==}
+  '@r_masseater/repo-kit@0.7.5':
+    resolution: {integrity: sha512-ayXaY2C6VBMSfuos2wOhp68r0kb5m3ZJcXHhsHd4hcQVuirU50BDTd3Jh9XrPDAlg4b/Cl3dbiXPawIwazcIfQ==}
     engines: {node: '>=26.13.1'}
     peerDependencies:
       '@effect/platform-node-shared': ^4.1.0
@@ -4966,7 +4966,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.31
+      minimatch: 11.0.33
     transitivePeerDependencies:
       - supports-color
 
@@ -5864,7 +5864,7 @@ snapshots:
     optionalDependencies:
       minimatch: 11.0.33
 
-  '@r_masseater/repo-kit@0.7.4(40bb2689ddece3847739c68e31b5c41a)':
+  '@r_masseater/repo-kit@0.7.5(40bb2689ddece3847739c68e31b5c41a)':
     dependencies:
       '@effect/platform-node-shared': 4.2.3(effect@4.2.3(patch_hash=9112bdfaaefdd1a16fba31bb4ff72b89c7dec32a2b0bd44085bb3c9395ab66a1))
       '@npmcli/package-json': 8.0.1
@@ -7237,7 +7237,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.31
+      minimatch: 11.0.33
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
